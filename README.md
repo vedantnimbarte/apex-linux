@@ -119,4 +119,3 @@ hardware reboots normally.
   Deleting old systems (`@prev`, `@.before-rollback-*`) is manual (`sudo btrfs subvolume delete`).
 - **Time Machine** needs a disk formatted for it (Btrfs; System Settings can erase one). Restoring is
   by copying files back from the browsed backup.
-- Tiling auto-applies to new windows on desktops 1–10.

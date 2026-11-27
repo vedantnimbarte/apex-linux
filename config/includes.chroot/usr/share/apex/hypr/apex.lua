@@ -37,9 +37,8 @@ do
 	local ok, p = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/apex/settings.lua")
 	if ok and type(p) == "table" then prefs = p end
 end
-if prefs.windows == "tiling" then           -- tile every desktop by default
-	for i = 1, 10 do apex.tiled[i] = true end
-end
+-- Default for every desktop; apex.tiled[id] (true/false) records desktops toggled with Tile This Desktop.
+local tileDefault = prefs.windows == "tiling"
 
 ------------------------------------------------------------------- monitors, env
 hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "auto" })
@@ -145,19 +144,24 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3, bezier = "a
 
 ------------------------------------------------------------------- window rules
 -- Order matters: later rules win.
-hl.window_rule({ name = "apex-float", match = { class = ".*" }, float = true, center = true })
+hl.window_rule({ name = "apex-float", match = { class = ".*" }, float = true, center = true, enabled = not tileDefault })
 
--- One disabled rule per desktop; Tile This Desktop enables it so new windows tile.
--- ponytail: desktops 1-10 only; desktops above 10 float their new windows.
-apex.tileRules = {}
-for i = 1, 10 do
-	local r = hl.window_rule({ name = "apex-tile-" .. i, match = { workspace = tostring(i) }, float = false })
-	r:set_enabled(apex.tiled[i] == true)
-	apex.tileRules[i] = r
+-- A desktop toggled away from the default gets its own rule, made the first time it is toggled
+-- (any desktop number). Rules apply in creation order, so dialogs/PiP are re-added after each one.
+-- ponytail: each newly toggled desktop adds 3 rules until the next reload; fine for dozens of desktops.
+local function float_overrides()
+	hl.window_rule({ match = { modal = true }, float = true, center = true })
+	hl.window_rule({ match = { title = "^Picture.in.[Pp]icture$" }, float = true, pin = true })
 end
-
-hl.window_rule({ name = "apex-dialogs", match = { modal = true }, float = true, center = true })
-hl.window_rule({ name = "apex-pip", match = { title = "^Picture.in.[Pp]icture$" }, float = true, pin = true })
+local wsRules = {}
+local function ws_rule(id)
+	wsRules[id] = wsRules[id] or hl.window_rule({ name = "apex-ws-" .. id, match = { workspace = tostring(id) }, float = not tileDefault })
+	return wsRules[id]
+end
+for id, on in pairs(apex.tiled) do                -- survive `hyprctl reload`
+	if on ~= tileDefault then ws_rule(id) end
+end
+float_overrides()
 hl.window_rule({ name = "apex-games", match = { class = "^(steam_app_.*|gamescope)$" }, content = "game", idle_inhibit = "always" })
 hl.window_rule({ name = "apex-video", match = { fullscreen = true }, idle_inhibit = "fullscreen" })
 hl.window_rule({
@@ -178,9 +182,14 @@ hl.layer_rule({ name = "apex-corner", match = { namespace = "^apex-corner$" }, n
 function apex.toggle_tiling()
 	local ws = hl.get_active_workspace()
 	if not ws or ws.id < 1 then return end
-	local on = not apex.tiled[ws.id]
-	apex.tiled[ws.id] = on or nil
-	if apex.tileRules[ws.id] then apex.tileRules[ws.id]:set_enabled(on) end
+	local on = not apex.is_tiled()
+	apex.tiled[ws.id] = on
+	if wsRules[ws.id] then
+		wsRules[ws.id]:set_enabled(on ~= tileDefault)
+	elseif on ~= tileDefault then
+		ws_rule(ws.id)
+		float_overrides()
+	end
 	for _, w in ipairs(hl.get_workspace_windows(ws.id)) do
 		if w.floating == on then
 			hl.dispatch(hl.dsp.window.float({ window = sel(w), action = "toggle" }))
@@ -191,7 +200,10 @@ end
 
 function apex.is_tiled()
 	local ws = hl.get_active_workspace()
-	return ws ~= nil and apex.tiled[ws.id] == true
+	if not ws then return false end
+	local t = apex.tiled[ws.id]
+	if t == nil then return tileDefault end
+	return t
 end
 
 -- Floating windows: left/right half, centred. Tiled desktops: move in the layout.
