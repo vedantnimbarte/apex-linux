@@ -18,7 +18,7 @@ files; never edit files under /usr/share/apex (they're replaced on update).
 | Your apps' launchers | `~/.local/share/applications/*.desktop` | |
 
 ### settings.json keys
-- `theme`: a theme id from `apex-theme list` (apex-dark, apex-light, tokyo-night, catppuccin, gruvbox, nord, rose-pine, everforest, or installed ones) | `auto` (Apex Light 07:00–19:00); setting it applies it everywhere. `wallpaper`: a picture's full path (a theme sets its own when switched). Theme files: `/usr/share/apex/themes/README.md`; `apex-theme install URL` adds one
+- `theme`: a theme id from `apex-theme list` (apex-dark, apex-light, tokyo-night, catppuccin, gruvbox, nord, rose-pine, everforest, or installed ones) | `auto` (Apex Light 07:00–19:00); setting it applies it everywhere. `wallpaper`: a picture's full path (a theme sets its own when switched; `apex-theme wallpaper next` cycles the theme's); `wallpaperRotate`: `off` | `15m` | `1h` | `1d`. Theme files: `/usr/share/apex/themes/README.md`; `apex-theme install URL` adds one
 - `monitors`: `[{"output": "DP-1", "mode": "2560x1440@144", "position": "0x0", "scale": 1.25, "transform": 0}, {"output": "HDMI-A-1", "disabled": true}]` (empty: automatic)
 - `naturalScroll`, `tapToClick` (bool); `pointerSpeed` (-1..1); `repeatRate` (per s), `repeatDelay` (ms); `cmdKey`: `super` | `alt`
 - `nightShift`: `{"enabled": true, "mode": "schedule" | "always", "from": "21:00", "to": "07:00", "temp": 4000}`

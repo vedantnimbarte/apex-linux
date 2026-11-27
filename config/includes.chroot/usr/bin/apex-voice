@@ -116,6 +116,10 @@ def handle(text):
         run("apex-theme", "set", "apex-dark"); return osd("Dark mode")
     if re.search(r"\b(light)\s+(mode|theme|appearance)\b|^light$", t):
         run("apex-theme", "set", "apex-light"); return osd("Light mode")
+    if re.search(r"\b(next|another|different|change( the)?|new)\s+(wallpaper|background)\b", t):
+        run("apex-theme", "wallpaper", "next"); return
+    if re.search(r"\b(previous|last)\s+(wallpaper|background)\b", t):
+        run("apex-theme", "wallpaper", "prev"); return
     m = re.match(r"(?:(?:switch|change) to |use )?(?:the )?(.+?) theme$|^theme (.+)$", t)
     if m:
         want = re.sub(r"[^a-z0-9]", "", (m.group(1) or m.group(2)).lower())

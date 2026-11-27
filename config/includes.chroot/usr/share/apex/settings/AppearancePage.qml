@@ -170,6 +170,15 @@ Page {
                 Text { text: "Your picture (kept when you change theme)"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             }
         }
+        SRow {
+            label: "Change automatically"
+            detail: "Cycles through this theme's wallpapers. ⌃⌥⌘Space shows the next one now."
+            Segmented {
+                options: [["off", "Off"], ["15m", "15 min"], ["1h", "Hourly"], ["1d", "Daily"]]
+                value: Theme.prefs.wallpaperRotate
+                onPicked: v => Theme.set("wallpaperRotate", v)
+            }
+        }
     }
 
     FileDialog {

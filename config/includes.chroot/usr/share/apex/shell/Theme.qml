@@ -64,6 +64,15 @@ Singleton {
     readonly property int hour: clock.hours
     onHourChanged: if (prefs.theme === "auto") Quickshell.execDetached(["apex-theme", "apply"])
 
+    // Auto-rotate (settings "wallpaperRotate": off | 15m | 1h | 1d): the theme's next wallpaper.
+    readonly property int rotateMs: ({ "15m": 900000, "1h": 3600000, "1d": 86400000 })[prefs.wallpaperRotate] ?? 0
+    Timer {
+        interval: Math.max(60000, theme.rotateMs)
+        running: theme.rotateMs > 0
+        repeat: true
+        onTriggered: Quickshell.execDetached(["apex-theme", "wallpaper", "next", "--quiet"])
+    }
+
     FileView {
         path: Quickshell.env("HOME") + "/.config/apex/theme.json"
         watchChanges: true
@@ -87,6 +96,7 @@ Singleton {
             id: prefs
             property string theme: ""
             property string wallpaper: "default"
+            property string wallpaperRotate: "off"
             property string windows: "floating"
             property var focus: ({})
             property var nightShift: ({})

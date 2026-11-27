@@ -16,7 +16,7 @@ and two Quickshell apps: System Settings and the App Store.
 | Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). See `shortcuts.txt` |
-| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and wallpaper for the shell and windows, and colours kitty, GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
+| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours kitty, GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
 | System Settings | Wi-Fi, Bluetooth, Phone, Appearance (themes, wallpaper), Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
 | Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
@@ -39,7 +39,7 @@ and two Quickshell apps: System Settings and the App Store.
 build.sh                  build the ISO (run as root in Debian/WSL2)
 test-vm.ps1               boot it in QEMU on Windows
 assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme),
-                          render-themes.py (wallpapers for bundled themes)
+                          grade-wallpaper.py (tints a photo into a theme wallpaper)
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (apex-voice)

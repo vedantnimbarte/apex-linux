@@ -54,6 +54,7 @@ PanelWindow {
         { title: "Log Out", icon: "system-log-out", run: () => Session.ask("logout") },
         { title: "Mission Control", icon: "preferences-system-windows", run: () => mission() },
         { title: "Tile This Desktop", icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
+        { title: "Next Wallpaper", icon: "preferences-desktop-wallpaper", run: () => Quickshell.execDetached(["apex-theme", "wallpaper", "next"]) },
         { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["kitty", "--title", "Software Update", "apex-update"]) },
         { title: "Ask AI", icon: "starred", keep: true, run: () => spot.open("ask") },
         { title: "New Agent Session", icon: "utilities-terminal", run: () => Quickshell.execDetached(["apex-agent", "--here"]) },

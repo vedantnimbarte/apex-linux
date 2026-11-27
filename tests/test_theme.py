@@ -88,6 +88,20 @@ with open(os.path.join(home, ".var/app/com.visualstudio.code/config/Code/User/se
 settings({"theme": "tokyo-night"})
 t.apply()
 assert json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json")) == {"workbench.colorTheme": "Dracula"}
+# Every theme has 3 wallpapers; "next" cycles through them and wraps; your own picture is never replaced.
+assert all(len(x["wallpapers"]) == 3 for x in t.all_themes() if not x["id"].startswith("apex-")), "photo count"
+walls = t.load("nord")["wallpapers"]
+for cur, want in ((walls[0], walls[1]), (walls[2], walls[0]), ("default", walls[0])):
+    calls.clear()
+    settings({"theme": "nord", "wallpaper": cur})
+    assert t.next_wallpaper(quiet=True) == want, (cur, want)
+    assert ["apex-settings", "set", "wallpaper", want] in calls
+settings({"theme": "nord", "wallpaper": walls[0]})
+assert t.next_wallpaper(-1, quiet=True) == walls[2]
+calls.clear()
+settings({"theme": "nord", "wallpaper": "/home/me/Pictures/cat.jpg"})
+assert t.next_wallpaper(quiet=True) is None and not any(c[:3] == ["apex-settings", "set", "wallpaper"] for c in calls)
+
 # The lock screen link points at the wallpaper (and can be moved).
 pic = os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")
 t.lock_wallpaper(os.path.join(t.SYSTEM, "gruvbox/wallpapers/1.jpg"))

@@ -49,6 +49,7 @@
   },
   "wallpapers": [
     "/usr/share/apex/wallpapers/default.jpg",
-    "/usr/share/apex/wallpapers/graphite.jpg"
+    "/usr/share/apex/wallpapers/graphite.jpg",
+    "/usr/share/apex/wallpapers/midnight.jpg"
   ]
 }

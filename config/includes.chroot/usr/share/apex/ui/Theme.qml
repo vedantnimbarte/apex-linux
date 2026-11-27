@@ -77,6 +77,7 @@ Singleton {
             id: prefs
             property string theme: ""
             property string wallpaper: "default"
+            property string wallpaperRotate: "off"
             property string windows: "floating"
             property string cmdKey: "super"
             property bool naturalScroll: true

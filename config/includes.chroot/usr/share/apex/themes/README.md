@@ -8,6 +8,7 @@ apex-theme list                 # installed themes (* = current)
 apex-theme set nord             # or "auto": Apex Light by day, Apex Dark from 7 PM
 apex-theme install https://github.com/you/apex-theme-dracula
 apex-theme remove dracula
+apex-theme wallpaper next       # the theme's next wallpaper (also ⌃⌥⌘Space)
 ```
 
 Switch in System Settings › Appearance, Spotlight ("theme", or ⌃⇧⌘Space), or by voice ("switch to the Nord theme").
@@ -44,6 +45,8 @@ Switch in System Settings › Appearance, Spotlight ("theme", or ⌃⇧⌘Space)
   - `gtk`: `"colors"` (default) recolours GTK apps. `"adwaita"` keeps the stock Adwaita look.
 - **wallpapers** (optional): a list of pictures. Without it, every picture in `wallpapers/` is used, in name order.
   The first one becomes the desktop picture when you switch to the theme, unless you chose your own picture.
+  ⌃⌥⌘Space, Spotlight's "Next Wallpaper", "next wallpaper" by voice, or Settings › Appearance ›
+  Change automatically move through them. Bundled photos and their licences: `CREDITS.md`.
 
 ## What a theme changes
 

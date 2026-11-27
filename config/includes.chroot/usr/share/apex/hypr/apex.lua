@@ -422,6 +422,7 @@ bind(CMD .. " + ALT + SHIFT + Down", hl.dsp.focus({ direction = "down" }))
 -- Shell.
 bind(CMD .. " + Space", hl.dsp.exec_cmd(IPC .. "spotlight toggle"))
 bind(CMD .. " + CTRL + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight search theme"))   -- theme picker
+bind(CMD .. " + CTRL + ALT + Space", hl.dsp.exec_cmd("apex-theme wallpaper next"))        -- theme's next wallpaper
 bind("CTRL + Up", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("F3", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("XF86LaunchA", hl.dsp.exec_cmd(IPC .. "mission toggle"))

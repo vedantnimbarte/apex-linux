@@ -14,7 +14,7 @@ rsvg-convert -w 256 -h 256 "$here/avatar.svg" -o "$out/etc/skel/.face"
 tmp=$(mktemp --suffix=.png)
 rsvg-convert -w 3840 -h 2160 "$here/wallpaper.svg" -o "$tmp"
 python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], quality=90, optimize=True, progressive=True)' "$tmp" "$share/wallpapers/default.jpg"
-for name in dawn graphite; do
+for name in dawn graphite midnight daylight; do
 	rsvg-convert -w 3840 -h 2160 "$here/wallpaper-$name.svg" -o "$tmp"
 	python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], quality=90, optimize=True, progressive=True)' "$tmp" "$share/wallpapers/$name.jpg"
 done

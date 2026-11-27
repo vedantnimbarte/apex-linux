@@ -37,6 +37,7 @@ System
   Cmd+Space              Spotlight
   Option+Cmd+Space       Files
   Ctrl+Shift+Cmd+Space   Themes (pick one in Spotlight)
+  Ctrl+Option+Cmd+Space  Next wallpaper of the theme
   Cmd+Return             Terminal
   Shift+Cmd+3 / 4        Screenshot: screen / area (saved to Pictures/Screenshots and the clipboard)
   Shift+Cmd+5            Screenshot and screen recording toolbar (recordings go to Videos)

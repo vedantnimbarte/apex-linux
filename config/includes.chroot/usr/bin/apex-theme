@@ -4,6 +4,8 @@
   apex-theme list [--json]        installed themes
   apex-theme set NAME             switch theme (NAME from `list`, or "auto": Apex Light by day, Apex Dark at night)
   apex-theme apply                re-apply the current theme (login, and after `apex-settings set theme`)
+  apex-theme wallpaper next|prev  the theme's next/previous wallpaper (--quiet: no popup). Your own
+                                  picture is kept; settings "wallpaperRotate" (off|15m|1h|1d) cycles them
   apex-theme install URL          install a theme from a git repository (https)
   apex-theme remove NAME          remove a theme you installed
 A theme is a folder with theme.json and optional wallpapers/*.jpg|png. Bundled: /usr/share/apex/themes,
@@ -518,6 +520,35 @@ def install(url):
         return load(tid)
 
 
+def next_wallpaper(step=1, quiet=False):
+    """Move to the theme's next (or previous) wallpaper. Your own picture is never replaced."""
+    prefs = settings()
+    t = load(resolve(chosen(prefs)))
+    walls = t["wallpapers"]
+    wall = prefs.get("wallpaper")
+    if isinstance(wall, str) and wall and not wall.startswith("/"):
+        wall = os.path.join(BUILTIN_WALLPAPERS, wall + ".jpg")
+    if own_picture(wall):
+        if not quiet:
+            osd("Using your own picture (System Settings › Appearance)")
+        return None
+    if not walls:
+        return None
+    try:
+        i = walls.index(os.path.realpath(wall))
+    except (ValueError, TypeError):
+        i = -1 if step > 0 else 0
+    new = walls[(i + step) % len(walls)]
+    run("apex-settings", "set", "wallpaper", new)
+    if not quiet:
+        osd(f"{t['name']} wallpaper {walls.index(new) + 1} of {len(walls)}")
+    return new
+
+
+def osd(text):
+    run("qs", "ipc", "-p", "/usr/share/apex/shell", "call", "osd", "message", "image-x-generic-symbolic", text, "2")
+
+
 def set_theme(name):
     if name != "auto":
         load(name)                                   # raises for unknown themes
@@ -545,6 +576,8 @@ def main(argv):
             apply()
         elif cmd == "set" and len(argv) == 3:
             set_theme(argv[2])
+        elif cmd == "wallpaper" and len(argv) >= 3 and argv[2] in ("next", "prev"):
+            next_wallpaper(1 if argv[2] == "next" else -1, quiet="--quiet" in argv)
         elif cmd == "install" and len(argv) == 3:
             t = install(argv[2])
             print(f"Installed {t['name']}. Use it with: apex-theme set {t['id']}")
