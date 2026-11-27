@@ -69,6 +69,7 @@ ShellRoot {
                 ColumnLayout {
                     anchors { fill: parent; margins: 10; topMargin: 14 }
                     spacing: 6
+                    WindowDots { window: win; Layout.leftMargin: 4; Layout.bottomMargin: 6 }
                     Field {
                         Layout.fillWidth: true
                         placeholder: "Search"

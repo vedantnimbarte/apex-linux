@@ -55,12 +55,12 @@ PanelWindow {
         { title: "Mission Control", icon: "preferences-system-windows", run: () => mission() },
         { title: "Tile This Desktop", icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
         { title: "Next Wallpaper", icon: "preferences-desktop-wallpaper", run: () => Quickshell.execDetached(["apex-theme", "wallpaper", "next"]) },
-        { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["kitty", "--title", "Software Update", "apex-update"]) },
+        { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["apex-terminal", "--title", "Software Update", "--", "apex-update"]) },
         { title: "Ask AI", icon: "starred", keep: true, run: () => spot.open("ask") },
         { title: "New Agent Session", icon: "utilities-terminal", run: () => Quickshell.execDetached(["apex-agent", "--here"]) },
-        { title: "Undo Last Agent Session", icon: "edit-undo", run: () => Quickshell.execDetached(["kitty", "--hold", "--title", "Undo Agent Session", "apex-agent", "undo"]) },
-        { title: "API Keys", icon: "dialog-password", run: () => Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) },
-        { title: "AI Doctor", icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["kitty", "--hold", "--title", "AI Doctor", "apex-doctor"]) },
+        { title: "Undo Last Agent Session", icon: "edit-undo", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "Undo Agent Session", "--", "apex-agent", "undo"]) },
+        { title: "API Keys", icon: "dialog-password", run: () => Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) },
+        { title: "AI Doctor", icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) },
         { title: "About This Computer", icon: "help-about", run: () => About.show() },
         { title: "App Store", icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
         { title: "Screenshot and Recording", icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
@@ -278,6 +278,7 @@ PanelWindow {
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
         MouseArea { anchors.fill: parent }    // swallow clicks inside
 
         Item {
@@ -381,9 +382,19 @@ PanelWindow {
                 RowLayout {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
                     spacing: 10
-                    IconImage {
-                        implicitSize: 26
-                        source: Quickshell.iconPath(modelData.icon || "", "application-x-executable")
+                    Item {      // apps on an Apex tile; actions, files and settings as plain icons
+                        implicitWidth: 28; implicitHeight: 28
+                        AppTile {
+                            visible: modelData.kind === "Application"
+                            size: 28
+                            source: visible ? Quickshell.iconPath(modelData.icon || "", "application-x-executable") : ""
+                        }
+                        IconImage {
+                            visible: modelData.kind !== "Application"
+                            anchors.centerIn: parent
+                            implicitSize: 26
+                            source: visible ? Quickshell.iconPath(modelData.icon || "", "application-x-executable") : ""
+                        }
                     }
                     Text {
                         text: modelData.title
@@ -458,7 +469,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                PushButton { visible: Ai.needsSetup; text: "API Keys"; onClicked: { spot.close(); Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) } }
+                PushButton { visible: Ai.needsSetup; text: "API Keys"; onClicked: { spot.close(); Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) } }
                 PushButton { visible: Ai.needsSetup; text: "Install Local AI"; onClicked: { spot.close(); Quickshell.execDetached(["apex-get", "install", "ollama"]) } }
                 PushButton { visible: Ai.busy; text: "Stop"; onClicked: Ai.stop() }
                 Item { Layout.fillWidth: true }

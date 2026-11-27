@@ -8,13 +8,13 @@
 
 local SHARE = "/usr/share/apex"
 local IPC = "qs ipc -p " .. SHARE .. "/shell call "
-local TERMINAL = "kitty"
+local TERMINAL = "apex-terminal"     -- Ptyxis (or kitty, see apex-terminal)
 local FILES = "nautilus --new-window"
 local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/apex/theme.lua, written by apex-theme; Apex Dark until then).
-local look = { radius = 12, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
-               activeBorder = "rgba(ffffff2e)", inactiveBorder = "rgba(ffffff12)" }
+local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
+               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)", glow = "rgba(0a84ff2e)" }
 do
 	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/apex/theme.lua")
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
@@ -99,7 +99,8 @@ hl.config({
 	decoration = {
 		rounding = look.radius,
 		rounding_power = 2.4,
-		shadow = { enabled = look.shadow, range = 28, render_power = 2, offset = "0 8", color = "rgba(00000066)", color_inactive = "rgba(00000033)" },
+		-- Apex signature: the focused window glows faintly in the theme's accent colour; others get a plain shadow.
+		shadow = { enabled = look.shadow, range = 24, render_power = 3, offset = "0 6", color = look.glow, color_inactive = "rgba(00000040)" },
 		-- 2 passes: nearly identical look to 3 at ~2/3 the GPU cost (blur is the priciest effect).
 		blur = { enabled = look.blur, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
 	},
@@ -338,7 +339,7 @@ local function or_switcher(cmd, fn) return function() if apex.switching then swi
 -- Cmd shortcuts: send Ctrl+key to the app (Ctrl+Shift+key in terminals).
 local TERMINALS = { kitty = true, foot = true, Alacritty = true, ["com.mitchellh.ghostty"] = true, ["org.gnome.Console"] = true, ["org.gnome.Ptyxis"] = true }
 local TERMINAL_KEYS = { C = true, V = true, T = true, W = true, N = true, F = true }
-local TABBED = { ["firefox-esr"] = true, firefox = true, chromium = true, ["google-chrome"] = true, ["org.gnome.Nautilus"] = true, ["org.gnome.TextEditor"] = true, code = true, kitty = true }
+local TABBED = { ["firefox-esr"] = true, firefox = true, chromium = true, ["google-chrome"] = true, ["org.gnome.Nautilus"] = true, ["org.gnome.TextEditor"] = true, code = true, kitty = true, ["org.gnome.Ptyxis"] = true }
 
 function apex.cmd(key, shift)
 	local w = hl.get_active_window()

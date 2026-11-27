@@ -52,7 +52,7 @@ Singleton {
         set(key, o)
     }
     function sh(cmd) { Quickshell.execDetached(["sh", "-c", cmd]) }
-    function terminal(title, cmd) { Quickshell.execDetached(["kitty", "--title", title, "sh", "-c", cmd + '; echo; read -rp "Press Enter to close." _']) }
+    function terminal(title, cmd) { Quickshell.execDetached(["apex-terminal", "--title", title, "--hold", "--", "sh", "-c", cmd]) }
 
     FileView {
         path: theme.home + "/.config/apex/theme.json"

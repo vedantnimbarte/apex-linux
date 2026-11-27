@@ -54,7 +54,7 @@ Page {
             label: "API keys"
             detail: ["ANTHROPIC_API_KEY:Anthropic", "OPENAI_API_KEY:OpenAI", "GEMINI_API_KEY:Google"]
                     .map(k => k.split(":")[1] + (page.keys[k.split(":")[0]] ? " ✓" : " —")).join("   ")
-            Button { text: "Edit…"; onClicked: Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) }
+            Button { text: "Edit…"; onClicked: Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) }
         }
     }
     Caption { text: "Keys are kept in your login keyring, never in files." }

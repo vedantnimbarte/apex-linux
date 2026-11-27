@@ -38,6 +38,7 @@ PopupWindow {
         radius: Theme.r(16)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
         Item {
             id: body
             x: 12; y: 12

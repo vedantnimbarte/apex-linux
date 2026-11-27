@@ -24,13 +24,10 @@ Item {
         anchors.bottom: parent.bottom
         transform: Translate { id: lift }
 
-        Image {
-            anchors.fill: parent
+        AppTile {
             visible: tile.source !== ""
+            size: tile.size
             source: tile.source
-            sourceSize: Qt.size(128, 128)
-            smooth: true
-            mipmap: true
         }
     }
 

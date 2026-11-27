@@ -30,6 +30,12 @@ Singleton {
     readonly property color hover: a(c.foreground, dark ? 0.12 : 0.08)
     readonly property color stroke: a(c.foreground, 0.12)
     readonly property color dock: a(c.surface, glass ? (dark ? 0.45 : 0.5) : 0.97)
+    // Apex signature: a light hairline along the top of glass panels ("light catching the glass").
+    readonly property color edge: a(dark ? "#ffffff" : "#ffffff", dark ? 0.16 : 0.75)
+    // App icon tiles (AppTile.qml): the theme's surface, lifted toward its text colour, with a hint of accent.
+    readonly property color tileTop: Qt.tint(Qt.tint(c.surface, a(c.foreground, dark ? 0.20 : 0.0)), a(c.accent, 0.06))
+    readonly property color tileBottom: Qt.tint(c.surface, a(dark ? c.background : c.foreground, dark ? 0.35 : 0.07))
+    readonly property color tileEdge: a(dark ? "#ffffff" : "#000000", dark ? 0.10 : 0.08)
 
     readonly property string wallpaper: prefs.wallpaper
     readonly property bool tilingDefault: prefs.windows === "tiling"

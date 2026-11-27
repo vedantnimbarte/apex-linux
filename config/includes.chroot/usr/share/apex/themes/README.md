@@ -51,7 +51,7 @@ Switch in System Settings › Appearance, Spotlight ("theme", or ⌃⇧⌘Space)
 ## What a theme changes
 
 The shell (menu bar, Dock, Spotlight, Control Center, notifications) and Apex's own apps change live.
-Hyprland window borders, gaps, rounding and blur change too. So does the kitty terminal, along with the coding
+Hyprland window borders, gaps, rounding and blur change too. So does the terminal (Ptyxis, or kitty), along with the coding
 agents running in it. GTK apps change when you next open them. Neovim also follows the theme (`~/.config/apex/theme/nvim.lua`).
 btop picks it up the next time it starts. So do VS Code and Zed when they are installed from the App Store.
 

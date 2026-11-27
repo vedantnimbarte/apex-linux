@@ -15,9 +15,9 @@ notifications and the login screen, and two apps: System Settings and the App St
 
 ### A desktop that feels like a Mac
 
-![The Apex desktop: Files, Text Editor and a terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
+![The Apex desktop: Files, Text Editor and the Ptyxis terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
 
-Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
+Mac-inspired, with its own touch: soft glass panels with a hairline of light, a faint accent glow around the focused window, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
 for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
 ⌘Tab switches apps.
 
@@ -80,7 +80,7 @@ free disk space. Apex can replace the whole disk, or install into free space nex
 | Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). See `shortcuts.txt` |
-| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours kitty, GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
+| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
 | System Settings | Wi-Fi, Bluetooth, Phone, Appearance (themes, wallpaper), Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
 | Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
@@ -127,6 +127,7 @@ config/                   live-build tree
     usr/lib/apex/             root helpers (pkexec): apex-get-root, backup-root, snapshots; agent-proxy
     etc/initramfs-tools/      overlay for booting read-only snapshots
     etc/skel/                 per-user defaults (hyprland.lua, dock, GTK, kitty)
+    usr/bin/apex-terminal     opens the terminal (Ptyxis; `apex-settings set terminal kitty` for kitty)
 ```
 
 ## Build it yourself
@@ -177,6 +178,10 @@ hardware reboots normally.
 - `~/.config/apex/agent-allow.txt` hosts sandboxed agents may reach (network: allowlist).
 
 ## Known limits
+
+- **Title bars**: GTK apps (Files, Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons. Apps that
+  leave window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
+  none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet.
 
 - **Global menu bar**: Qt/KDE apps show their own menus (submenus appear inline, indented). GTK 4 and
   Electron apps don't export menus on Wayland, so they get the generic File/Edit/View, which send

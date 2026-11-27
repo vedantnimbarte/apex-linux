@@ -77,6 +77,7 @@ PanelWindow {
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
         RowLayout {
             anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
             spacing: 10

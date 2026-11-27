@@ -26,7 +26,7 @@ Singleton {
     }
     function launch(entry) {
         if (!entry) return
-        if (entry.runInTerminal) Quickshell.execDetached(["kitty", "-e"].concat(entry.command))
+        if (entry.runInTerminal) Quickshell.execDetached(["apex-terminal", "--"].concat(entry.command))
         else entry.execute()
     }
 
@@ -44,7 +44,7 @@ Singleton {
         onAdapterUpdated: writeAdapter()
         JsonAdapter {
             id: cfg
-            property list<string> pinned: ["firefox-esr", "org.gnome.Nautilus", "kitty", "org.gnome.TextEditor"]
+            property list<string> pinned: ["firefox-esr", "org.gnome.Nautilus", "org.gnome.Ptyxis", "org.gnome.TextEditor"]
         }
     }
 }

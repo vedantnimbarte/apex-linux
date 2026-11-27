@@ -98,8 +98,8 @@ Popover {
             columnSpacing: 6
             PushButton { Layout.fillWidth: true; text: "Ask…"; primary: true; onClicked: { pop.visible = false; Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "spotlight", "ask"]) } }
             PushButton { Layout.fillWidth: true; text: "New Agent Session"; onClicked: pop.run(["apex-agent", "--here"]) }
-            PushButton { Layout.fillWidth: true; text: "API Keys"; onClicked: pop.run(["kitty", "--title", "API Keys", "apex-agent", "keys"]) }
-            PushButton { Layout.fillWidth: true; text: "AI Doctor"; onClicked: pop.run(["kitty", "--hold", "--title", "AI Doctor", "apex-doctor"]) }
+            PushButton { Layout.fillWidth: true; text: "API Keys"; onClicked: pop.run(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) }
+            PushButton { Layout.fillWidth: true; text: "AI Doctor"; onClicked: pop.run(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) }
             PushButton { Layout.fillWidth: true; visible: !Ai.status.ollama; text: "Install Local AI"; onClicked: pop.run(["apex-get", "install", "ollama"]) }
             PushButton { Layout.fillWidth: true; text: "Dictation"; onClicked: pop.run(["apex-dictate"]) }
         }

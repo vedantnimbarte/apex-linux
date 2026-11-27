@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160">
-  <!-- Apex "Midnight": deep blue night with soft violet and blue glows and two ridges of light. -->
+  <!-- Apex "Midnight": deep blue night with soft blue and teal glows and two ridges of light. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" stop-color="#05060f"/>
@@ -10,12 +10,12 @@
   </defs>
   <rect width="3840" height="2160" fill="url(#sky)"/>
   <g filter="url(#soft)">
-    <ellipse cx="900" cy="1550" rx="1250" ry="520" fill="#2a3a9a" fill-opacity="0.75"/>
-    <ellipse cx="2700" cy="1250" rx="1200" ry="480" fill="#5b2f9e" fill-opacity="0.6"/>
+    <ellipse cx="900" cy="1550" rx="1250" ry="520" fill="#1d4fb8" fill-opacity="0.7"/>
+    <ellipse cx="2700" cy="1250" rx="1200" ry="480" fill="#0f7f96" fill-opacity="0.55"/>
     <ellipse cx="3300" cy="1900" rx="900" ry="360" fill="#0a84ff" fill-opacity="0.35"/>
   </g>
   <g filter="url(#ridge)" fill="none" stroke-linecap="round">
     <path d="M-100 1700 C 650 1380, 1350 1950, 2150 1600 S 3300 1280, 3950 1520" stroke="#64d2ff" stroke-width="42" stroke-opacity="0.35"/>
-    <path d="M-100 1900 C 850 1600, 1550 2080, 2350 1790 S 3450 1540, 3950 1780" stroke="#bf5af2" stroke-width="30" stroke-opacity="0.3"/>
+    <path d="M-100 1900 C 850 1600, 1550 2080, 2350 1790 S 3450 1540, 3950 1780" stroke="#5fd4c8" stroke-width="30" stroke-opacity="0.3"/>
   </g>
 </svg>

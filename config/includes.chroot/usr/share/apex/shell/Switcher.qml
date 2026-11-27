@@ -89,6 +89,7 @@ PanelWindow {
         radius: Theme.r(22)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
 
         Row {
             id: row
@@ -108,9 +109,9 @@ PanelWindow {
                         color: cell.index === sw.index ? Theme.hover : "transparent"
                         border.color: cell.index === sw.index ? Theme.stroke : "transparent"
                     }
-                    IconImage {
+                    AppTile {
                         anchors.centerIn: parent
-                        implicitSize: 88
+                        size: 80
                         source: Apps.icon(cell.entry, cell.modelData)
                         opacity: sw.windowsOf(cell.modelData).some(t => Hypr.isNormal(t)) ? 1 : 0.55   // all minimized
                     }

@@ -1,32 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160">
-  <!-- Apex default wallpaper: soft colour fields over deep blue, with flowing ridges. -->
+  <!-- Apex "Glass ribbons" (dark): translucent bands of light folding across a deep night sky. -->
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#070b24"/>
-      <stop offset="0.6" stop-color="#131042"/>
-      <stop offset="1" stop-color="#1d0b33"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#03070f"/>
+      <stop offset="0.6" stop-color="#07142a"/>
+      <stop offset="1" stop-color="#0a1f36"/>
     </linearGradient>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="190"/></filter>
-    <filter id="ridge" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
     <linearGradient id="r1" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff7a45"/>
-      <stop offset="0.5" stop-color="#ff3d7f"/>
-      <stop offset="1" stop-color="#7b3cff"/>
+      <stop offset="0" stop-color="#1f6bff" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#2f7bff" stop-opacity="0.75"/>
+      <stop offset="0.7" stop-color="#2ec4d6" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#2ec4d6" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="r2" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#2a6dff"/>
-      <stop offset="1" stop-color="#9d4bff"/>
+      <stop offset="0" stop-color="#26d0c8" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#26d0c8" stop-opacity="0.55"/>
+      <stop offset="0.8" stop-color="#7fb2ff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#7fb2ff" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="r3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe2c4" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#ffe2c4" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#9fd8ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hl" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#e8f6ff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="260"/></filter>
+    <filter id="soft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="edge" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
   </defs>
   <rect width="3840" height="2160" fill="url(#sky)"/>
-  <g filter="url(#soft)">
-    <ellipse cx="900" cy="1500" rx="1100" ry="520" fill="#2a5bff" fill-opacity="0.75"/>
-    <ellipse cx="2400" cy="1250" rx="1000" ry="460" fill="#8a3cff" fill-opacity="0.7"/>
-    <ellipse cx="3300" cy="1700" rx="900" ry="420" fill="#ff4f7b" fill-opacity="0.6"/>
-    <ellipse cx="1900" cy="1950" rx="1300" ry="300" fill="#ff8a3d" fill-opacity="0.55"/>
+  <g filter="url(#glow)">
+    <ellipse cx="1300" cy="1450" rx="1300" ry="480" fill="#1546b8" fill-opacity="0.55"/>
+    <ellipse cx="2800" cy="1150" rx="1100" ry="420" fill="#0f8a9e" fill-opacity="0.45"/>
   </g>
-  <g filter="url(#ridge)" fill="none" stroke-linecap="round">
-    <path d="M-100 1650 C 700 1350, 1300 1900, 2100 1550 S 3300 1250, 3950 1500" stroke="url(#r1)" stroke-width="70" stroke-opacity="0.55"/>
-    <path d="M-100 1850 C 800 1550, 1500 2050, 2300 1750 S 3400 1500, 3950 1750" stroke="url(#r2)" stroke-width="50" stroke-opacity="0.5"/>
+  <!-- ribbons: each is a band between two curves -->
+  <g filter="url(#soft)">
+    <path d="M-200 1520 C 700 1060, 1500 1820, 2300 1300 S 3500 900, 4100 1180
+             L 4100 1330 C 3500 1060, 2900 1480, 2300 1470 S 700 1260, -200 1700 Z" fill="url(#r1)"/>
+    <path d="M-200 1760 C 900 1400, 1700 2000, 2600 1600 S 3600 1300, 4100 1500
+             L 4100 1580 C 3600 1420, 3000 1760, 2500 1720 S 900 1560, -200 1880 Z" fill="url(#r2)"/>
+    <path d="M-200 1260 C 800 980, 1600 1500, 2500 1100 S 3400 860, 4100 980
+             L 4100 1030 C 3400 950, 2900 1220, 2400 1200 S 800 1100, -200 1330 Z" fill="url(#r3)"/>
+  </g>
+  <!-- light catching the top edge of each ribbon -->
+  <g filter="url(#edge)" fill="none" stroke-linecap="round">
+    <path d="M-200 1520 C 700 1060, 1500 1820, 2300 1300 S 3500 900, 4100 1180" stroke="url(#hl)" stroke-width="6"/>
+    <path d="M-200 1760 C 900 1400, 1700 2000, 2600 1600 S 3600 1300, 4100 1500" stroke="url(#hl)" stroke-width="4" stroke-opacity="0.6"/>
+    <path d="M-200 1260 C 800 980, 1600 1500, 2500 1100 S 3400 860, 4100 980" stroke="url(#hl)" stroke-width="3" stroke-opacity="0.5"/>
   </g>
 </svg>

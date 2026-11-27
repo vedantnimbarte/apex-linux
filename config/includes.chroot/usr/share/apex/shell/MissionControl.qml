@@ -214,9 +214,9 @@ PanelWindow {
                         font { family: Theme.font; pixelSize: 12 }
                     }
                 }
-                IconImage {
+                AppTile {
                     anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.bottom }
-                    implicitSize: 40
+                    size: 40
                     opacity: mc.shown ? 1 : 0
                     source: Apps.icon(Apps.forClass(Hypr.cls(win.modelData)), Hypr.cls(win.modelData))
                 }

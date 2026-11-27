@@ -72,6 +72,7 @@ PanelWindow {
         radius: Theme.r(10)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
         Keys.onEscapePressed: menu.visible = false
 
         MouseArea { anchors.fill: parent }    // clicks between rows don't close the menu

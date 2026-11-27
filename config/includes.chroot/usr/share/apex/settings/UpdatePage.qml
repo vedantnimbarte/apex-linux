@@ -41,7 +41,7 @@ Page {
                 visible: !page.atomic.staged
                 text: page.pending.length ? "Update Now…" : "Check Now…"
                 primary: page.pending.length > 0
-                onClicked: Quickshell.execDetached(["kitty", "--title", "Software Update", "apex-update"])
+                onClicked: Quickshell.execDetached(["apex-terminal", "--title", "Software Update", "--", "apex-update"])
             }
         }
     }
@@ -69,7 +69,7 @@ Page {
             visible: page.atomic.previous ?? false
             label: "Previous system"
             detail: "The system as it was before the last atomic update."
-            Button { text: "Go Back…"; onClicked: Quickshell.execDetached(["kitty", "--title", "Go Back", "sh", "-c", "pkexec /usr/bin/apex-atomic rollback; read -rp 'Press Enter to close.' _"]) }
+            Button { text: "Go Back…"; onClicked: Quickshell.execDetached(["apex-terminal", "--title", "Go Back", "--hold", "--", "pkexec", "/usr/bin/apex-atomic", "rollback"]) }
         }
     }
 }

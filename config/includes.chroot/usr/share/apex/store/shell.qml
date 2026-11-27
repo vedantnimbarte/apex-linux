@@ -73,6 +73,7 @@ ShellRoot {
                 ColumnLayout {
                     anchors { fill: parent; margins: 10; topMargin: 14 }
                     spacing: 2
+                    WindowDots { window: win; Layout.leftMargin: 4; Layout.bottomMargin: 10 }
                     Field {
                         Layout.fillWidth: true
                         Layout.bottomMargin: 8

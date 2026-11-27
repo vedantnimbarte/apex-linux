@@ -10,7 +10,7 @@
   apex-theme remove NAME          remove a theme you installed
 A theme is a folder with theme.json and optional wallpapers/*.jpg|png. Bundled: /usr/share/apex/themes,
 yours: ~/.local/share/apex/themes. Format: /usr/share/apex/themes/README.md.
-Applying writes ~/.config/apex/theme.json (shell), theme.lua (Hyprland) and colours for kitty, GTK, Neovim,
+Applying writes ~/.config/apex/theme.json (shell), theme.lua (Hyprland) and colours for Ptyxis, kitty, GTK, Neovim,
 btop, VS Code and Zed. Apps you gave your own colour scheme are left alone."""
 import glob
 import json
@@ -75,7 +75,7 @@ def validate(raw, d):
             s[key] = v.lower()
         elif key == "gtk" and v in ("colors", "adwaita"):
             s[key] = v
-    s.setdefault("activeBorder", colors["accent"])
+    s.setdefault("activeBorder", colors["accent"] + "99")
     s.setdefault("inactiveBorder", colors["muted"] + "66")
     name = raw.get("name") if isinstance(raw.get("name"), str) and NAME.fullmatch(raw["name"]) else os.path.basename(d)
     walls = raw.get("wallpapers")
@@ -168,7 +168,9 @@ def hypr_lua(t):
             f'\tid = "{t["id"]}",\n\tradius = {s["radius"]},\n\tgapsIn = {s["gapsIn"]},\n\tgapsOut = {s["gapsOut"]},\n'
             f'\tborder = {s["border"]},\n\tblur = {"true" if s["glass"] else "false"},\n'
             f'\tshadow = {"true" if s["shadow"] else "false"},\n'
-            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n}}\n')
+            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n'
+            # Apex signature: the focused window casts a faint glow in the accent colour.
+            f'\tglow = "{rgba(t["colors"]["accent"] + ("2e" if t["dark"] else "26"))}",\n}}\n')
 
 
 def kitty(t):
@@ -185,9 +187,39 @@ def kitty(t):
     return "\n".join(lines) + "\n"
 
 
-def gtk_css(t):
+def window_buttons_css(t, gtk3=False):
+    """Apex window buttons: neutral dots that fill with the theme's colours when you point at them."""
+    c = t["colors"]
+    on = c["background"]
+    if gtk3:
+        b = "headerbar button.titlebutton, .titlebar button.titlebutton"
+        sel = lambda kind, extra="": ", ".join(f"{p}{extra} button.titlebutton.{kind}" for p in ("headerbar", ".titlebar"))
+        return (f"{b} {{ min-width: 13px; min-height: 13px; padding: 0; margin: 0 4px; border: none; border-radius: 50%;"
+                f" box-shadow: inset 0 0 0 1px alpha({c['foreground']}, 0.12); background-image: none;"
+                f" background-color: alpha({c['foreground']}, 0.26); color: transparent; -gtk-icon-transform: scale(0.6); }}\n"
+                f"{sel('close', ':hover')} {{ background-color: {c['red']}; color: {on}; }}\n"
+                f"{sel('minimize', ':hover')} {{ background-color: {c['yellow']}; color: {on}; }}\n"
+                f"{sel('maximize', ':hover')} {{ background-color: {c['green']}; color: {on}; }}\n"
+                f"headerbar:backdrop button.titlebutton, .titlebar:backdrop button.titlebutton {{ background-color: alpha({c['foreground']}, 0.14); }}\n")
+    return (
+        "windowcontrols > button { min-width: 16px; min-height: 16px; padding: 0; margin: 0 3px; border: none;"
+        " box-shadow: none; background: none; }\n"
+        "windowcontrols > button:hover, windowcontrols > button:active { background: none; }\n"
+        "windowcontrols > button > image { min-width: 13px; min-height: 13px; padding: 0; border-radius: 50%;"
+        f" background-image: none; background-color: alpha({c['foreground']}, 0.26);"
+        f" box-shadow: inset 0 0 0 1px alpha({c['foreground']}, 0.12); -gtk-icon-size: 9px; color: transparent;"
+        " transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out; }\n"
+        f"windowcontrols:hover > button.close > image {{ background-color: {c['red']}; color: {on}; }}\n"
+        f"windowcontrols:hover > button.minimize > image {{ background-color: {c['yellow']}; color: {on}; }}\n"
+        f"windowcontrols:hover > button.maximize > image {{ background-color: {c['green']}; color: {on}; }}\n"
+        f"windowcontrols > button:hover > image {{ box-shadow: 0 0 0 3px alpha({c['accent']}, 0.28); }}\n"
+        f"window:backdrop windowcontrols > button > image {{ background-color: alpha({c['foreground']}, 0.14); }}\n")
+
+
+def gtk_css(t, gtk3=False):
+    buttons = f"\n/* Window buttons */\n{window_buttons_css(t, gtk3)}"
     if t["style"]["gtk"] == "adwaita":
-        return f"/* Written by apex-theme: {t['name']} uses the standard Adwaita colours. */\n"
+        return f"/* Written by apex-theme: {t['name']} uses the standard Adwaita colours. */\n" + buttons
     c = t["colors"]
     named = {
         "accent_color": c["accent"], "accent_bg_color": c["accent"], "accent_fg_color": c["background"],
@@ -205,7 +237,47 @@ def gtk_css(t):
         "theme_bg_color": c["background"], "theme_fg_color": c["foreground"], "theme_base_color": c["background"],
         "theme_text_color": c["foreground"], "theme_selected_bg_color": c["accent"], "theme_selected_fg_color": c["background"],
     }
-    return f"/* Written by apex-theme ({t['name']}). */\n" + "".join(f"@define-color {k} {v};\n" for k, v in named.items())
+    return f"/* Written by apex-theme ({t['name']}). */\n" + "".join(f"@define-color {k} {v};\n" for k, v in named.items()) + buttons
+
+
+def ptyxis_palette(t):
+    """Ptyxis palette file: the theme's terminal colours (same for its light and dark variants)."""
+    c, term = t["colors"], t["terminal"]
+    body = (f"Foreground={c['foreground']}\nBackground={c['background']}\nCursor={c['accent']}\n"
+            + "".join(f"Color{i}={x}\n" for i, x in enumerate(term)))
+    return f"# Written by apex-theme.\n[Palette]\nName=Apex ({t['name']})\n\n[Light]\n{body}\n[Dark]\n{body}"
+
+
+def gsettings_get(schema, key):
+    try:
+        r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, timeout=5)
+        return r.stdout.strip().strip("'") if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def ptyxis(t):
+    """Ptyxis (the default terminal) uses the theme's palette, unless you picked another one.
+    One palette file per theme (apex-<id>): Ptyxis loads a palette it hasn't seen right away, but
+    doesn't notice when a palette it already loaded changes."""
+    pal_dir = os.path.join(HOME, ".local", "share", "org.gnome.Ptyxis", "palettes")
+    pid = t["id"] if t["id"].startswith("apex-") else "apex-" + t["id"]
+    write(os.path.join(pal_dir, pid + ".palette"), ptyxis_palette(t))
+    for old in glob.glob(os.path.join(pal_dir, "apex*.palette")):
+        if os.path.basename(old) != pid + ".palette":
+            os.remove(old)
+    uuid = gsettings_get("org.gnome.Ptyxis", "default-profile-uuid")
+    if uuid is None:                     # Ptyxis not installed
+        return
+    if not uuid:                         # never started: create its first profile, as Ptyxis would
+        import uuid as _uuid
+        uuid = _uuid.uuid4().hex
+        run("gsettings", "set", "org.gnome.Ptyxis", "profile-uuids", f"['{uuid}']")
+        run("gsettings", "set", "org.gnome.Ptyxis", "default-profile-uuid", uuid)
+    schema = f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{uuid}/"
+    current = gsettings_get(schema, "palette")
+    if current in ("gnome", "", None) or current.startswith("apex"):
+        run("gsettings", "set", schema, "palette", pid)
 
 
 def nvim_lua(t):
@@ -416,8 +488,15 @@ def gtk_import(path):
             text = f.read()
     except OSError:
         text = ""
+    if "Apex: macOS-style traffic-light window buttons" in text:   # Apex's old file: buttons now come from the theme
+        text = GTK_CSS_DEFAULT
     if line.strip() not in text:
-        write(path, line + text)
+        text = line + text
+    write(path, text)
+
+
+GTK_CSS_DEFAULT = ('@import url("apex-theme.css");\n'
+                   "/* Your own GTK tweaks go below. Colours and window buttons come from apex-theme.css (written by Apex). */\n")
 
 
 def run(*cmd):
@@ -458,7 +537,7 @@ def apply():
     if write(os.path.join(HOME, ".config", "kitty", "apex-colors.conf"), kitty(t)):
         run("pkill", "-USR1", "-x", "kitty")          # kitty re-reads its config
     for v in ("gtk-3.0", "gtk-4.0"):
-        write(os.path.join(HOME, ".config", v, "apex-theme.css"), gtk_css(t))
+        write(os.path.join(HOME, ".config", v, "apex-theme.css"), gtk_css(t, gtk3=v == "gtk-3.0"))
         gtk_import(os.path.join(HOME, ".config", v, "gtk.css"))
     for key, value in (("color-scheme", "prefer-dark" if t["dark"] else "prefer-light"),
                        ("gtk-theme", "Adwaita-dark" if t["dark"] else "Adwaita"),
@@ -470,6 +549,7 @@ def apply():
         run("pkill", "-USR1", "-x", "nvim")           # /usr/share/nvim/site/plugin/apex-theme.lua reloads
     write(os.path.join(HOME, ".config", "btop", "themes", "apex.theme"), btop_theme(t))
     btop_conf()
+    ptyxis(t)
     vscode(t)
     zed(t)
 

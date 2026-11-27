@@ -34,7 +34,7 @@
     "#636366"
   ],
   "style": {
-    "radius": 12,
+    "radius": 14,
     "gapsIn": 4,
     "gapsOut": 8,
     "border": 1,
@@ -42,14 +42,14 @@
     "shadow": true,
     "font": "Inter",
     "monoFont": "JetBrains Mono",
-    "activeBorder": "#00000024",
+    "activeBorder": "#0a84ff66",
     "inactiveBorder": "#00000012",
     "icons": "Papirus-Light",
     "gtk": "adwaita"
   },
   "wallpapers": [
+    "/usr/share/apex/wallpapers/light.jpg",
     "/usr/share/apex/wallpapers/dawn.jpg",
-    "/usr/share/apex/wallpapers/daylight.jpg",
-    "/usr/share/apex/wallpapers/default.jpg"
+    "/usr/share/apex/wallpapers/daylight.jpg"
   ]
 }

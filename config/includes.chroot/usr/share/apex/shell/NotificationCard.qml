@@ -11,6 +11,7 @@ Rectangle {
     radius: Theme.r(16)
     color: Theme.panel
     border.color: Theme.stroke
+    GlassEdge {}
 
     MouseArea {
         anchors.fill: parent

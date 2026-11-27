@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160">
+  <!-- Apex "Glass ribbons" (light): the same bands of light on a pale morning sky. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#f3f7fc"/>
+      <stop offset="0.6" stop-color="#e6eef8"/>
+      <stop offset="1" stop-color="#dbe7f4"/>
+    </linearGradient>
+    <linearGradient id="r1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3d8bff" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#5a9dff" stop-opacity="0.55"/>
+      <stop offset="0.7" stop-color="#36c9d4" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#36c9d4" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5fdcd2" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#5fdcd2" stop-opacity="0.45"/>
+      <stop offset="0.8" stop-color="#9cc3ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#9cc3ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="r3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffc79a" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#ffc79a" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffb0c0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hl" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="260"/></filter>
+    <filter id="soft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="edge" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <g filter="url(#glow)">
+    <ellipse cx="1300" cy="1450" rx="1300" ry="480" fill="#a9cbff" fill-opacity="0.6"/>
+    <ellipse cx="2800" cy="1150" rx="1100" ry="420" fill="#b6efe8" fill-opacity="0.6"/>
+  </g>
+  <g filter="url(#soft)">
+    <path d="M-200 1520 C 700 1060, 1500 1820, 2300 1300 S 3500 900, 4100 1180
+             L 4100 1330 C 3500 1060, 2900 1480, 2300 1470 S 700 1260, -200 1700 Z" fill="url(#r1)"/>
+    <path d="M-200 1760 C 900 1400, 1700 2000, 2600 1600 S 3600 1300, 4100 1500
+             L 4100 1580 C 3600 1420, 3000 1760, 2500 1720 S 900 1560, -200 1880 Z" fill="url(#r2)"/>
+    <path d="M-200 1260 C 800 980, 1600 1500, 2500 1100 S 3400 860, 4100 980
+             L 4100 1030 C 3400 950, 2900 1220, 2400 1200 S 800 1100, -200 1330 Z" fill="url(#r3)"/>
+  </g>
+  <g filter="url(#edge)" fill="none" stroke-linecap="round">
+    <path d="M-200 1520 C 700 1060, 1500 1820, 2300 1300 S 3500 900, 4100 1180" stroke="url(#hl)" stroke-width="7"/>
+    <path d="M-200 1760 C 900 1400, 1700 2000, 2600 1600 S 3600 1300, 4100 1500" stroke="url(#hl)" stroke-width="5" stroke-opacity="0.8"/>
+    <path d="M-200 1260 C 800 980, 1600 1500, 2500 1100 S 3400 860, 4100 980" stroke="url(#hl)" stroke-width="4" stroke-opacity="0.8"/>
+  </g>
+</svg>

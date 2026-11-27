@@ -13,7 +13,7 @@ files; never edit files under /usr/share/apex (they're replaced on update).
 | Hyprland side of the same settings | `~/.config/apex/settings.lua` | Generated from settings.json by apex-settings; don't edit. |
 | Hyprland overrides (monitors, keybindings, window rules) | `~/.config/hypr/hyprland.lua` | Lua, runs after Apex's defaults (`/usr/share/apex/hypr/apex.lua`). Uses the `hl.*` API. |
 | Dock apps | `~/.config/apex/dock.json` | `{"pinned": ["firefox-esr.desktop", …]}` |
-| Terminal | `~/.config/kitty/kitty.conf` | Colours come from `apex-colors.conf` (written by Apex; don't edit it). |
+| Terminal | Ptyxis (GNOME terminal); kitty if settings.json `terminal` is `kitty` | Open one with `apex-terminal [--title T] [--dir D] [--hold] -- CMD`. Colours come from the theme (Ptyxis palette `apex-<theme>`, kitty `apex-colors.conf`; don't edit those). |
 | GTK look | `~/.config/gtk-3.0/`, `~/.config/gtk-4.0/` | |
 | Your apps' launchers | `~/.local/share/applications/*.desktop` | |
 

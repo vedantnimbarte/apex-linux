@@ -104,6 +104,7 @@ PanelWindow {
         radius: Theme.r(20)
         color: Theme.dock
         border.color: Theme.stroke
+        GlassEdge {}
     }
 
     Row {

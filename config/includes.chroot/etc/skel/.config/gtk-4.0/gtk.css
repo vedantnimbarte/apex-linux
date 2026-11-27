@@ -1,25 +1,2 @@
 @import url("apex-theme.css");
-/* Apex: macOS-style traffic-light window buttons (GTK 4 / libadwaita). */
-windowcontrols > button {
-  min-width: 14px;
-  min-height: 14px;
-  padding: 0;
-  margin: 0 3px;
-  box-shadow: none;
-}
-windowcontrols > button > image {
-  min-width: 12px;
-  min-height: 12px;
-  padding: 0;
-  border-radius: 50%;
-  box-shadow: none;
-  background-image: none;
-  -gtk-icon-size: 8px;
-  color: transparent;
-}
-windowcontrols > button.close > image { background-color: #ff5f57; }
-windowcontrols > button.minimize > image { background-color: #febc2e; }
-windowcontrols > button.maximize > image { background-color: #28c840; }
-windowcontrols:hover > button > image { color: rgba(0, 0, 0, 0.55); }
-windowcontrols > button:hover, windowcontrols > button:active { background: none; }
-window:backdrop windowcontrols > button > image { background-color: rgba(255, 255, 255, 0.18); }
+/* Your own GTK tweaks go below. Colours and window buttons come from apex-theme.css (written by Apex). */

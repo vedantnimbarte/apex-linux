@@ -18,6 +18,8 @@ t.SETTINGS = os.path.join(t.CONF, "settings.json")
 t.CURRENT = os.path.join(t.CONF, "theme.json")
 calls = []
 t.run = lambda *cmd: calls.append(list(cmd))
+gs = {("org.gnome.Ptyxis", "default-profile-uuid"): "p1"}       # pretend Ptyxis has one profile, palette "gnome"
+t.gsettings_get = lambda schema, key: gs.get((schema, key), "gnome" if key == "palette" else None)
 
 
 def settings(d):
@@ -50,6 +52,9 @@ v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "style": {"font": 
 assert v["style"]["font"] == "Inter" and v["style"]["radius"] == 32 and len(v["terminal"]) == 16
 
 # Apply: shell, Hyprland, kitty, GTK, Neovim, btop, VS Code and Zed.
+os.makedirs(os.path.join(home, ".config/gtk-4.0"))
+with open(os.path.join(home, ".config/gtk-4.0/gtk.css"), "w") as f:      # Apex's old stylesheet gets replaced
+    f.write("/* Apex: macOS-style traffic-light window buttons (GTK 4 / libadwaita). */\nwindowcontrols { }\n")
 os.makedirs(os.path.join(home, ".var/app/com.visualstudio.code"))
 os.makedirs(os.path.join(home, ".var/app/dev.zed.Zed/config/zed"))
 with open(os.path.join(home, ".var/app/dev.zed.Zed/config/zed/settings.json"), "w") as f:
@@ -58,10 +63,16 @@ settings({"theme": "nord", "wallpaper": "default"})
 t.apply()
 cur = json.loads(read(".config/apex/theme.json"))
 assert cur["id"] == "nord" and cur["colors"]["accent"] == "#88c0d0"
-assert "radius = 10" in read(".config/apex/theme.lua") and "rgba(88c0d0ff)" in read(".config/apex/theme.lua")
+assert "radius = 10" in read(".config/apex/theme.lua") and "rgba(88c0d099)" in read(".config/apex/theme.lua")
 assert "background #2e3440" in read(".config/kitty/apex-colors.conf")
 assert "@define-color accent_bg_color #88c0d0;" in read(".config/gtk-4.0/apex-theme.css")
 assert read(".config/gtk-3.0/gtk.css").startswith('@import url("apex-theme.css");')
+assert "traffic-light" not in read(".config/gtk-4.0/gtk.css") and read(".config/gtk-4.0/gtk.css").startswith("@import")
+assert "windowcontrols:hover > button.close > image { background-color: #bf616a" in read(".config/gtk-4.0/apex-theme.css")
+assert "button.titlebutton.close" in read(".config/gtk-3.0/apex-theme.css")
+assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/apex-nord.palette")
+assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "apex-nord"] in calls
+assert 'glow = "rgba(88c0d02e)"' in read(".config/apex/theme.lua")
 assert 'vim.g.colors_name = "apex"' in read(".config/apex/theme/nvim.lua")
 assert 'color_theme = "apex"' in read(".config/btop/btop.conf")
 vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))
