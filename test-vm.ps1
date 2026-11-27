@@ -14,7 +14,9 @@ param(
     # absolute motion, so Qt (the Apex shell) then misses hover: dock magnification, menu switching.
     [switch]$Tablet,
     # A second disk on USB (created if missing), e.g. to try Time Machine backups: -Usb usb.qcow2
-    [string]$Usb = ""
+    [string]$Usb = "",
+    # Fixed screen size, e.g. -Size 1920x1080 -Headless for README screenshots (a window would resize it).
+    [string]$Size = ""
 )
 $qemu = "C:\Program Files\qemu"
 # UEFI boot entries live next to each disk image (like separate machines), so an old install's
@@ -28,7 +30,7 @@ $qargs = @(
     "-machine", "q35", "-cpu", "max", "-smp", "4", "-m", "$MemoryMB",
     "-drive", "if=pflash,format=raw,readonly=on,file=$qemu\share\edk2-x86_64-code.fd",
     "-drive", "if=pflash,format=raw,file=$vars",
-    "-device", "virtio-vga", "-device", $(if ($Tablet) { "virtio-tablet-pci" } else { "virtio-mouse-pci" }), "-device", "virtio-keyboard-pci",
+    "-device", $(if ($Size) { $w, $h = $Size -split "x"; "virtio-vga,xres=$w,yres=$h,edid=on" } else { "virtio-vga" }), "-device", $(if ($Tablet) { "virtio-tablet-pci" } else { "virtio-mouse-pci" }), "-device", "virtio-keyboard-pci",
     "-netdev", "user,id=n0,hostfwd=tcp::2222-:22", "-device", "virtio-net-pci,netdev=n0",
     "-audiodev", "dsound,id=a0", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a0",
     "-qmp", "tcp:127.0.0.1:4444,server,nowait"

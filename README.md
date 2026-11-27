@@ -1,11 +1,75 @@
 # Apex
 
-A Debian 13 based desktop distro with a macOS-style interface, in the spirit of Omarchy but
-mouse-first and lean. Hyprland 0.55 (Lua config) draws the windows; a Quickshell (QML) shell
-provides the menu bar, Dock, Spotlight, Mission Control, Control Center, notifications and login screen,
-and two Quickshell apps: System Settings and the App Store.
+**A Mac-style desktop on Debian 13**: menu bar, Dock, Spotlight, Mission Control and one-click themes,
+built on Hyprland and fast on modest hardware.
 
-## What you get
+![Apex switching between the Apex Dark, Tokyo Night, Gruvbox, Nord, Rosé Pine and Apex Light themes](docs/screenshots/themes.gif)
+
+**[Download and install](#install)** · [Features](#features) · [Build it yourself](#build-it-yourself) · [Everything in detail](#everything-in-detail)
+
+Apex is in the spirit of Omarchy, but mouse-first and lean. Hyprland 0.55 (Lua config) draws the windows.
+A Quickshell (QML) shell provides the menu bar, Dock, Spotlight, Mission Control, Control Center,
+notifications and the login screen, and two apps: System Settings and the App Store.
+
+## Features
+
+### A desktop that feels like a Mac
+
+![The Apex desktop: Files, Text Editor and a terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
+
+Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
+for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
+⌘Tab switches apps.
+
+### Spotlight
+
+![Spotlight searching for "te": apps, system actions and settings](docs/screenshots/spotlight.png)
+
+Press ⌘Space to find apps, files in your home folder, settings and actions. It also does maths, installs apps
+from the catalog, searches the web, or asks AI (Claude with your key, or a local model through Ollama).
+
+### Mission Control
+
+![Mission Control: every window side by side, with the desktops strip at the top](docs/screenshots/mission-control.png)
+
+Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, or add
+a desktop with +.
+
+### Control Center
+
+![Control Center: Do Not Disturb, Night Shift, tiling, screen recording, sound and energy mode](docs/screenshots/control-center.png)
+
+Wi-Fi, Bluetooth, Do Not Disturb, Night Shift, tiling, screen recording, sound, display brightness, energy mode
+and what's playing, all one click from the menu bar.
+
+### Themes
+
+The animation at the top shows six of them. Eight themes are built in: Apex Dark, Apex Light, Tokyo Night,
+Catppuccin, Gruvbox, Nord, Rosé Pine and Everforest, plus Auto (light by day, dark at night). A theme sets the
+colours, corners, gaps and blur of the whole desktop, colours the terminal, GTK apps, Neovim, btop, VS Code and
+Zed, and brings three wallpapers. Pick one in System Settings › Appearance, or with ⌃⇧⌘Space.
+
+*Screenshots are from a QEMU virtual machine (software rendering) at 1920×1080.*
+
+## Install
+
+You need a 64-bit PC with UEFI (Secure Boot can stay on), a USB stick of 4 GB or more, and at least 20 GB of
+free disk space. Apex can replace the whole disk, or install into free space next to Windows.
+
+1. **Download the ISO** from the Releases page. <!-- TODO: link the release once the ISO is published -->
+   The first release isn't published yet; until then, [build the ISO yourself](#build-it-yourself).
+2. **Write it to a USB stick.** This erases the stick.
+   - Windows: [Rufus](https://rufus.ie) (choose "DD image mode" when asked) or [balenaEtcher](https://etcher.balena.io).
+   - macOS or Linux: balenaEtcher, or `sudo dd if=apex.iso of=/dev/sdX bs=4M status=progress oflag=sync`
+     (replace `apex.iso` with the downloaded file and `/dev/sdX` with the stick, not your disk).
+3. **Boot from the stick.** Restart and open your PC's boot menu (often F12, F11, F10 or Esc while the logo
+   shows), pick the USB stick, then **Start Apex**. The installer opens full-screen; choose **Try Apex** to look
+   around first.
+4. **Install.** Pick your language, keyboard, Wi-Fi and disk, then review and install. You can encrypt the disk.
+5. **First start.** The Setup Assistant creates your account and asks for your time zone, theme and windows
+   (floating or tiling). It can also install apps and developer tools in the background.
+
+## Everything in detail
 
 | Area | Apex |
 |---|---|
@@ -40,6 +104,7 @@ build.sh                  build the ISO (run as root in Debian/WSL2)
 test-vm.ps1               boot it in QEMU on Windows
 assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme),
                           grade-wallpaper.py (tints a photo into a theme wallpaper)
+docs/screenshots/         README images (taken in the VM: test-vm.ps1 -Boot -Headless -Size 1920x1080)
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (apex-voice)
@@ -64,7 +129,7 @@ config/                   live-build tree
     etc/skel/                 per-user defaults (hyprland.lua, dock, GTK, kitty)
 ```
 
-## Build
+## Build it yourself
 
 Needs Debian 13 (a WSL2 "Debian" distro works) and ~15 GB free.
 
@@ -87,6 +152,7 @@ Run the tests: `node tests/logic.test.js`, `python3 tests/test_install_engine.py
 .\test-vm.ps1 -Disk apex.qcow2       # with a 40 GB disk to try the installer
 .\test-vm.ps1 -Boot -Disk apex.qcow2 # boot the installed system
 .\test-vm.ps1 -Boot -Disk apex.qcow2 -Usb usb.qcow2  # + a USB disk (Time Machine)
+.\test-vm.ps1 -Boot -Disk apex.qcow2 -Headless -Size 1920x1080  # fixed 1080p screen (screenshots; grim over ssh)
 ssh -p 2222 -i <key> apex@localhost  # dev builds
 ```
 
