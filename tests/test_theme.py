@@ -70,6 +70,8 @@ assert read(".config/gtk-3.0/gtk.css").startswith('@import url("apex-theme.css")
 assert "traffic-light" not in read(".config/gtk-4.0/gtk.css") and read(".config/gtk-4.0/gtk.css").startswith("@import")
 assert "windowcontrols:hover > button.close > image { background-color: #bf616a" in read(".config/gtk-4.0/apex-theme.css")
 assert "button.titlebutton.close" in read(".config/gtk-3.0/apex-theme.css")
+assert "#NautilusPathBar { border-radius: 999px" in read(".config/gtk-4.0/apex-theme.css")      # Files restyle
+assert "Nautilus" not in read(".config/gtk-3.0/apex-theme.css")
 assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/apex-nord.palette")
 assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "apex-nord"] in calls
 assert 'glow = "rgba(88c0d02e)"' in read(".config/apex/theme.lua")

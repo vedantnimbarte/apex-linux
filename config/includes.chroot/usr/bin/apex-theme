@@ -216,8 +216,34 @@ def window_buttons_css(t, gtk3=False):
         f"window:backdrop windowcontrols > button > image {{ background-color: alpha({c['foreground']}, 0.14); }}\n")
 
 
+def files_css(t):
+    """Files (Nautilus 48, GTK 4) in Apex style: accent-washed sidebar, pill path bar, soft accent selection."""
+    c = t["colors"]
+    acc, fg = c["accent"], c["foreground"]
+    hi = "alpha(#ffffff, 0.07)" if t["dark"] else "alpha(#ffffff, 0.8)"
+    return (
+        f".sidebar-pane {{ background-image: linear-gradient(to bottom, alpha({acc}, 0.16), alpha({acc}, 0.04) 55%, transparent); }}\n"
+        ".navigation-sidebar > row { border-radius: 8px; }\n"
+        f".navigation-sidebar > row:hover {{ background-color: alpha({fg}, 0.06); }}\n"
+        f".navigation-sidebar > row:selected {{ background-color: alpha({acc}, 0.22); color: {fg}; }}\n"
+        f".navigation-sidebar > row:selected image {{ color: {acc}; }}\n"
+        f"#NautilusPathBar {{ border-radius: 999px; background-color: alpha({fg}, 0.08); box-shadow: inset 0 1px {hi}, 0 0 0 1px alpha({fg}, 0.06); }}\n"
+        "#NautilusPathBar > scrolledwindow:dir(ltr) undershoot.left { border-radius: 999px 0 0 999px; }\n"
+        "#NautilusPathBar > scrolledwindow:dir(rtl) undershoot.right { border-radius: 0 999px 999px 0; }\n"
+        "#NautilusPathButton { border-radius: 999px; }\n"
+        "#NautilusPathButton.current-dir label { font-weight: 700; }\n"
+        f".nautilus-grid-view gridview > child:hover {{ background-color: alpha({fg}, 0.05); }}\n"
+        f".nautilus-grid-view gridview > child:selected {{ background-color: alpha({acc}, 0.18);"
+        f" box-shadow: inset 0 0 0 1px alpha({acc}, 0.55); }}\n"
+        f".nautilus-list-view columnview > listview > row:selected {{ background-color: alpha({acc}, 0.18);"
+        f" box-shadow: inset 0 0 0 1px alpha({acc}, 0.45); }}\n"
+        f".view .thumbnail {{ box-shadow: 0 2px 6px alpha(#000000, {0.35 if t['dark'] else 0.18}), 0 0 0 1px alpha({fg}, 0.08); }}\n")
+
+
 def gtk_css(t, gtk3=False):
     buttons = f"\n/* Window buttons */\n{window_buttons_css(t, gtk3)}"
+    if not gtk3:
+        buttons += f"\n/* Files (Nautilus) */\n{files_css(t)}"
     if t["style"]["gtk"] == "adwaita":
         return f"/* Written by apex-theme: {t['name']} uses the standard Adwaita colours. */\n" + buttons
     c = t["colors"]
