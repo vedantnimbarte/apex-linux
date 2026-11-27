@@ -21,6 +21,11 @@ Singleton {
     property string cmdKey: "super"        // super | alt
     property bool naturalScroll: true
     property var apps: []
+    property bool dev: false                // Developer Tools bundle
+    property string agent: "claude"         // default coding agent
+    property var keys: ({})                 // API keys, moved into the keyring at first login
+
+    readonly property var devBundle: ["dev-tools", "mise", "node", "uv", "docker", "lazydocker"]
 
     property bool working: false
     property string error: ""
@@ -31,6 +36,14 @@ Singleton {
         return /^[a-z]/.test(first) ? first.slice(0, 32) : (first ? "u" + first : "")
     }
     function toggleApp(id) { apps = apps.includes(id) ? apps.filter(a => a !== id) : apps.concat([id]) }
+    // The first agent picked becomes the default; removing the default passes it to the next one.
+    readonly property var agentIds: ({ "claude-code": "claude", "codex": "codex", "gemini-cli": "gemini", "opencode": "opencode" })
+    function toggleAgent(id, name) {
+        toggleApp(id)
+        const picked = apps.filter(a => agentIds[a])
+        if (apps.includes(id) && picked.length === 1) agent = name
+        else if (!apps.includes(id) && agent === name) agent = picked.length ? agentIds[picked[0]] : "claude"
+    }
 
     function apply() {
         error = ""
@@ -47,8 +60,9 @@ Singleton {
                 user: { name: root.userName, fullName: root.fullName, password: root.password, autologin: root.autologin },
                 timezone: root.timezone,
                 prefs: { appearance: root.appearance, accent: root.accent, wallpaper: root.wallpaper,
-                         windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll },
-                apps: root.apps,
+                         windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
+                apps: (root.dev ? root.devBundle : []).concat(root.apps),
+                keys: root.keys,
             }) + "\n")
         }
         stdout: SplitParser {

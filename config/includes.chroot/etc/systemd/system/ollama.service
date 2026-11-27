@@ -1,0 +1,17 @@
+[Unit]
+Description=Ollama: local AI models (installed by apex-get ollama)
+After=network-online.target
+ConditionPathExists=/usr/local/bin/ollama
+
+[Service]
+ExecStart=/usr/local/bin/ollama serve
+User=ollama
+Group=ollama
+Restart=always
+RestartSec=3
+Environment=OLLAMA_HOST=127.0.0.1:11434
+# Keep a loaded model for 30 minutes so Spotlight's Ask answers quickly.
+Environment=OLLAMA_KEEP_ALIVE=30m
+
+[Install]
+WantedBy=multi-user.target

@@ -117,6 +117,15 @@ PanelWindow {
             onClicked: cc.toggle(wifi)
         }
 
+        // AI menu: what answers Ask, GPU memory, agent sessions with Undo.
+        BarButton {
+            id: aiButton
+            icon: Quickshell.iconPath("starred-symbolic", true)
+            iconSize: 15
+            highlighted: aiMenu.visible
+            onClicked: aiMenu.toggle(aiButton)
+        }
+
         // Control Center (two toggles glyph).
         BarButton {
             id: ccButton
@@ -155,5 +164,6 @@ PanelWindow {
     }
 
     ControlCenter { id: cc; bar: bar }
+    AiMenu { id: aiMenu; bar: bar }
     NotificationCenter { id: nc; bar: bar }
 }

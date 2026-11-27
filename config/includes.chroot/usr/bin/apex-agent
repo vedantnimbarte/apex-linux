@@ -1,0 +1,224 @@
+#!/bin/bash
+# apex-agent: start a coding agent in the current folder, the Apex way.
+#   apex-agent [--yolo] [--sandbox] [claude|codex|gemini|opencode] [-- ARGS]
+#       Installs the agent on first use, passes API keys from the login keyring, and snapshots
+#       your home folder before and after (Btrfs), so the session can be undone.
+#       --yolo     let the agent act without asking (its own "skip permissions" flag)
+#       --sandbox  the agent sees only this folder (plus its own settings), via bubblewrap
+#   apex-agent --here           open a terminal in the focused terminal's folder, running the agent
+#   apex-agent sessions         recent sessions
+#   apex-agent undo [PRE]       put the project folder back as it was before the last (or given) session
+#   apex-agent keys             save API keys (Anthropic, OpenAI, Google) in the login keyring
+#   apex-agent default NAME     choose the default agent
+set -uo pipefail
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/apex"
+SESSIONS="$STATE/agent-sessions.jsonl"
+SETTINGS="$HOME/.config/apex/settings.json"
+PENDING_KEYS="$HOME/.local/share/apex/pending-keys.json"
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+mkdir -p "$STATE"
+
+KEYS=(ANTHROPIC_API_KEY:Anthropic OPENAI_API_KEY:OpenAI GEMINI_API_KEY:Google)
+
+setting() { python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1])).get(sys.argv[2], sys.argv[3]))
+except Exception: print(sys.argv[3])' "$SETTINGS" "$1" "$2"; }
+
+set_setting() {
+	mkdir -p "$(dirname "$SETTINGS")"
+	python3 -c 'import json,sys
+p = sys.argv[1]
+try: d = json.load(open(p))
+except Exception: d = {}
+d[sys.argv[2]] = sys.argv[3]
+json.dump(d, open(p, "w"), indent=2)' "$SETTINGS" "$1" "$2"
+}
+
+agent_bin() { case "$1" in claude) echo claude ;; codex) echo codex ;; gemini) echo gemini ;; opencode) echo opencode ;; *) return 1 ;; esac; }
+agent_pkg() { case "$1" in claude) echo claude-code ;; gemini) echo gemini-cli ;; *) echo "$1" ;; esac; }
+agent_yolo() {
+	case "$1" in
+	claude) echo --dangerously-skip-permissions ;;
+	codex) echo --dangerously-bypass-approvals-and-sandbox ;;
+	gemini) echo --yolo ;;
+	esac
+}
+
+load_keys() {
+	local kv var
+	for kv in "${KEYS[@]}"; do
+		var=${kv%%:*}
+		[ -n "${!var:-}" ] && continue
+		local k
+		k=$(timeout 20 secret-tool lookup service apex key "$var" 2>/dev/null) && [ -n "$k" ] && export "$var=$k"
+	done
+}
+
+# Keys typed in Setup Assistant wait in a private file until the first login, when the keyring is open.
+import_pending_keys() {
+	[ -f "$PENDING_KEYS" ] || return 0
+	python3 -c 'import json,sys; [print(k, v) for k, v in json.load(open(sys.argv[1])).items() if v]' "$PENDING_KEYS" |
+	while read -r var value; do
+		local kv label=$var
+		for kv in "${KEYS[@]}"; do [ "${kv%%:*}" = "$var" ] && label=${kv#*:}; done
+		printf %s "$value" | secret-tool store --label "Apex: $label API key" service apex key "$var" || exit 1
+		mark_key "$var" 1
+	done && rm -f "$PENDING_KEYS"
+}
+
+# Which keys are saved (never the keys): lets Spotlight and the AI menu check without unlocking the keyring.
+mark_key() { # VAR 0|1
+	python3 -c 'import json,sys
+p = sys.argv[1]
+try: d = json.load(open(p))
+except Exception: d = {}
+d[sys.argv[2]] = sys.argv[3] == "1"
+json.dump(d, open(p, "w"))' "$STATE/keys.json" "$1" "$2"
+}
+
+snapper_ok() { snapper -c home list >/dev/null 2>&1; }
+
+record() { # pre post agent dir started changes
+	python3 -c 'import json,sys,time
+pre, post, agent, d, started, n = sys.argv[2:8]
+open(sys.argv[1], "a").write(json.dumps({"pre": int(pre), "post": int(post), "agent": agent, "dir": d,
+    "started": int(started), "ended": int(time.time()), "changes": int(n)}) + "\n")' "$SESSIONS" "$@"
+}
+
+changed_files() { # pre post dir → changed paths under dir
+	snapper -c home status "$1..$2" 2>/dev/null | cut -d' ' -f2- | grep -F -- "$3/" || true
+}
+
+sandbox_run() { # dir cmd...
+	local dir=$1; shift
+	local args=(--ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$HOME"
+		--bind "$dir" "$dir" --ro-bind-try "$HOME/.local" "$HOME/.local"
+		--ro-bind-try "$HOME/.gitconfig" "$HOME/.gitconfig" --ro-bind-try "$HOME/.config/apex" "$HOME/.config/apex")
+	local p
+	for p in .claude .claude.json .codex .gemini .config/opencode .local/share/opencode .local/state/opencode .cache .npm; do
+		args+=(--bind-try "$HOME/$p" "$HOME/$p")
+	done
+	bwrap "${args[@]}" --unshare-pid --die-with-parent --chdir "$dir" "$@"
+}
+
+run_agent() {
+	local yolo=0 sandbox=0 name="" extra=()
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--yolo) yolo=1 ;;
+		--sandbox) sandbox=1 ;;
+		--) shift; extra=("$@"); break ;;
+		*) if agent_bin "$1" >/dev/null; then name=$1; else extra+=("$1"); fi ;;
+		esac
+		shift
+	done
+	[ -n "$name" ] || name=$(setting agent claude)
+	agent_bin "$name" >/dev/null || { echo "apex-agent: unknown agent '$name' (claude, codex, gemini, opencode)" >&2; exit 2; }
+	local bin pkg
+	bin=$(agent_bin "$name")
+	pkg=$(agent_pkg "$name")
+	if ! command -v "$bin" >/dev/null; then
+		echo "Installing $name (first use)…"
+		apex-get install "$pkg" || { echo "apex-get couldn't install $name; see ~/.cache/apex/install.log" >&2; exit 1; }
+	fi
+	[ "$yolo" = 1 ] && { local f; f=$(agent_yolo "$name"); [ -n "$f" ] && extra=("$f" "${extra[@]}") || echo "($name has no skip-permissions flag; running normally)"; }
+	import_pending_keys 2>/dev/null
+	load_keys
+
+	local dir pre="" started
+	dir=$(pwd -P)
+	started=$(date +%s)
+	if snapper_ok; then
+		pre=$(snapper -c home create -t pre -p -c number -d "apex-agent $name: ${dir/#$HOME/\~}" --userdata "apex-agent=$name" 2>/dev/null)
+	fi
+
+	if [ "$sandbox" = 1 ]; then sandbox_run "$dir" "$bin" "${extra[@]}"; else "$bin" "${extra[@]}"; fi
+	local rc=$?
+
+	if [ -n "$pre" ]; then
+		local post n
+		post=$(snapper -c home create -t post --pre-number "$pre" -p -c number -d "apex-agent $name: ${dir/#$HOME/\~}" 2>/dev/null)
+		if [ -n "$post" ]; then
+			n=$(changed_files "$pre" "$post" "$dir" | grep -c . || true)
+			record "$pre" "$post" "$name" "$dir" "$started" "$n"
+			[ "$n" -gt 0 ] && echo "apex-agent: $n file(s) changed in ${dir/#$HOME/\~}. To undo: apex-agent undo $pre"
+		fi
+	fi
+	return $rc
+}
+
+undo() {
+	[ -f "$SESSIONS" ] || { echo "No agent sessions yet." >&2; exit 1; }
+	local line
+	if [ -n "${1:-}" ]; then line=$(grep "\"pre\": $1," "$SESSIONS" | tail -1); else line=$(tail -1 "$SESSIONS"); fi
+	[ -n "$line" ] || { echo "No session with snapshot $1." >&2; exit 1; }
+	local pre post dir
+	read -r pre post dir < <(python3 -c 'import json,sys; s=json.loads(sys.argv[1]); print(s["pre"], s["post"], s["dir"])' "$line")
+	mapfile -t files < <(changed_files "$pre" "$post" "$dir")
+	if [ ${#files[@]} = 0 ]; then echo "Nothing to undo in ${dir/#$HOME/\~}."; return 0; fi
+	snapper -c home undochange "$pre..$post" "${files[@]}" >/dev/null || { echo "Undo failed." >&2; exit 1; }
+	# Mark the session as undone (the AI menu then shows "Undone" instead of an Undo button).
+	python3 -c 'import json,sys
+p, pre = sys.argv[1], int(sys.argv[2])
+lines = open(p).read().splitlines()
+out = []
+for l in lines:
+    s = json.loads(l)
+    if s.get("pre") == pre: s["undone"] = True
+    out.append(json.dumps(s))
+open(p, "w").write("\n".join(out) + "\n")' "$SESSIONS" "$pre"
+	echo "Restored ${#files[@]} file(s) in ${dir/#$HOME/\~} to how they were before the session."
+	notify-send -a Apex -i edit-undo "Agent changes undone" "${#files[@]} file(s) in ${dir/#$HOME/\~} restored." 2>/dev/null || true
+}
+
+sessions() {
+	[ -f "$SESSIONS" ] || { echo "No agent sessions yet."; return 0; }
+	tail -n "${1:-10}" "$SESSIONS" | python3 -c '
+import json, sys, time, os
+home = os.path.expanduser("~")
+for line in sys.stdin:
+    s = json.loads(line)
+    when = time.strftime("%b %d %H:%M", time.localtime(s["started"]))
+    pre, agent, n, d = s["pre"], s["agent"], s["changes"], s["dir"].replace(home, "~", 1)
+    print(f"{pre:>5}  {when}  {agent:<8} {n:>4} changed  {d}")'
+}
+
+keys() {
+	echo "API keys are saved in your login keyring (like the macOS Keychain) and given to agents and Spotlight."
+	echo "Press Enter to keep a key, or type - to remove it."
+	local kv var label have k
+	for kv in "${KEYS[@]}"; do
+		var=${kv%%:*}; label=${kv#*:}
+		have=""
+		secret-tool lookup service apex key "$var" >/dev/null 2>&1 && have=" (saved)"
+		read -rsp "$label API key$have: " k; echo
+		if [ "$k" = - ]; then secret-tool clear service apex key "$var"; mark_key "$var" 0; echo "  removed"
+		elif [ -n "$k" ]; then printf %s "$k" | secret-tool store --label "Apex: $label API key" service apex key "$var" && mark_key "$var" 1 && echo "  saved"; fi
+	done
+}
+
+here() {
+	local dir=$HOME pid child
+	pid=$(hyprctl activewindow -j 2>/dev/null | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("pid", ""))
+except Exception: pass')
+	if [ -n "$pid" ]; then
+		child=$(pgrep -P "$pid" -n 2>/dev/null)
+		[ -n "$child" ] && [ -d "/proc/$child/cwd" ] && dir=$(readlink "/proc/$child/cwd")
+	fi
+	exec kitty --directory "$dir" --title "$(setting agent claude) — ${dir/#$HOME/\~}" bash -c 'apex-agent; exec bash'
+}
+
+case "${1:-}" in
+--here) here ;;
+sessions) sessions "${2:-10}" ;;
+undo) undo "${2:-}" ;;
+keys) keys ;;
+import-keys) import_pending_keys ;;
+default)
+	agent_bin "${2:-}" >/dev/null || { echo "usage: apex-agent default claude|codex|gemini|opencode" >&2; exit 2; }
+	set_setting agent "$2"; echo "Default agent: $2" ;;
+-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+*) run_agent "$@" ;;
+esac

@@ -31,9 +31,7 @@ find config -type d -exec chmod 755 {} +
 find config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.chroot config/hooks/normal/*.hook.binary \
 	config/includes.chroot/usr/bin/apex-* \
-	config/includes.chroot/usr/lib/apex/postinstall \
-	config/includes.chroot/usr/lib/apex/install-engine \
-	config/includes.chroot/usr/lib/apex/setup-helper \
+	config/includes.chroot/usr/lib/apex/* \
 	config/includes.chroot/usr/lib/live/config/*
 find config -name __pycache__ -prune -exec rm -rf {} +
 sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bin/apex-*

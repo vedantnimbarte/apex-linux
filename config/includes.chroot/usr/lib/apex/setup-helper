@@ -7,8 +7,12 @@ and only works while /var/lib/apex/setup-pending exists (it removes both when do
     {"user": {"name", "fullName", "password", "autologin": bool},
      "timezone": "Europe/Berlin",
      "prefs": {"appearance": "dark|light|auto", "accent": "#rrggbb", "wallpaper": "default|dawn|graphite",
-               "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool},
-     "apps": ["steam", "chromium", "libreoffice", "vscode", "spotify"]}
+               "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool,
+               "agent": "claude|codex|gemini|opencode"},
+     "apps": [catalog ids from /usr/share/apex/catalog.json],
+     "keys": {"ANTHROPIC_API_KEY": "...", "OPENAI_API_KEY": "...", "GEMINI_API_KEY": "..."}}   (optional)
+API keys can't go into the keyring yet (it opens at the first login): they wait in a 0600 file in the new
+home, ~/.local/share/apex/pending-keys.json, which `apex-agent import-keys` moves into the keyring at login.
 """
 import json
 import os
@@ -19,10 +23,16 @@ import sys
 
 PENDING = "/var/lib/apex/setup-pending"
 SUDOERS = "/etc/sudoers.d/apex-setup"
-APPS = {"steam", "chromium", "libreoffice", "vscode", "spotify"}
+CATALOG = "/usr/share/apex/catalog.json"
+KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
 GROUPS = ["sudo", "audio", "video", "render", "input", "netdev", "plugdev", "bluetooth", "lpadmin", "scanner"]
 DEFAULT_PREFS = {"appearance": "dark", "accent": "#0a84ff", "wallpaper": "default",
-                 "windows": "floating", "cmdKey": "super", "naturalScroll": True}
+                 "windows": "floating", "cmdKey": "super", "naturalScroll": True, "agent": "claude"}
+
+
+def catalog_ids():
+    with open(CATALOG) as f:
+        return {i["id"] for i in json.load(f)}
 
 
 def validate(req):
@@ -48,12 +58,22 @@ def validate(req):
             "windows": v in ("floating", "tiling"),
             "cmdKey": v in ("super", "alt"),
             "naturalScroll": isinstance(v, bool),
+            "agent": v in ("claude", "codex", "gemini", "opencode"),
         }.get(k)
         if not ok:
             raise ValueError(f"invalid setting {k}")
         prefs[k] = v
-    apps = [a for a in req.get("apps") or [] if a in APPS]
-    return u, tz, prefs, apps
+    known = catalog_ids()
+    apps = [a for a in req.get("apps") or [] if a in known]
+    keys = {}
+    for k, v in (req.get("keys") or {}).items():
+        v = (v or "").strip()
+        if not v:
+            continue
+        if k not in KEY_NAMES or not re.fullmatch(r"[A-Za-z0-9_\-.]{16,400}", v):
+            raise ValueError("that API key doesn't look right")
+        keys[k] = v
+    return u, tz, prefs, apps, keys
 
 
 def user_exists(name):
@@ -87,8 +107,20 @@ def write_prefs(user, prefs):
             os.chown(os.path.join(root, n), pw.pw_uid, pw.pw_gid)
 
 
+def write_pending_keys(user, keys):
+    pw = pwd.getpwnam(user)
+    d = os.path.join(pw.pw_dir, ".local", "share", "apex")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "pending-keys.json")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(keys, f)
+    for p in (os.path.join(pw.pw_dir, ".local"), os.path.join(pw.pw_dir, ".local", "share"), d, path):
+        os.chown(p, pw.pw_uid, pw.pw_gid)
+
+
 def apply(req):
-    u, tz, prefs, apps = validate(req)
+    u, tz, prefs, apps, keys = validate(req)
     groups = [g for g in GROUPS if subprocess.run(["getent", "group", g], capture_output=True).returncode == 0]
     run("useradd", "-m", "-s", "/bin/bash", "-c", u.get("fullName") or u["name"], "-G", ",".join(groups), u["name"])
     run("chpasswd", input=f'{u["name"]}:{u["password"]}\n')
@@ -96,6 +128,8 @@ def apply(req):
     with open("/etc/timezone", "w") as f:
         f.write(tz + "\n")
     write_prefs(u["name"], prefs)
+    if keys:
+        write_pending_keys(u["name"], keys)
 
     if u.get("autologin"):
         # Replace any existing [initial_session] table: TOML rejects duplicates and greetd would not start.
@@ -108,6 +142,8 @@ def apply(req):
         with open("/var/lib/apex/apps-queue", "w") as f:
             f.write(json.dumps({"user": u["name"], "apps": apps}))
         run("systemctl", "enable", "apex-apps.service")
+        # Start now, not at the next boot ("installs in the background after setup").
+        run("systemctl", "start", "--no-block", "apex-apps.service")
 
     # Make the account durable before declaring setup done: new files (skel copy, settings) sit in the
     # page cache until writeback, and a power cut then left an empty home with setup already marked done.

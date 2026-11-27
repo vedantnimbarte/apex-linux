@@ -1,0 +1,118 @@
+#!/bin/bash
+# apex-doctor: is this computer ready for AI and development work? Prints checks with fixes.
+#   apex-doctor             full report
+#   apex-doctor --gpu-json  {"vendor", "name", "used", "total", "driver"} (MB) for the menu bar
+set -uo pipefail
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+
+gpu_slot() { lspci -Dnn 2>/dev/null | grep -E 'VGA|3D|Display' | grep -E "\[$1:" | head -1 | cut -d' ' -f1; }
+gpu_name() { lspci -s "$1" 2>/dev/null | sed -E 's/^[^:]+:[^:]+: //; s/ \(rev [0-9a-f]+\)$//'; }
+
+gpu_json() {
+	local vendor="" name="" used=0 total=0 driver="" slot
+	if slot=$(gpu_slot 10de) && [ -n "$slot" ]; then
+		vendor=nvidia
+		if command -v nvidia-smi >/dev/null && IFS=, read -r name used total driver < <(nvidia-smi --query-gpu=name,memory.used,memory.total,driver_version --format=csv,noheader,nounits 2>/dev/null | head -1); then :
+		else name=$(gpu_name "$slot"); fi
+	elif slot=$(gpu_slot 1002) && [ -n "$slot" ]; then
+		vendor=amd; name=$(gpu_name "$slot")
+		local dev
+		for dev in /sys/class/drm/card*/device; do
+			[ "$(cat "$dev/vendor" 2>/dev/null)" = 0x1002 ] && [ -r "$dev/mem_info_vram_total" ] || continue
+			used=$(( $(cat "$dev/mem_info_vram_used") / 1048576 )); total=$(( $(cat "$dev/mem_info_vram_total") / 1048576 )); break
+		done
+		driver=$(lsmod | grep -q '^amdgpu' && echo amdgpu)
+	elif slot=$(gpu_slot 8086) && [ -n "$slot" ]; then
+		vendor=intel; name=$(gpu_name "$slot")
+		driver=$(lsmod | grep -oE '^(xe|i915)' | head -1)
+	else
+		slot=$(lspci -Dnn 2>/dev/null | grep -E 'VGA|3D|Display' | head -1 | cut -d' ' -f1)
+		vendor=other; name=$(gpu_name "$slot")
+	fi
+	python3 -c 'import json,sys; v,n,u,t,d = sys.argv[1:6]; print(json.dumps({"vendor": v, "name": n.strip(), "used": int(float(u or 0)), "total": int(float(t or 0)), "driver": d.strip()}))' \
+		"$vendor" "$name" "$used" "$total" "$driver"
+}
+
+[ "${1:-}" = --gpu-json ] && { gpu_json; exit 0; }
+
+ok() { printf '  \e[32m✓\e[0m %s\n' "$1"; }
+warn() { printf '  \e[33m!\e[0m %s\n' "$1"; [ -n "${2:-}" ] && printf '      → %s\n' "$2"; }
+bad() { printf '  \e[31m✗\e[0m %s\n' "$1"; [ -n "${2:-}" ] && printf '      → %s\n' "$2"; }
+section() { printf '\n\e[1m%s\e[0m\n' "$1"; }
+ver() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1; }
+
+echo "Apex doctor: AI and development readiness"
+
+section "Graphics"
+g=$(gpu_json)
+vendor=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["vendor"])' "$g")
+name=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$g")
+total=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["total"])' "$g")
+case "$vendor" in
+nvidia)
+	if nvidia-smi >/dev/null 2>&1; then
+		ok "$name, ${total} MB VRAM, driver $(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1)"
+		systemctl is-active -q nvidia-persistenced 2>/dev/null && ok "Persistence daemon on (fast model loads)" || warn "Persistence daemon off" "sudo apt install nvidia-persistenced"
+	else
+		bad "$name found, but the NVIDIA driver isn't loaded" "it installs on first boot with a network connection; then restart (check: journalctl -u apex-firstboot)"
+	fi
+	command -v nvcc >/dev/null && ok "CUDA toolkit $(ver nvcc --version)" || warn "CUDA toolkit not installed (only needed to compile CUDA code; PyTorch and Ollama bring their own)" "apex-get install cuda" ;;
+amd)
+	lsmod | grep -q '^amdgpu' && ok "$name (amdgpu), ${total} MB VRAM" || bad "$name found, but amdgpu isn't loaded"
+	if command -v rocminfo >/dev/null; then
+		gfx=$(rocminfo 2>/dev/null | grep -oE 'gfx[0-9a-f]+' | head -1)
+		[ -n "$gfx" ] && ok "ROCm sees the GPU ($gfx)" || warn "ROCm doesn't see the GPU (older cards aren't supported)"
+	else warn "ROCm tools not installed" "apex-get install rocm"; fi ;;
+intel) ok "$name (${vendor}; shared memory). Local models run on the CPU or with Vulkan." ;;
+*) warn "${name:-No GPU} detected; local models will run on the CPU" ;;
+esac
+id -nG | grep -qw render && ok "Your account can use the GPU (render group)" || warn "Your account isn't in the render group" "sudo usermod -aG render,video $USER, then log in again"
+
+section "Containers"
+if command -v docker >/dev/null; then
+	systemctl is-active -q docker && ok "Docker $(ver docker --version) running" || bad "Docker installed but not running" "sudo systemctl enable --now docker"
+	id -nG | grep -qw docker && ok "You can use docker without sudo" || warn "Not in the docker group yet" "log out and back in (apex-get adds you)"
+	if [ "$vendor" = nvidia ]; then
+		docker info 2>/dev/null | grep -q 'Runtimes:.*nvidia' && ok "Containers can use the GPU (--gpus all)" || warn "Containers can't use the GPU" "apex-get install nvidia-container"
+	fi
+else warn "Docker not installed" "apex-get install docker"; fi
+
+section "Local AI"
+if [ -x /usr/local/bin/ollama ]; then
+	if systemctl is-active -q ollama; then
+		models=$(/usr/local/bin/ollama list 2>/dev/null | awk 'NR>1 {print $1}' | paste -sd ' ')
+		ok "Ollama $(ver /usr/local/bin/ollama --version) running; models: ${models:-none}"
+		loaded=$(/usr/local/bin/ollama ps 2>/dev/null | awk 'NR>1')
+		[ -n "$loaded" ] && echo "$loaded" | while read -r line; do echo "      loaded: $line"; done
+	else bad "Ollama installed but not running" "sudo systemctl enable --now ollama"; fi
+else warn "Ollama not installed" "apex-get install ollama"; fi
+
+section "AI keys and agents"
+keys="${XDG_STATE_HOME:-$HOME/.local/state}/apex/keys.json"
+for v in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY; do
+	if [ -n "${!v:-}" ] || python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get(sys.argv[2]) else 1)' "$keys" "$v" 2>/dev/null; then ok "$v saved in the keyring"
+	else warn "$v not saved (optional)" "apex-agent keys"; fi
+done
+default=$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.config/apex/settings.json"))).get("agent", "claude"))' 2>/dev/null || echo claude)
+for a in claude:claude codex:codex gemini:gemini opencode:opencode; do
+	bin=${a#*:}; name=${a%%:*}
+	mark=""; [ "$name" = "$default" ] && mark=" (default)"
+	command -v "$bin" >/dev/null && ok "$name $(ver "$bin" --version)$mark" || warn "$name not installed$mark" "it installs on first use: apex-agent $name"
+done
+snapper -c home list >/dev/null 2>&1 && ok "Agent sessions can be undone (Btrfs snapshots of your home)" \
+	|| warn "Agent undo unavailable (needs Btrfs /home; set up on first boot)"
+command -v bwrap >/dev/null && ok "Sandbox available (apex-agent --sandbox)" || warn "bubblewrap missing" "sudo apt install bubblewrap"
+
+section "Developer tools"
+for t in "git:git --version" "gh:gh --version" "mise:mise --version" "node:node --version" "uv:uv --version" "python3:python3 --version"; do
+	c=${t%%:*}
+	case "$c" in mise|node|uv) fix="apex-get install $c" ;; *) fix="sudo apt install $c" ;; esac
+	command -v "$c" >/dev/null && ok "$c $(ver ${t#*:})" || warn "$c not installed" "$fix"
+done
+
+section "Memory"
+mem=$(awk '/MemTotal/ {printf "%.1f", $2/1048576}' /proc/meminfo)
+zram=$(awk '/zram/ {printf "%.1f GB", $3/1048576}' /proc/swaps)
+ok "${mem} GB RAM${zram:+, $zram compressed swap (zram)}"
+systemctl is-active -q earlyoom && ok "earlyoom keeps the desktop responsive when memory runs out" || warn "earlyoom not running"
+echo

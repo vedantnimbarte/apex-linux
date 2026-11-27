@@ -1,5 +1,6 @@
 # Apex: act before the kernel OOM killer (which only fires after the system has frozen).
 # Below 5% free RAM and 10% free swap, end one process: prefer browsers/Electron/compilers,
 # never the compositor, shell, login, audio or system services.
+# node is not preferred: coding agents (Claude Code, Codex, Gemini CLI) run on it.
 # (No quotes: systemd splits this on spaces and would keep quote characters in the regexes.)
-EARLYOOM_ARGS="-m 5 -s 10 -r 0 --prefer (^|/)(firefox-esr|firefox|chromium|chrome|electron|code|java|node|cc1plus|rustc|ld)$ --avoid (^|/)(Hyprland|qs|quickshell|greetd|systemd|systemd-.*|dbus-broker.*|pipewire|wireplumber|Xwayland|sshd|NetworkManager)$"
+EARLYOOM_ARGS="-m 5 -s 10 -r 0 --prefer (^|/)(firefox-esr|firefox|chromium|chrome|electron|code|java|cc1plus|rustc|ld)$ --avoid (^|/)(Hyprland|qs|quickshell|greetd|systemd|systemd-.*|dbus-broker.*|pipewire|wireplumber|Xwayland|sshd|NetworkManager)$"

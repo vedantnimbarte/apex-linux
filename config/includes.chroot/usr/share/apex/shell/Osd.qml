@@ -26,7 +26,7 @@ PanelWindow {
     property string label
     property real value: -1   // -1 = no bar
 
-    function show(i, l, v) { icon = i; label = l; value = v; visible = true; hide.restart() }
+    function show(i, l, v) { icon = i; label = l; value = v; visible = true; hide.interval = 1500; hide.restart() }
 
     readonly property var sink: Pipewire.defaultAudioSink
     PwObjectTracker { objects: [osd.sink] }
@@ -63,6 +63,12 @@ PanelWindow {
         function tiling(state: string): void {
             Hypr.setTiled(state === "on")
             osd.show("view-grid-symbolic", state === "on" ? "Tiling" : "Floating Windows", -1)
+        }
+        // A status line (dictation, installs). seconds = 0: stays until the next message.
+        function message(icon: string, label: string, seconds: int): void {
+            osd.show(icon, label, -1)
+            if (seconds === 0) hide.stop()
+            else { hide.interval = seconds * 1000; hide.restart() }
         }
     }
 

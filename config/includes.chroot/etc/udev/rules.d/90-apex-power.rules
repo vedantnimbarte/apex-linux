@@ -1,0 +1,2 @@
+# Apex: re-check the power profile when a laptop is plugged in or unplugged (see /usr/lib/apex/power-profile).
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/bin/systemctl --no-block restart apex-power.service"

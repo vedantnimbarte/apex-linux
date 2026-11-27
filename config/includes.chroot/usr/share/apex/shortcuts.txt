@@ -41,5 +41,13 @@ System
   Ctrl+Cmd+Q             Lock screen
   Shift+Cmd+Q            Log out
 
+AI
+  Shift+Cmd+Space        Ask AI (about the selected text, if any: Explain, Rewrite, Fix, Summarize…)
+  Shift+Cmd+6            Ask AI about an area of the screen
+  Ctrl+Cmd+D             Dictation: press, speak, press again (typed into the focused app)
+  Ctrl+Cmd+A             Coding agent in the focused terminal's folder
+  In a terminal: a (default agent), c (Claude Code), cx (Codex), gem (Gemini), oc (OpenCode),
+                 ask "question", apex-agent undo (revert the last agent session), apex-doctor
+
 Your settings: ~/.config/hypr/hyprland.lua  (Apex defaults: /usr/share/apex/hypr/apex.lua)
 Dock apps: right-click an icon > Keep in Dock.  Wallpaper: ~/.config/apex/wallpaper.jpg

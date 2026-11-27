@@ -1,10 +1,18 @@
 #!/bin/bash
 # Screenshot like macOS: screen (Cmd+Shift+3), area (Cmd+Shift+4), window (Cmd+Shift+5).
 # Saves to ~/Pictures/Screenshots and copies the image to the clipboard.
+# "ask" (Cmd+Shift+6): pick an area and ask AI about it in Spotlight (not saved).
 set -euo pipefail
 dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
 mkdir -p "$dir"
 file="$dir/Screenshot $(date '+%Y-%m-%d at %H.%M.%S').png"
+
+if [ "${1:-}" = ask ]; then
+	geom=$(slurp -d) || exit 0
+	shot="${XDG_RUNTIME_DIR:-/tmp}/apex-ask-$(date +%s).png"
+	grim -g "$geom" "$shot"
+	exec qs ipc -p /usr/share/apex/shell call spotlight askImage "$shot"
+fi
 
 case "${1:-screen}" in
 	screen) grim "$file" ;;
@@ -14,7 +22,7 @@ case "${1:-screen}" in
 		size=$(hyprctl activewindow | awk '$1 == "size:" { print $2 }')
 		[ -n "$at" ] || exit 0
 		grim -g "$at ${size/,/x}" "$file" ;;
-	*) echo "usage: apex-screenshot screen|area|window" >&2; exit 2 ;;
+	*) echo "usage: apex-screenshot screen|area|window|ask" >&2; exit 2 ;;
 esac
 
 wl-copy --type image/png < "$file"

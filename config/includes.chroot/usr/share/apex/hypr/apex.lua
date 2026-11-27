@@ -366,6 +366,12 @@ bind(CMD .. " + SHIFT + 3", hl.dsp.exec_cmd("apex-screenshot screen"))
 bind(CMD .. " + SHIFT + 4", hl.dsp.exec_cmd("apex-screenshot area"))
 bind(CMD .. " + SHIFT + 5", hl.dsp.exec_cmd("apex-screenshot window"))
 
+-- AI: Ask (about the selected text, if any), ask about a screenshot, dictation, coding agent here.
+bind(CMD .. " + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight ask"))
+bind(CMD .. " + SHIFT + 6", hl.dsp.exec_cmd("apex-screenshot ask"))
+bind(CMD .. " + CTRL + D", hl.dsp.exec_cmd("apex-dictate"))
+bind(CMD .. " + CTRL + A", hl.dsp.exec_cmd("apex-agent --here"))
+
 -- Mouse: Cmd+drag moves, Cmd+right-drag resizes.
 bind(CMD .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 bind(CMD .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
@@ -398,4 +404,6 @@ hl.on("hyprland.start", function()
 	-- nice -5 (allowed by /etc/security/limits.d/90-apex.conf): the shell stays smooth under load.
 	hl.exec_cmd("nice -n -5 qs -p " .. SHARE .. "/shell")
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
+	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
+	hl.exec_cmd("apex-agent import-keys")
 end)

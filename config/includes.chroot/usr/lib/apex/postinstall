@@ -19,5 +19,9 @@ fi
 # Live images ship without SSH host keys (live-config makes them at boot); dev builds include sshd.
 if command -v sshd >/dev/null 2>&1; then ssh-keygen -A; fi
 
+# The image is built without recommended packages (lean), but on the installed system apt should
+# behave like Debian's: e.g. docker.io without its Recommends has no docker command.
+rm -f /etc/apt/apt.conf.d/00recommends
+
 # Live-session-only bits.
 rm -f /usr/share/applications/apex-install.desktop /usr/bin/apex-install /usr/bin/apex-live-session

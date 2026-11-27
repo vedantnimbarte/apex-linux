@@ -11,7 +11,7 @@ ShellRoot {
     id: root
 
     property int step: 0
-    readonly property int count: 8
+    readonly property int count: 9
     property var page: null
 
     function next() {
@@ -110,6 +110,7 @@ ShellRoot {
                                 AppearancePage {}
                                 KeysPage {}
                                 AppsPage {}
+                                DevPage {}
                                 FinishPage {}
                             }
                         }

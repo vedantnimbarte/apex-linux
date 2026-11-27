@@ -74,6 +74,18 @@ make
 git
 bzip2
 
+# Development and AI (the rest installs on demand with apex-get)
+gh
+lazygit
+neovim
+ripgrep
+fzf
+jq
+bubblewrap
+libsecret-tools
+wtype
+pkexec
+
 # Graphics
 mesa-vulkan-drivers
 mesa-va-drivers

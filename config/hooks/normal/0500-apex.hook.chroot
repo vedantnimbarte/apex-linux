@@ -49,8 +49,17 @@ plymouth-set-default-theme -R apex   # -R rebuilds the initramfs so the live ISO
 git clone --depth 1 --branch 4.13 https://github.com/Antynea/grub-btrfs /tmp/grub-btrfs
 make -C /tmp/grub-btrfs GRUB_UPDATE_EXCLUDE=true install
 rm -rf /tmp/grub-btrfs
-apt-get purge -y git make
-apt-get autoremove -y --purge
+# git and make stay: Apex is a developer desktop.
+
+# --- AI and development ------------------------------------------------------
+# Every coding agent reads the Apex guide (how this OS is configured) from its usual place.
+for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md .config/opencode/AGENTS.md; do
+	mkdir -p "/etc/skel/$(dirname "$f")"
+	ln -sf /usr/share/apex/agents/AGENTS.md "/etc/skel/$f"
+done
+# Agent aliases (a, c, cx…) and mise for interactive shells.
+grep -q apex/bashrc.sh /etc/bash.bashrc || echo '[ -r /usr/share/apex/bashrc.sh ] && . /usr/share/apex/bashrc.sh' >> /etc/bash.bashrc
+systemctl enable apex-power.service
 
 # --- GTK defaults (dark, Mac button order, fonts, icons) ----------------------
 dconf update

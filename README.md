@@ -12,14 +12,17 @@ provides the menu bar, Dock, Spotlight, Mission Control, Control Center, notific
 | Windows | Float by default like macOS; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling |
 | Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app, tray, Wi-Fi, battery, Control Center, clock |
 | Dock | Pinned + running apps, magnification, minimized windows, right-click menu, Trash |
-| Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, web search |
+| Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). See `shortcuts.txt` |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
-| First start | Setup Assistant: time zone, Wi-Fi, account, light/dark/auto + accent + wallpaper, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Spotify) installed in the background |
+| First start | Setup Assistant: time zone, Wi-Fi, account, light/dark/auto + accent + wallpaper, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
+| AI | Spotlight **Ask** (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); AI menu in the menu bar (GPU/VRAM, loaded models, agent sessions with Undo) |
+| Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible), `--yolo`; agents read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) so they can change system settings |
+| Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal colours follow light/dark and the accent; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc) |
-| GPUs | AMD/Intel via Mesa; NVIDIA: driver picked by `nvidia-detect` and installed on first boot |
+| GPUs | AMD/Intel via Mesa; NVIDIA: driver (picked by `nvidia-detect`) + `nvidia-persistenced` installed on first boot; CUDA toolkit, GPU-in-Docker and ROCm tools via `apex-get`. Laptops switch to the Performance profile while plugged in (`touch /etc/apex/no-performance-on-ac` to opt out) |
 | Speed | zram (zstd), no swap partition, tuned sysctl (swappiness, BBR, max_map_count), I/O schedulers, `preempt=full`, dbus-broker, trimmed services, gamemode, VRR + direct scanout for games |
 | Responsiveness | Hyprland runs real-time (SCHED_RR); the shell runs at nice −5; MGLRU thrashing protection (`min_ttl_ms=1000`); earlyoom ends the biggest offender (browsers/Electron/compilers first, never the desktop) before the system freezes; 2-pass blur; no Btrfs quotas (snapper cleanup by count, no qgroup stalls) |
 

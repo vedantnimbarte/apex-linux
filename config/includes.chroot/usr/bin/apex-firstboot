@@ -23,6 +23,15 @@ if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ ! -e /etc/snapper/configs/root ]; 
 	update-grub
 fi
 
+# Snapshots of /home for coding agents (apex-agent takes one before and after each session, and
+# `apex-agent undo` restores the project). Members of the sudo group may use this config.
+if [ "$(findmnt -no FSTYPE /home)" = btrfs ] && [ ! -e /etc/snapper/configs/home ]; then
+	log "configuring snapper for /home"
+	snapper --no-dbus -c home create-config /home
+	snapper --no-dbus -c home set-config ALLOW_GROUPS=sudo SYNC_ACL=yes TIMELINE_CREATE=no \
+		NUMBER_CLEANUP=yes NUMBER_LIMIT=40 NUMBER_LIMIT_IMPORTANT=0
+fi
+
 # NVIDIA: let nvidia-detect pick the driver series that supports this card.
 if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; then
 	if ! dpkg -s nvidia-driver >/dev/null 2>&1 && ! dpkg -s nvidia-tesla-535-driver >/dev/null 2>&1; then
@@ -30,7 +39,8 @@ if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; the
 		if [ -n "$pkg" ] && nm-online -q -t 60; then
 			log "installing $pkg"
 			export DEBIAN_FRONTEND=noninteractive
-			if apt-get update && apt-get install -y linux-headers-amd64 "$pkg"; then
+			# nvidia-persistenced keeps the GPU initialised: local models and CUDA start without a delay.
+			if apt-get update && apt-get install -y linux-headers-amd64 "$pkg" nvidia-persistenced; then
 				echo 'options nvidia-drm modeset=1 fbdev=1' > /etc/modprobe.d/nvidia-apex.conf
 				update-initramfs -u
 				log "NVIDIA driver installed; it loads on next boot"

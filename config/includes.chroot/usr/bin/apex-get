@@ -1,0 +1,193 @@
+#!/bin/bash
+# apex-get: install software from the Apex catalog (/usr/share/apex/catalog.json).
+#   apex-get install ID...        system part via pkexec (one password prompt), then the per-user part
+#   apex-get install --no-root ID user part only (first-boot service already did the system part)
+#   apex-get plan ID...           IDs to install, dependencies first (skips what's installed)
+#   apex-get installed ID         exit 0 when installed
+#   apex-get list [--json]        catalog with installed state
+# User tools go to ~/.local (mise, uv, agents, LM Studio); progress shows as a notification.
+set -uo pipefail
+
+CATALOG=/usr/share/apex/catalog.json
+BIN="$HOME/.local/bin"
+APPS="$HOME/.local/share/apex/apps"
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/apex"
+LOG="$LOG_DIR/install.log"
+mkdir -p "$BIN" "$LOG_DIR"
+export PATH="$BIN:$HOME/.local/share/mise/shims:$PATH"
+[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+NO_ROOT=0
+LOCAL_MODEL=gemma3:4b
+
+field() { python3 -c 'import json,sys; print(next((i[sys.argv[2]] for i in json.load(open(sys.argv[1])) if i["id"] == sys.argv[3]), ""))' "$CATALOG" "$1" "$2"; }
+known() { [ -n "$(field id "$1")" ]; }
+
+deps() {
+	case "$1" in
+	node) echo mise ;;
+	codex|gemini-cli|opencode) echo node ;;
+	db-*) echo docker ;;
+	dictation) echo uv ;;
+	nvidia-container) echo docker ;;
+	esac
+}
+
+has_root_part() {
+	case "$1" in
+	steam|chromium|libreoffice|vscode|zed|spotify|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+# Docker before the new group membership is active (until next login): run through sg.
+dk() {
+	if docker info >/dev/null 2>&1; then docker "$@"
+	else sg docker -c "docker $(printf '%q ' "$@")"; fi
+}
+
+installed() {
+	case "$1" in
+	steam) dpkg -s steam-installer >/dev/null 2>&1 ;;
+	chromium) command -v chromium >/dev/null ;;
+	libreoffice) dpkg -s libreoffice-writer >/dev/null 2>&1 ;;
+	vscode) flatpak info com.visualstudio.code >/dev/null 2>&1 ;;
+	zed) flatpak info dev.zed.Zed >/dev/null 2>&1 ;;
+	spotify) flatpak info com.spotify.Client >/dev/null 2>&1 ;;
+	dev-tools) dpkg -s build-essential >/dev/null 2>&1 ;;
+	mise) command -v mise >/dev/null ;;
+	node) command -v mise >/dev/null && [ -n "$(mise ls --installed node 2>/dev/null)" ] ;;
+	uv) command -v uv >/dev/null ;;
+	docker) command -v docker >/dev/null ;;
+	lazydocker) command -v lazydocker >/dev/null ;;
+	db-*) command -v docker >/dev/null && dk container inspect "apex-${1#db-}" >/dev/null 2>&1 ;;
+	claude-code) command -v claude >/dev/null ;;
+	codex) command -v codex >/dev/null ;;
+	gemini-cli) command -v gemini >/dev/null ;;
+	opencode) command -v opencode >/dev/null ;;
+	ollama) [ -x /usr/local/bin/ollama ] && /usr/local/bin/ollama list 2>/dev/null | grep -q "^${LOCAL_MODEL%%:*}" ;;
+	lmstudio) [ -x "$APPS/LM-Studio.AppImage" ] ;;
+	dictation) command -v whisper-ctranslate2 >/dev/null ;;
+	cuda) command -v nvcc >/dev/null ;;
+	nvidia-container) command -v nvidia-ctk >/dev/null ;;
+	rocm) command -v rocminfo >/dev/null ;;
+	*) return 1 ;;
+	esac
+}
+
+npm_global() { mise exec node@lts -- npm install -g "$1" && mise reshim; }
+
+user_part() {
+	case "$1" in
+	mise) curl -fsSL https://mise.run | MISE_INSTALL_PATH="$BIN/mise" sh ;;
+	node) mise use -g node@lts ;;
+	uv) curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh ;;
+	lazydocker)
+		local url
+		url=$(curl -fsSL https://api.github.com/repos/jesseduffield/lazydocker/releases/latest | python3 -c \
+			'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith("_Linux_x86_64.tar.gz")))') \
+			&& curl -fsSL "$url" | tar -xz -C "$BIN" lazydocker ;;
+	db-postgres) dk run -d --name apex-postgres --restart unless-stopped -p 127.0.0.1:5432:5432 \
+		-e POSTGRES_PASSWORD=postgres -v apex-postgres:/var/lib/postgresql/data postgres:17 ;;
+	db-mysql) dk run -d --name apex-mysql --restart unless-stopped -p 127.0.0.1:3306:3306 \
+		-e MYSQL_ROOT_PASSWORD=mysql -v apex-mysql:/var/lib/mysql mysql:8.4 ;;
+	db-redis) dk run -d --name apex-redis --restart unless-stopped -p 127.0.0.1:6379:6379 -v apex-redis:/data redis:7 ;;
+	db-mongodb) dk run -d --name apex-mongodb --restart unless-stopped -p 127.0.0.1:27017:27017 -v apex-mongodb:/data/db mongo:8 ;;
+	claude-code) curl -fsSL https://claude.ai/install.sh | bash ;;
+	codex) npm_global @openai/codex ;;
+	gemini-cli) npm_global @google/gemini-cli ;;
+	opencode) npm_global opencode-ai ;;
+	ollama)
+		for _ in $(seq 30); do /usr/local/bin/ollama list >/dev/null 2>&1 && break; sleep 1; done
+		/usr/local/bin/ollama pull "$LOCAL_MODEL" ;;
+	lmstudio)
+		mkdir -p "$APPS" "$HOME/.local/share/applications"
+		curl -fL -o "$APPS/LM-Studio.AppImage.part" https://lmstudio.ai/download/latest/linux/x64 \
+			&& mv "$APPS/LM-Studio.AppImage.part" "$APPS/LM-Studio.AppImage" && chmod +x "$APPS/LM-Studio.AppImage" \
+			&& cat > "$HOME/.local/share/applications/lm-studio.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=LM Studio
+Comment=Download and chat with local AI models
+Exec=$APPS/LM-Studio.AppImage %U
+Icon=lm-studio
+Categories=Development;
+EOF
+		;;
+	dictation)
+		uv tool install whisper-ctranslate2 || return 1
+		# Fetch the speech model now (first run downloads it), using one second of silence.
+		local wav
+		wav=$(mktemp --suffix=.wav)
+		python3 -c 'import wave,sys; w=wave.open(sys.argv[1],"wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0"*16000); w.close()' "$wav"
+		whisper-ctranslate2 "$wav" --model base --output_dir /tmp --output_format txt >/dev/null 2>&1
+		rm -f "$wav" ;;
+	*) return 0 ;;
+	esac
+}
+
+plan() { # id → ids to install, dependencies first
+	local seen=" " out=()
+	visit() {
+		local id=$1 d
+		case "$seen" in *" $id "*) return ;; esac
+		seen+="$id "
+		for d in $(deps "$id"); do visit "$d"; done
+		installed "$id" || out+=("$id")
+	}
+	for id in "$@"; do visit "$id"; done
+	printf '%s\n' "${out[@]}"
+}
+
+notify_id=0
+notify() { # title body [icon]
+	local args=(-a Apex -i "${3:-system-software-install}" -p)
+	[ "$notify_id" = 0 ] || args+=(-r "$notify_id")
+	notify_id=$(notify-send "${args[@]}" "$1" "$2" 2>/dev/null || echo 0)
+}
+
+install_ids() {
+	local todo=() id name
+	for id in "$@"; do known "$id" || { echo "apex-get: unknown item '$id' (see apex-get list)" >&2; return 2; }; done
+	mapfile -t todo < <(plan "$@")
+	if [ ${#todo[@]} = 0 ]; then echo "Already installed."; return 0; fi
+	name=$(field name "${!#}")
+	exec 9>"$LOG_DIR/apex-get.lock"
+	flock -n 9 || { notify "Another install is running" "Try again when it finishes."; return 1; }
+	notify "Installing $name…" "This runs in the background."
+	for id in "${todo[@]}"; do
+		echo "=== $(date '+%F %T') $id" >>"$LOG"
+		if [ "$NO_ROOT" = 0 ] && has_root_part "$id"; then
+			if [ "$(id -u)" = 0 ]; then /usr/lib/apex/apex-get-root "$id" >>"$LOG" 2>&1
+			else pkexec /usr/lib/apex/apex-get-root "$id" >>"$LOG" 2>&1; fi \
+				|| { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
+		fi
+		user_part "$id" >>"$LOG" 2>&1 \
+			|| { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
+	done
+	local extra=""
+	case " ${todo[*]} " in *" docker "*) extra=" Log out and back in to use docker without sudo." ;; esac
+	notify "$name is ready" "$(field detail "${!#}").$extra" emblem-ok-symbolic
+}
+
+case "${1:-}" in
+install)
+	shift
+	[ "${1:-}" = --no-root ] && { NO_ROOT=1; shift; }
+	[ $# -gt 0 ] || { echo "usage: apex-get install [--no-root] ID..." >&2; exit 2; }
+	install_ids "$@" ;;
+plan) shift; plan "$@" ;;
+installed) installed "${2:-}" ;;
+list)
+	python3 -c 'import json,sys; [print(i["id"]) for i in json.load(open(sys.argv[1]))]' "$CATALOG" | while read -r id; do
+		if installed "$id"; then echo "$id 1"; else echo "$id 0"; fi
+	done | python3 -c '
+import json, sys
+state = dict(line.split() for line in sys.stdin)
+items = json.load(open(sys.argv[1]))
+for i in items: i["installed"] = state.get(i["id"]) == "1"
+if "--json" in sys.argv: print(json.dumps(items))
+else:
+    for i in items: print(f"{"✓" if i["installed"] else " "} {i["id"]:<18} {i["name"]} — {i["detail"]}")
+' "$CATALOG" "${2:-}" ;;
+*) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

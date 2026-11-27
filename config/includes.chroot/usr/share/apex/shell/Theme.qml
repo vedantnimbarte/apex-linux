@@ -39,6 +39,12 @@ Singleton {
     readonly property string shareUrl: "file:///usr/share/apex"   // use for Image/IconImage sources
     readonly property string ipc: "qs ipc -p /usr/share/apex/shell call "
 
+    // Terminals (and the coding agents in them) and GTK apps follow appearance and accent live.
+    function syncApps() { Quickshell.execDetached(["/usr/lib/apex/theme-sync", dark ? "dark" : "light", String(prefs.accent)]) }
+    onDarkChanged: Qt.callLater(syncApps)
+    onAccentChanged: Qt.callLater(syncApps)
+    Component.onCompleted: Qt.callLater(syncApps)
+
     FileView {
         path: Quickshell.env("HOME") + "/.config/apex/settings.json"
         watchChanges: true

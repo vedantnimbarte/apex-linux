@@ -7,7 +7,9 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import "logic.js" as Logic
 
-// Spotlight (Cmd+Space): apps, calculator, system actions, files in ~, web search.
+// Spotlight (Cmd+Space): apps, calculator, system actions, installs, files in ~, web search, Ask AI.
+// Ask mode (Cmd+Shift+Space, Cmd+Shift+6, or a query starting with "?"): ask Claude or a local model,
+// optionally about the selected text or a screenshot.
 PanelWindow {
     id: spot
 
@@ -24,6 +26,21 @@ PanelWindow {
     property var files: []
     property int current: 0
 
+    property string mode: "search"      // search | ask
+    property string context: ""         // selected text attached to the question
+    property string image: ""           // screenshot attached to the question
+    property var catalog: []
+    property var installed: ({})
+
+    readonly property bool answering: Ai.busy || Ai.answer !== "" || Ai.error !== ""
+    readonly property var textTasks: [
+        ["explain", "Explain", "help-about"], ["rewrite", "Rewrite", "document-edit"],
+        ["fix", "Fix Spelling and Grammar", "tools-check-spelling"], ["summarize", "Summarize", "view-list-text"],
+        ["translate", "Translate to English", "preferences-desktop-locale"]]
+    readonly property var imageTasks: [
+        ["describe", "Describe This", "image-x-generic"], ["ocr", "Copy the Text", "edit-copy"],
+        ["debug", "Explain This Error", "dialog-warning"]]
+
     readonly property bool live: Apps.byId("apex-install") !== null
     readonly property var actions: [
         { title: "Lock Screen", icon: "system-lock-screen", run: () => Session.lock() },
@@ -34,25 +51,63 @@ PanelWindow {
         { title: "Mission Control", icon: "preferences-system-windows", run: () => mission() },
         { title: "Tile This Desktop", icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
         { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["kitty", "--title", "Software Update", "apex-update"]) },
-        { title: "Install Steam", icon: "steam", run: () => Quickshell.execDetached(["kitty", "--title", "Install Steam", "apex-install-steam"]) },
+        { title: "Ask AI", icon: "starred", keep: true, run: () => spot.open("ask") },
+        { title: "New Agent Session", icon: "utilities-terminal", run: () => Quickshell.execDetached(["apex-agent", "--here"]) },
+        { title: "Undo Last Agent Session", icon: "edit-undo", run: () => Quickshell.execDetached(["kitty", "--hold", "--title", "Undo Agent Session", "apex-agent", "undo"]) },
+        { title: "API Keys", icon: "dialog-password", run: () => Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) },
+        { title: "AI Doctor", icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["kitty", "--hold", "--title", "AI Doctor", "apex-doctor"]) },
         { title: "About This Computer", icon: "help-about", run: () => About.show() },
     ]
     signal mission()
 
-    function toggle() {
-        if (visible) { visible = false; return }
-        query = ""
-        input.text = ""
+    function open(m) {
+        Ai.stop()
+        Ai.answer = ""; Ai.error = ""; Ai.source = ""
+        mode = m
+        context = ""; image = ""
+        query = ""; input.text = ""
         current = 0
         visible = true
+        if (m === "search") installedProc.running = true
     }
+    function close() { visible = false; Ai.stop() }
+    function toggle() { if (visible) close(); else open("search") }
+    function askSelection() { primary.running = true }   // opens Ask with the selected text attached
+    function askImage(path) { open("ask"); image = path }
+    function askNow(task) { Ai.ask(query.trim().replace(/^\?\s*/, ""), context, image, task || ""); current = 0 }
+
     // Focus the field once the surface exists (doing it in toggle() is too early).
     onVisibleChanged: if (visible) Qt.callLater(() => input.forceActiveFocus())
 
-    // Results: [{ title, subtitle, icon, kind, run }]
+    function installRows(q) {
+        const name = q.replace(/^(install|get)\s+/, "")
+        if (name.length < 2) return []
+        return catalog
+            .map(i => ({ i, s: Math.max(Logic.score(name, i.name), Logic.score(name, i.id) * 0.9) * (q !== name ? 1.2 : 0.7) }))
+            .filter(x => x.s > 0)
+            .sort((a, b) => b.s - a.s)
+            .slice(0, 3)
+            .map(x => installed[x.i.id]
+                ? { title: x.i.name, subtitle: "Installed · " + x.i.detail, icon: x.i.icon, kind: "Installed", run: () => {} }
+                : { title: "Install " + x.i.name, subtitle: x.i.detail, icon: x.i.icon, kind: "Install",
+                    run: () => Quickshell.execDetached(["apex-get", "install", x.i.id]) })
+    }
+
+    // Results: [{ title, subtitle, icon, kind, run, keep }]
     readonly property var results: {
         const q = query.trim().toLowerCase()
+        if (mode === "ask") {
+            if (answering) return []
+            const out = []
+            if (q) out.push({ title: "Ask “" + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true, run: () => askNow("") })
+            for (const t of (image ? imageTasks : context ? textTasks : []))
+                out.push({ title: t[1], subtitle: q ? "with your note" : "", icon: t[2], kind: "AI", keep: true, run: () => askNow(t[0]) })
+            return out
+        }
         if (!q) return []
+        if (q.startsWith("?"))
+            return [{ title: "Ask “" + query.trim().slice(1).trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+                      run: () => { mode = "ask"; askNow("") } }]
         const out = []
         const value = Logic.calc(query)
         if (value !== null)
@@ -68,12 +123,16 @@ PanelWindow {
             out.push({ title: a.e.name, subtitle: a.e.genericName || a.e.comment, icon: a.e.icon, kind: "Application", run: () => Apps.launch(a.e) })
 
         for (const a of actions.filter(a => Logic.score(q, a.title) > 0).slice(0, 3))
-            out.push({ title: a.title, subtitle: "", icon: a.icon, kind: "System", run: a.run })
+            out.push({ title: a.title, subtitle: "", icon: a.icon, kind: "System", run: a.run, keep: a.keep })
+
+        for (const r of installRows(q)) out.push(r)
 
         for (const f of files)
             out.push({ title: f.split("/").pop(), subtitle: f.replace(Quickshell.env("HOME"), "~"), icon: "text-x-generic", kind: "File",
                        run: () => Quickshell.execDetached(["xdg-open", f]) })
 
+        out.push({ title: "Ask AI “" + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+                   run: () => { mode = "ask"; askNow("") } })
         out.push({ title: "Search the web for “" + query.trim() + "”", subtitle: "", icon: "web-browser", kind: "Web",
                    run: () => Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query.trim())]) })
         return out
@@ -81,14 +140,53 @@ PanelWindow {
 
     function run(i) {
         const r = results[i]
-        if (!r) return
-        visible = false
+        if (!r) {
+            if (mode === "ask" && !answering && (query.trim() || context || image)) askNow("")
+            return
+        }
+        if (!r.keep) visible = false
         r.run()
     }
+
+    function copyAnswer() { Quickshell.clipboardText = Ai.answer; close() }
+    function replaceSelection() {
+        Quickshell.clipboardText = Ai.answer
+        close()
+        paste.restart()
+    }
+    Timer { id: paste; interval: 200; onTriggered: Hypr.cmd("V") }   // Cmd+V into the app that had the selection
 
     IpcHandler {
         target: "spotlight"
         function toggle(): void { spot.toggle() }
+        function ask(): void { spot.askSelection() }
+        function askImage(path: string): void { spot.askImage(path) }
+    }
+
+    Process {
+        id: primary
+        command: ["wl-paste", "--primary", "--no-newline"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                spot.open("ask")
+                spot.context = text.length > 20000 ? text.slice(0, 20000) : text
+            }
+        }
+    }
+    Process {
+        id: installedProc
+        command: ["apex-get", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const items = JSON.parse(text)
+                    spot.catalog = items
+                    const m = {}
+                    for (const i of items) m[i.id] = i.installed
+                    spot.installed = m
+                } catch (e) {}
+            }
+        }
     }
 
     // File search in ~ (fd), debounced, newest query wins.
@@ -97,7 +195,7 @@ PanelWindow {
         interval: 150
         onTriggered: {
             finder.running = false
-            if (spot.query.trim().length >= 2) finder.running = true
+            if (spot.mode === "search" && spot.query.trim().length >= 2 && !spot.query.trim().startsWith("?")) finder.running = true
         }
     }
     Process {
@@ -107,14 +205,14 @@ PanelWindow {
     }
 
     // Click outside closes.
-    MouseArea { anchors.fill: parent; onClicked: spot.visible = false }
+    MouseArea { anchors.fill: parent; onClicked: spot.close() }
 
     Rectangle {
         id: box
         x: (parent.width - width) / 2
         y: parent.height * 0.2
         width: 680
-        height: search.height + (spot.results.length ? list.height + 8 : 0)
+        height: search.height + attach.height + (spot.results.length ? list.height + 8 : 0) + (spot.answering ? answerView.height + 12 : 0)
         radius: 14
         color: Theme.panel
         border.color: Theme.stroke
@@ -128,8 +226,8 @@ PanelWindow {
                 x: 18
                 anchors.verticalCenter: parent.verticalCenter
                 implicitSize: 22
-                source: Quickshell.iconPath("system-search-symbolic", "edit-find")
-                opacity: 0.6
+                source: Quickshell.iconPath(spot.mode === "ask" ? "starred-symbolic" : "system-search-symbolic", "edit-find")
+                opacity: spot.mode === "ask" ? 0.9 : 0.6
             }
             TextInput {
                 id: input
@@ -139,32 +237,73 @@ PanelWindow {
                 font { family: Theme.font; pixelSize: 22 }
                 clip: true
                 onTextChanged: { spot.query = text; spot.current = 0; spot.files = []; debounce.restart() }
-                Keys.onEscapePressed: spot.visible = false
-                Keys.onReturnPressed: spot.run(spot.current)
-                Keys.onEnterPressed: spot.run(spot.current)
+                Keys.onEscapePressed: spot.close()
+                Keys.onReturnPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
+                Keys.onEnterPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
                 Keys.onUpPressed: spot.current = Math.max(0, spot.current - 1)
                 Keys.onDownPressed: spot.current = Math.min(spot.results.length - 1, spot.current + 1)
                 Keys.onTabPressed: spot.current = (spot.current + 1) % Math.max(1, spot.results.length)
+                Keys.onPressed: e => {
+                    // Backspace in an empty field removes the attachment.
+                    if (e.key === Qt.Key_Backspace && !input.text && (spot.context || spot.image)) { spot.context = ""; spot.image = ""; e.accepted = true }
+                }
                 Text {
                     visible: !input.text
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Spotlight Search"
+                    text: spot.mode === "ask" ? (spot.context || spot.image ? "Ask about this, or pick an action" : "Ask anything") : "Spotlight Search"
                     color: Theme.textDim
                     font: input.font
                 }
             }
         }
 
-        Rectangle {
-            visible: spot.results.length > 0
+        // Attached selection or screenshot.
+        Item {
+            id: attach
             anchors.top: search.bottom
+            width: parent.width
+            height: spot.context || spot.image ? 40 : 0
+            visible: height > 0
+            Rectangle {
+                anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                width: Math.min(chipRow.implicitWidth + 20, parent.width - 28)
+                height: 30
+                radius: 8
+                color: Theme.tile
+                RowLayout {
+                    id: chipRow
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                    spacing: 8
+                    Image {
+                        visible: spot.image !== ""
+                        source: spot.image ? "file://" + spot.image : ""
+                        sourceSize: Qt.size(40, 22)
+                        Layout.preferredHeight: 22
+                        Layout.preferredWidth: 40
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    Text {
+                        Layout.maximumWidth: 560
+                        text: spot.image ? "Screenshot" : "“" + spot.context.replace(/\s+/g, " ").slice(0, 90) + (spot.context.length > 90 ? "…" : "") + "”"
+                        elide: Text.ElideRight
+                        color: Theme.textDim
+                        font { family: Theme.font; pixelSize: 12 }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: spot.results.length > 0 || spot.answering
+            anchors.top: attach.bottom
             width: parent.width; height: 1
             color: Theme.stroke
         }
 
         ListView {
             id: list
-            anchors { top: search.bottom; topMargin: 4; left: parent.left; right: parent.right; margins: 6 }
+            visible: spot.results.length > 0
+            anchors { top: attach.bottom; topMargin: 4; left: parent.left; right: parent.right; margins: 6 }
             height: Math.min(contentHeight, 420)
             interactive: contentHeight > height
             clip: true
@@ -210,6 +349,59 @@ PanelWindow {
                     hoverEnabled: true
                     onClicked: spot.run(index)
                 }
+            }
+        }
+
+        // The answer, streamed in.
+        ColumnLayout {
+            id: answerView
+            visible: spot.answering
+            anchors { top: attach.bottom; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
+            height: implicitHeight + 16
+            spacing: 10
+
+            Text {
+                text: Ai.busy && !Ai.answer ? "Thinking…" : Ai.source
+                color: Theme.textDim
+                font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+            }
+            Flickable {
+                Layout.fillWidth: true
+                implicitHeight: Math.min(answerText.implicitHeight, 380)
+                contentHeight: answerText.implicitHeight
+                clip: true
+                visible: Ai.answer !== ""
+                onContentHeightChanged: if (Ai.busy) contentY = Math.max(0, contentHeight - height)
+                TextEdit {
+                    id: answerText
+                    width: parent.width
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.MarkdownText
+                    text: Ai.answer
+                    color: Theme.text
+                    selectionColor: Theme.accent
+                    font { family: Theme.font; pixelSize: 14 }
+                }
+            }
+            Text {
+                visible: Ai.error !== ""
+                Layout.fillWidth: true
+                text: Ai.error
+                wrapMode: Text.Wrap
+                color: Theme.red
+                font { family: Theme.font; pixelSize: 13 }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                PushButton { visible: Ai.needsSetup; text: "API Keys"; onClicked: { spot.close(); Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) } }
+                PushButton { visible: Ai.needsSetup; text: "Install Local AI"; onClicked: { spot.close(); Quickshell.execDetached(["apex-get", "install", "ollama"]) } }
+                PushButton { visible: Ai.busy; text: "Stop"; onClicked: Ai.stop() }
+                Item { Layout.fillWidth: true }
+                PushButton { visible: !Ai.busy && Ai.answer !== "" && spot.context !== ""; text: "Replace Selection"; onClicked: spot.replaceSelection() }
+                PushButton { visible: !Ai.busy && Ai.answer !== ""; text: "Copy"; primary: true; onClicked: spot.copyAnswer() }
             }
         }
     }
