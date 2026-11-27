@@ -1,0 +1,4 @@
+Explanation: Apex tracks trixie-backports for the kernel, Mesa, Hyprland, Quickshell and PipeWire.
+Package: *
+Pin: release n=trixie-backports
+Pin-Priority: 500

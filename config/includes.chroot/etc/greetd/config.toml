@@ -1,0 +1,8 @@
+[terminal]
+vt = 7
+
+# Apex login screen: a minimal Hyprland running the Quickshell greeter.
+# Output goes to the journal (tag apex-greeter), not over the boot screen.
+[default_session]
+command = "systemd-cat -t apex-greeter Hyprland -c /usr/share/apex/greeter/hyprland.lua"
+user = "_greetd"

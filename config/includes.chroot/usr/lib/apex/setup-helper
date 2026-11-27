@@ -1,0 +1,142 @@
+#!/usr/bin/python3
+"""Root side of the first-boot Setup Assistant. Allowed for _greetd via /etc/sudoers.d/apex-setup,
+and only works while /var/lib/apex/setup-pending exists (it removes both when done).
+
+  setup-helper status        {"pending": true|false}
+  setup-helper apply         JSON on stdin:
+    {"user": {"name", "fullName", "password", "autologin": bool},
+     "timezone": "Europe/Berlin",
+     "prefs": {"appearance": "dark|light|auto", "accent": "#rrggbb", "wallpaper": "default|dawn|graphite",
+               "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool},
+     "apps": ["steam", "chromium", "libreoffice", "vscode", "spotify"]}
+"""
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+PENDING = "/var/lib/apex/setup-pending"
+SUDOERS = "/etc/sudoers.d/apex-setup"
+APPS = {"steam", "chromium", "libreoffice", "vscode", "spotify"}
+GROUPS = ["sudo", "audio", "video", "render", "input", "netdev", "plugdev", "bluetooth", "lpadmin", "scanner"]
+DEFAULT_PREFS = {"appearance": "dark", "accent": "#0a84ff", "wallpaper": "default",
+                 "windows": "floating", "cmdKey": "super", "naturalScroll": True}
+
+
+def validate(req):
+    u = req.get("user") or {}
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", u.get("name", "")):
+        raise ValueError("invalid account name")
+    if u["name"] in ("root", "_greetd") or user_exists(u["name"]):
+        raise ValueError("that account name is taken")
+    if not u.get("password"):
+        raise ValueError("a password is required")
+    full = u.get("fullName", "")
+    if any(c in full for c in ":,\n"):
+        raise ValueError("the full name can't contain : or ,")
+    tz = req.get("timezone", "UTC")
+    if not re.fullmatch(r"[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+)*", tz) or not os.path.isfile("/usr/share/zoneinfo/" + tz):
+        raise ValueError("unknown time zone")
+    prefs = dict(DEFAULT_PREFS)
+    for k, v in (req.get("prefs") or {}).items():
+        ok = {
+            "appearance": v in ("dark", "light", "auto"),
+            "accent": isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v),
+            "wallpaper": v in ("default", "dawn", "graphite"),
+            "windows": v in ("floating", "tiling"),
+            "cmdKey": v in ("super", "alt"),
+            "naturalScroll": isinstance(v, bool),
+        }.get(k)
+        if not ok:
+            raise ValueError(f"invalid setting {k}")
+        prefs[k] = v
+    apps = [a for a in req.get("apps") or [] if a in APPS]
+    return u, tz, prefs, apps
+
+
+def user_exists(name):
+    try:
+        pwd.getpwnam(name)
+        return True
+    except KeyError:
+        return False
+
+
+def run(*cmd, input=None):
+    r = subprocess.run(cmd, input=input, text=True, capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"{cmd[0]} failed: {(r.stderr or r.stdout).strip()[-300:]}")
+
+
+def write_prefs(user, prefs):
+    pw = pwd.getpwnam(user)
+    d = os.path.join(pw.pw_dir, ".config", "apex")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "settings.json"), "w") as f:
+        json.dump(prefs, f, indent=2)
+    lua = "-- Apex settings (chosen in Setup Assistant). Edit freely; read at login by apex.lua.\nreturn {\n"
+    for k in ("appearance", "windows", "cmdKey"):
+        lua += f'\t{k} = "{prefs[k]}",\n'
+    lua += f'\tnaturalScroll = {"true" if prefs["naturalScroll"] else "false"},\n}}\n'
+    with open(os.path.join(d, "settings.lua"), "w") as f:
+        f.write(lua)
+    for root, dirs, files in os.walk(os.path.join(pw.pw_dir, ".config")):
+        for n in dirs + files:
+            os.chown(os.path.join(root, n), pw.pw_uid, pw.pw_gid)
+
+
+def apply(req):
+    u, tz, prefs, apps = validate(req)
+    groups = [g for g in GROUPS if subprocess.run(["getent", "group", g], capture_output=True).returncode == 0]
+    run("useradd", "-m", "-s", "/bin/bash", "-c", u.get("fullName") or u["name"], "-G", ",".join(groups), u["name"])
+    run("chpasswd", input=f'{u["name"]}:{u["password"]}\n')
+    run("ln", "-sf", "/usr/share/zoneinfo/" + tz, "/etc/localtime")
+    with open("/etc/timezone", "w") as f:
+        f.write(tz + "\n")
+    write_prefs(u["name"], prefs)
+
+    if u.get("autologin"):
+        # Replace any existing [initial_session] table: TOML rejects duplicates and greetd would not start.
+        with open("/etc/greetd/config.toml") as f:
+            conf = re.sub(r"\n*^\[initial_session\]\n(?:[^\[].*\n?)*", "", f.read(), flags=re.M).rstrip("\n")
+        with open("/etc/greetd/config.toml", "w") as f:
+            f.write(conf + f'\n\n[initial_session]\ncommand = "systemd-cat -t hyprland start-hyprland"\nuser = "{u["name"]}"\n')
+
+    if apps:
+        with open("/var/lib/apex/apps-queue", "w") as f:
+            f.write(json.dumps({"user": u["name"], "apps": apps}))
+        run("systemctl", "enable", "apex-apps.service")
+
+    # Make the account durable before declaring setup done: new files (skel copy, settings) sit in the
+    # page cache until writeback, and a power cut then left an empty home with setup already marked done.
+    os.sync()
+    os.remove(PENDING)
+    if os.path.exists(SUDOERS):
+        os.remove(SUDOERS)
+    os.sync()
+
+
+def main():
+    if os.geteuid() != 0:
+        sys.exit("setup-helper must run as root")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "status":
+        print(json.dumps({"pending": os.path.exists(PENDING)}))
+        return
+    if cmd != "apply":
+        sys.exit(__doc__)
+    if not os.path.exists(PENDING):
+        print(json.dumps({"error": "setup has already been completed"}))
+        sys.exit(1)
+    try:
+        apply(json.loads(sys.stdin.readline()))
+        print(json.dumps({"done": True}))
+    except Exception as e:
+        print(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

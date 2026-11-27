@@ -1,0 +1,8 @@
+#!/bin/bash
+# Software Update: refresh and upgrade everything (a Btrfs snapshot is taken first by snapper's apt hook).
+set -e
+echo "Checking for updates…"
+sudo apt-get update
+sudo apt-get full-upgrade
+echo
+read -rp "Done. Press Enter to close."

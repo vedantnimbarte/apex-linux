@@ -1,0 +1,24 @@
+#!/bin/sh
+# live-build configuration for the Apex ISO (Debian 13 "trixie" + backports).
+set -e
+
+lb config noauto \
+	--mode debian \
+	--distribution trixie \
+	--archive-areas "main contrib non-free non-free-firmware" \
+	--backports true \
+	--security true \
+	--updates true \
+	--binary-image iso-hybrid \
+	--bootloaders "grub-efi syslinux" \
+	--debian-installer none \
+	--apt-recommends false \
+	--firmware-chroot false \
+	--firmware-binary true \
+	--linux-flavours amd64 \
+	--memtest none \
+	--iso-application "Apex" \
+	--iso-publisher "Apex" \
+	--iso-volume "APEX" \
+	--bootappend-live "boot=live components quiet splash loglevel=3 username=apex hostname=apex user-fullname=Apex preempt=full nowatchdog noprompt noeject" \
+	"${@}"

@@ -1,0 +1,45 @@
+APEX KEYBOARD SHORTCUTS            (Cmd = the Super/Windows key)
+
+Apps send Cmd shortcuts as Ctrl (Ctrl+Shift in terminals), so they work like a Mac:
+  Cmd+C / V / X          Copy / Paste / Cut
+  Cmd+Z / Shift+Cmd+Z    Undo / Redo
+  Cmd+A / F / S / O / P  Select All / Find / Save / Open / Print
+  Cmd+N / T              New window / New tab
+  Cmd+W                  Close tab (or window)
+  Cmd+Q                  Quit the app (all its windows)
+  Cmd+1…9                Switch tab
+  Cmd+[ / ]              Back / Forward
+  Cmd+= / - / 0          Zoom in / out / actual size
+  Cmd+Left / Right       Start / end of line
+  Cmd+Up / Down          Start / end of document
+  Option+Left / Right    Previous / next word
+  Option+Backspace       Delete word
+
+Windows
+  Cmd+Tab                Previous app
+  Cmd+`                  Next window of this app
+  Cmd+M                  Minimize          Cmd+H   Hide app
+  Ctrl+Cmd+F             Full screen
+  Option+Cmd+Left/Right  Tile window to left / right half
+  Option+Cmd+Up          Zoom (maximize)   Option+Cmd+Down  Center
+  Ctrl+Cmd+T             Tile this desktop (switch between floating and tiling)
+  Shift+Option+Cmd+Arrow Move focus (tiled desktops)
+  Cmd+drag               Move a window     Cmd+right-drag   Resize
+  Option+Cmd+Esc         Force quit
+
+Desktops
+  Ctrl+Up / F3           Mission Control (or swipe up with three fingers)
+  Ctrl+Left / Right      Previous / next desktop (or swipe with three fingers)
+  Ctrl+1…9               Go to desktop
+  Ctrl+Shift+1…9         Move window to desktop
+
+System
+  Cmd+Space              Spotlight
+  Option+Cmd+Space       Files
+  Cmd+Return             Terminal
+  Shift+Cmd+3 / 4 / 5    Screenshot: screen / area / window (saved to Pictures/Screenshots)
+  Ctrl+Cmd+Q             Lock screen
+  Shift+Cmd+Q            Log out
+
+Your settings: ~/.config/hypr/hyprland.lua  (Apex defaults: /usr/share/apex/hypr/apex.lua)
+Dock apps: right-click an icon > Keep in Dock.  Wallpaper: ~/.config/apex/wallpaper.jpg

@@ -1,0 +1,53 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+
+// Bridge to Hyprland: Lua helpers from apex.lua, dispatchers, window lookups.
+Singleton {
+    id: root
+
+    // Run Lua in the compositor, e.g. Hypr.lua("apex.snap('left')").
+    function lua(code) { Quickshell.execDetached(["hyprctl", "eval", code]) }
+    // Run a dispatcher, e.g. Hypr.dispatch("hl.dsp.focus({ workspace = 2 })").
+    function dispatch(code) { Quickshell.execDetached(["hyprctl", "dispatch", code]) }
+    function sh(cmd) { Quickshell.execDetached(["sh", "-c", cmd]) }
+
+    function addr(t) {
+        const a = t?.address ?? ""
+        return a.startsWith("0x") ? a : "0x" + a
+    }
+    function cls(t) { return t?.wayland?.appId || t?.lastIpcObject?.class || "" }
+    function isMinimized(t) { return t?.workspace?.name === "special:minimized" }
+    function isNormal(t) { return !!t?.workspace && t.workspace.id > 0 }
+
+    function focus(t) {
+        if (isMinimized(t)) lua(`apex.restore("${addr(t)}")`)
+        else dispatch(`hl.dsp.focus({ window = "address:${addr(t)}" })`)
+    }
+    function close(t) { dispatch(`hl.dsp.window.close({ window = "address:${addr(t)}" })`) }
+    function workspace(id) { dispatch(`hl.dsp.focus({ workspace = ${id} })`) }
+    function moveTo(t, id) { dispatch(`hl.dsp.window.move({ window = "address:${addr(t)}", workspace = ${id}, follow = false })`) }
+    function cmd(key, shift) { lua(`apex.cmd("${key}"${shift ? ", true" : ""})`) }
+
+    readonly property var toplevels: Hyprland.toplevels.values
+
+    // Desktops switched to tiling (workspace id -> true). apex.lua reports changes via the OSD IPC.
+    property var tiled: ({})
+    function setTiled(on) {
+        const t = Object.assign({}, tiled)
+        t[Hyprland.focusedWorkspace?.id] = on     // explicit false overrides a tiling default
+        tiled = t
+    }
+
+    // Keep lastIpcObject (class, size, position) fresh.
+    Connections {
+        target: Hyprland
+        function onRawEvent(e) {
+            if (e.name === "minimized" && e.data.endsWith(",1"))
+                root.lua(`apex.minimize("${e.data.split(",")[0]}")`)
+            if (["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "fullscreen"].includes(e.name))
+                Hyprland.refreshToplevels()
+        }
+    }
+}

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Installs the apps picked in Setup Assistant (queued in /var/lib/apex/apps-queue), in the
+# background at low priority, then tells the user. Retries on the next boot if the network is down.
+set -uo pipefail
+Q=/var/lib/apex/apps-queue
+[ -f "$Q" ] || exit 0
+user=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"])' "$Q")
+apps=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["apps"]))' "$Q")
+nm-online -q -t 120 || exit 0
+export DEBIAN_FRONTEND=noninteractive
+
+notify() {
+	uid=$(id -u "$user") || return
+	sudo -u "$user" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" notify-send -a "Apex" -i system-software-install "$1" "$2" 2>/dev/null || true
+}
+
+apt-get update -q || exit 0
+failed=""
+for app in $apps; do
+	case "$app" in
+	steam)
+		dpkg --add-architecture i386 && apt-get update -q
+		echo "steam steam/question select I AGREE" | debconf-set-selections
+		echo "steam steam/license note ''" | debconf-set-selections
+		apt-get install -y steam-installer mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 || failed+=" Steam" ;;
+	chromium) apt-get install -y chromium || failed+=" Chromium" ;;
+	libreoffice) apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 || failed+=" LibreOffice" ;;
+	vscode|spotify)
+		apt-get install -y flatpak && flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+		id=$([ "$app" = vscode ] && echo com.visualstudio.code || echo com.spotify.Client)
+		flatpak install -y --noninteractive flathub "$id" || failed+=" $app" ;;
+	esac
+done
+
+rm -f "$Q"
+systemctl disable apex-apps.service
+if [ -n "$failed" ]; then
+	notify "Some apps weren't installed" "Couldn't install:$failed. Try again from Spotlight → Software Update."
+else
+	notify "Your apps are ready" "Everything you picked in setup is installed."
+fi

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Apex
+Comment=Install Apex to this computer
+Exec=apex-install
+Icon=system-software-install
+Terminal=false
+Categories=System;
+Keywords=install;installer;setup;

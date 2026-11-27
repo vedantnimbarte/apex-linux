@@ -1,0 +1,19 @@
+/* Apex: macOS-style traffic-light window buttons (GTK 3). */
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 12px;
+  min-height: 12px;
+  padding: 0;
+  margin: 0 4px;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  background-image: none;
+  -gtk-icon-transform: scale(0.6);
+  color: transparent;
+}
+headerbar button.titlebutton.close, .titlebar button.titlebutton.close { background-color: #ff5f57; }
+headerbar button.titlebutton.minimize, .titlebar button.titlebutton.minimize { background-color: #febc2e; }
+headerbar button.titlebutton.maximize, .titlebar button.titlebutton.maximize { background-color: #28c840; }
+headerbar:hover button.titlebutton, .titlebar:hover button.titlebutton { color: rgba(0, 0, 0, 0.55); }
+headerbar:backdrop button.titlebutton, .titlebar:backdrop button.titlebutton { background-color: rgba(255, 255, 255, 0.18); }

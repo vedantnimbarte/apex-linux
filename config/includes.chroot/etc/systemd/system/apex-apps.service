@@ -1,0 +1,15 @@
+[Unit]
+Description=Apex: install the apps chosen in Setup Assistant
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/apex/apps-queue
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apex-install-apps
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,76 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Greetd
+
+// Choices made in the first-boot Setup Assistant, and applying them (root helper, then sign-in).
+Singleton {
+    id: root
+
+    property string fullName: ""
+    property string userName: ""
+    property string password: ""
+    property bool autologin: false
+    property string timezone: "UTC"
+
+    property string appearance: "dark"     // dark | light | auto
+    property string accent: "#0a84ff"
+    property string wallpaper: "default"   // default | dawn | graphite
+    property string windows: "floating"    // floating | tiling
+    property string cmdKey: "super"        // super | alt
+    property bool naturalScroll: true
+    property var apps: []
+
+    property bool working: false
+    property string error: ""
+
+    // "Ada Lovelace" -> "ada"
+    function suggestName(full) {
+        const first = (full.trim().split(/\s+/)[0] || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "")
+        return /^[a-z]/.test(first) ? first.slice(0, 32) : (first ? "u" + first : "")
+    }
+    function toggleApp(id) { apps = apps.includes(id) ? apps.filter(a => a !== id) : apps.concat([id]) }
+
+    function apply() {
+        error = ""
+        working = true
+        helper.running = true
+    }
+
+    Process {
+        id: helper
+        command: ["sudo", "-n", "/usr/lib/apex/setup-helper", "apply"]
+        stdinEnabled: true
+        onStarted: {
+            write(JSON.stringify({
+                user: { name: root.userName, fullName: root.fullName, password: root.password, autologin: root.autologin },
+                timezone: root.timezone,
+                prefs: { appearance: root.appearance, accent: root.accent, wallpaper: root.wallpaper,
+                         windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll },
+                apps: root.apps,
+            }) + "\n")
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                let r
+                try { r = JSON.parse(line) } catch (e) { return }
+                if (r.error) { root.error = r.error; root.working = false }
+                if (r.done) Greetd.createSession(root.userName)
+            }
+        }
+        onExited: code => { if (code !== 0 && !root.error) { root.error = "Setup couldn't save your settings."; root.working = false } }
+    }
+
+    // Sign straight into the new account.
+    Connections {
+        target: Greetd
+        function onAuthMessage(message, error, responseRequired, echoResponse) {
+            if (responseRequired) Greetd.respond(root.password)
+        }
+        function onAuthFailure(message) { root.error = "Your account was created, but signing in failed: " + message; root.working = false }
+        // greetd joins this argv with spaces and runs it via `sh -c "exec …"`: no nested shells or quoting.
+        function onReadyToLaunch() { Greetd.launch(["systemd-cat", "-t", "hyprland", "start-hyprland"]) }
+        function onError(message) { root.error = message; root.working = false }
+    }
+}

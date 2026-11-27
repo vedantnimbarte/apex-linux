@@ -1,0 +1,4 @@
+Explanation: Prefer trixie-backports: newer kernel, Mesa, Hyprland, Quickshell, PipeWire.
+Package: *
+Pin: release n=trixie-backports
+Pin-Priority: 500

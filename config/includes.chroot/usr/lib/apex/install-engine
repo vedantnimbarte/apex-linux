@@ -1,0 +1,471 @@
+#!/usr/bin/python3
+"""Apex install engine (runs as root in the live session; the installer UI talks to it).
+
+  install-engine probe        Print JSON describing disks, partitions and free space.
+  install-engine install      Read a plan (JSON) on stdin, install, and print one JSON
+                              progress object per line: {"progress": 0-100, "message": "..."}
+                              ending with {"done": true} or {"error": "..."}.
+
+Plan:
+  {
+    "mode": "erase" | "alongside" | "manual",
+    "disk": "/dev/nvme0n1",                       # erase, alongside
+    "gap": {"start": 2048, "end": 41943006},      # alongside: free sectors to use (from probe)
+    "root": "/dev/sda3", "home": "/dev/sda4" | null, "formatHome": false,   # manual
+    "efi": "/dev/sda1",                           # manual (optional for alongside: reuse)
+    "encrypt": false, "passphrase": "...",
+    "locale": "en_US.UTF-8", "keyboard": {"layout": "us", "variant": ""},
+    "timezone": "UTC", "hostname": "apex",
+    "user": {"name": "testu", "fullName": "Test User", "password": "..."} | null
+  }
+With no "user", the installed system starts the Setup Assistant on first boot.
+UEFI only. Never resizes or deletes existing partitions outside "erase".
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+MiB = 1024 * 1024
+EFI_TYPE = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+LINUX_TYPE = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+EFI_SIZE = 512 * MiB
+BOOT_SIZE = 1024 * MiB          # separate /boot only when encrypting (GRUB can't open LUKS2/argon2)
+MIN_INSTALL = 20 * 1024 * MiB
+ALIGN = MiB
+TARGET = "/target"
+MEDIUM = "/run/live/medium"
+SQUASHFS = MEDIUM + "/live/filesystem.squashfs"
+SUBVOLUMES = [("@", "/"), ("@home", "/home"), ("@snapshots", "/.snapshots"), ("@log", "/var/log"), ("@cache", "/var/cache")]
+BTRFS_OPTS = "noatime,compress=zstd:1,space_cache=v2"
+LIVE_PACKAGES = ["live-boot", "live-config", "live-config-systemd", "live-tools", "user-setup",
+                 "calamares", "calamares-settings-debian"]
+USER_GROUPS = ["sudo", "audio", "video", "render", "input", "netdev", "plugdev", "bluetooth", "lpadmin", "scanner"]
+
+
+# ----------------------------------------------------------------- pure helpers (tested)
+
+def align_up(sector, sector_size):
+    step = ALIGN // sector_size
+    return -(-sector // step) * step
+
+
+def align_down(sector, sector_size):
+    step = ALIGN // sector_size
+    return sector // step * step
+
+
+def free_gaps(table, min_bytes=MIN_INSTALL):
+    """Free regions of a GPT disk from `sfdisk -J` output, MiB-aligned, largest first.
+    Each gap: {"start", "end" (inclusive), "bytes"}."""
+    t = table["partitiontable"]
+    ss = t.get("sectorsize", 512)
+    first, last = t["firstlba"], t["lastlba"]
+    used = sorted((p["start"], p["start"] + p["size"] - 1) for p in t.get("partitions", []))
+    gaps, cursor = [], first
+    for start, end in used + [(last + 1, last + 1)]:
+        if start > cursor:
+            s, e = align_up(cursor, ss), align_down(start, ss) - 1
+            if e > s and (e - s + 1) * ss >= min_bytes:
+                gaps.append({"start": s, "end": e, "bytes": (e - s + 1) * ss})
+        cursor = max(cursor, end + 1)
+    return sorted(gaps, key=lambda g: -g["bytes"])
+
+
+def layout(start, end, sector_size, need_efi, encrypt):
+    """Partitions to create in [start, end] (sectors, inclusive): EFI? /boot? root (rest)."""
+    parts, cur = [], align_up(start, sector_size)
+    def take(role, size, ptype, name):
+        nonlocal cur
+        n = size // sector_size
+        parts.append({"role": role, "start": cur, "size": n, "type": ptype, "name": name})
+        cur += n
+    if need_efi:
+        take("efi", EFI_SIZE, EFI_TYPE, "EFI")
+    if encrypt:
+        take("boot", BOOT_SIZE, LINUX_TYPE, "Apex boot")
+    root_end = align_down(end + 1, sector_size)
+    if (root_end - cur) * sector_size < MIN_INSTALL - EFI_SIZE - BOOT_SIZE:
+        raise ValueError("not enough space: Apex needs at least 20 GB")
+    parts.append({"role": "root", "start": cur, "size": root_end - cur, "type": LINUX_TYPE, "name": "Apex"})
+    return parts
+
+
+def sfdisk_script(parts):
+    return "".join(f'start={p["start"]}, size={p["size"]}, type={p["type"]}, name="{p["name"]}"\n' for p in parts)
+
+
+def fstab(root_uuid, efi_uuid, boot_uuid=None, home=None):
+    """home: None (use @home subvolume) or {"uuid", "fstype"} for a separate partition."""
+    lines = ["# /etc/fstab: created by the Apex installer", ""]
+    for sub, mnt in SUBVOLUMES:
+        if mnt == "/home" and home:
+            continue
+        passno = "0"
+        lines.append(f"UUID={root_uuid}  {mnt:<12} btrfs  {BTRFS_OPTS},subvol=/{sub}  0 {passno}")
+    if home:
+        opts = BTRFS_OPTS if home["fstype"] == "btrfs" else "defaults,noatime"
+        lines.append(f"UUID={home['uuid']}  /home        {home['fstype']}  {opts}  0 2")
+    if boot_uuid:
+        lines.append(f"UUID={boot_uuid}  /boot        ext4   defaults,noatime  0 2")
+    lines.append(f"UUID={efi_uuid}  /boot/efi    vfat   umask=0077  0 1")
+    return "\n".join(lines) + "\n"
+
+
+def validate_plan(plan):
+    mode = plan.get("mode")
+    if mode not in ("erase", "alongside", "manual"):
+        raise ValueError("unknown install mode")
+    if mode in ("erase", "alongside") and not re.fullmatch(r"/dev/[a-z0-9]+", plan.get("disk", "")):
+        raise ValueError("no disk selected")
+    if mode == "alongside" and not plan.get("gap"):
+        raise ValueError("no free space selected")
+    if mode == "manual" and not (plan.get("root") and plan.get("efi")):
+        raise ValueError("manual install needs a root and an EFI partition")
+    if plan.get("encrypt") and len(plan.get("passphrase") or "") < 4:
+        raise ValueError("encryption password is too short")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", plan.get("hostname", "apex")):
+        raise ValueError("invalid computer name")
+    user = plan.get("user")
+    if user and not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user.get("name", "")):
+        raise ValueError("invalid user name")
+    return plan
+
+
+# ----------------------------------------------------------------- system helpers
+
+def run(*cmd, input=None, check=True, quiet=False):
+    r = subprocess.run(cmd, input=input, text=True, capture_output=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd[:3])}… failed: {(r.stderr or r.stdout).strip()[-400:]}")
+    return r.stdout
+
+
+def chroot(*cmd, input=None, check=True):
+    env = {"DEBIAN_FRONTEND": "noninteractive", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+    r = subprocess.run(["chroot", TARGET, *cmd], input=input, text=True, capture_output=True, env=env)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd[:3])}… failed: {(r.stderr or r.stdout).strip()[-400:]}")
+    return r.stdout
+
+
+def uuid(dev):
+    return run("blkid", "-s", "UUID", "-o", "value", dev).strip()
+
+
+def emit(progress=None, message=None, **extra):
+    obj = dict(extra)
+    if progress is not None:
+        obj["progress"] = round(progress, 1)
+    if message:
+        obj["message"] = message
+    print(json.dumps(obj), flush=True)
+
+
+def live_disk():
+    """The disk the live system booted from (never offered as a target)."""
+    src = run("findmnt", "-no", "SOURCE", MEDIUM, check=False).strip()
+    if not src:
+        return None
+    parent = run("lsblk", "-no", "PKNAME", src, check=False).strip()
+    return "/dev/" + (parent or os.path.basename(src))
+
+
+def probe():
+    disks = json.loads(run("lsblk", "-J", "-b", "-o",
+                           "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,PARTTYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS"))
+    skip = live_disk()
+    out = []
+    for d in disks["blockdevices"]:
+        if d["type"] != "disk" or d["ro"] or d["path"] == skip or d["name"].startswith(("zram", "loop", "sr")):
+            continue
+        parts = []
+        for p in d.get("children", []) or []:
+            if p["type"] != "part":
+                continue
+            ptype = (p.get("parttype") or "").upper()
+            parts.append({
+                "path": p["path"], "size": p["size"], "fstype": p.get("fstype") or "",
+                "label": p.get("label") or p.get("partlabel") or "",
+                "efi": ptype == EFI_TYPE,
+                "windows": (p.get("fstype") == "ntfs") or (p.get("fstype") == "BitLocker"),
+                "bitlocker": p.get("fstype") == "BitLocker",
+                "mounted": any(p.get("mountpoints") or []),
+            })
+        gpt, gaps = False, []
+        r = subprocess.run(["sfdisk", "-J", d["path"]], capture_output=True, text=True)
+        if r.returncode == 0:
+            table = json.loads(r.stdout)
+            gpt = table["partitiontable"]["label"] == "gpt"
+            if gpt:
+                gaps = free_gaps(table)
+        out.append({"path": d["path"], "model": (d.get("model") or "").strip() or d["name"],
+                    "size": d["size"], "transport": d.get("tran") or "", "removable": bool(d["rm"]),
+                    "gpt": gpt, "partitions": parts, "gaps": gaps,
+                    "hasWindows": any(p["windows"] for p in parts)})
+    print(json.dumps({"uefi": os.path.isdir("/sys/firmware/efi"), "disks": out}))
+
+
+# ----------------------------------------------------------------- install
+
+def partition_path(disk, number):
+    return f"{disk}p{number}" if disk[-1].isdigit() else f"{disk}{number}"
+
+
+def create_partitions(disk, parts, wipe):
+    """Write `parts` to `disk` (new GPT if wipe, else appended into free space). Returns role -> path."""
+    script = ("label: gpt\n" if wipe else "") + sfdisk_script(parts)
+    args = ["sfdisk", "--wipe", "always", disk] if wipe else ["sfdisk", "--append", "--no-reread", disk]
+    run(*args, input=script)
+    run("partx", "-u", disk, check=False)      # tell the kernel about the new partitions
+    run("udevadm", "settle")
+    table = json.loads(run("sfdisk", "-J", disk))["partitiontable"]["partitions"]
+    paths = {}
+    for p in parts:
+        match = next(t for t in table if t["start"] == p["start"])
+        paths[p["role"]] = match["node"]
+    return paths
+
+
+def install(plan):
+    validate_plan(plan)
+    if not os.path.isdir("/sys/firmware/efi"):
+        raise RuntimeError("This computer started in legacy BIOS mode. Apex needs UEFI.")
+    mode, encrypt = plan["mode"], bool(plan.get("encrypt"))
+    efi_new = False
+    home = None
+
+    emit(1, "Preparing disk…")
+    if mode == "erase":
+        disk = plan["disk"]
+        run("wipefs", "-a", disk, check=False)
+        size = int(run("blockdev", "--getsz", disk))          # 512-byte sectors
+        ss = int(run("blockdev", "--getss", disk))
+        total = size * 512 // ss
+        parts = layout(2048, total - 34 - 1, ss, need_efi=True, encrypt=encrypt)
+        paths = create_partitions(disk, parts, wipe=True)
+        efi, efi_new = paths["efi"], True
+    elif mode == "alongside":
+        disk = plan["disk"]
+        ss = int(run("blockdev", "--getss", disk))
+        existing = [p for p in json.loads(run("sfdisk", "-J", disk))["partitiontable"].get("partitions", [])
+                    if p["type"].upper() == EFI_TYPE]
+        gap = plan["gap"]
+        parts = layout(gap["start"], gap["end"], ss, need_efi=not existing, encrypt=encrypt)
+        paths = create_partitions(disk, parts, wipe=False)
+        efi = paths.get("efi") or existing[0]["node"]
+        efi_new = "efi" in paths
+    else:  # manual
+        chosen = [d for d in (plan["root"], plan["efi"], plan.get("home")) if d]
+        if len(set(chosen)) != len(chosen):
+            raise RuntimeError("the same partition is assigned twice")
+        for dev in chosen:
+            if run("findmnt", "-rno", "TARGET", "-S", dev, check=False).strip():
+                raise RuntimeError(f"{dev} is in use (mounted); unmount it first")
+        paths = {"root": plan["root"]}
+        efi = plan["efi"]
+        if encrypt:
+            raise RuntimeError("Encryption with manual partitions isn't supported yet; use a separate tool to prepare LUKS.")
+        if plan.get("home"):
+            fstype = run("blkid", "-s", "TYPE", "-o", "value", plan["home"], check=False).strip()
+            if plan.get("formatHome") or not fstype:
+                run("mkfs.btrfs", "-f", "-L", "Home", plan["home"])
+                fstype = "btrfs"
+            home = {"path": plan["home"], "fstype": fstype}
+
+    root_dev = paths["root"]
+    if encrypt:
+        emit(4, "Encrypting…")
+        run("cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--key-file", "-", root_dev,
+            input=plan["passphrase"])
+        run("cryptsetup", "open", "--key-file", "-", root_dev, "apexroot", input=plan["passphrase"])
+        root_fs = "/dev/mapper/apexroot"
+    else:
+        root_fs = root_dev
+
+    emit(7, "Formatting…")
+    if efi_new:
+        run("mkfs.vfat", "-F", "32", "-n", "EFI", efi)
+    run("mkfs.btrfs", "-f", "-L", "Apex", root_fs)
+    if encrypt:
+        run("mkfs.ext4", "-F", "-L", "boot", paths["boot"])
+
+    os.makedirs(TARGET, exist_ok=True)
+    run("mount", root_fs, TARGET)
+    for sub, mnt in SUBVOLUMES:
+        if not (mnt == "/home" and home):
+            run("btrfs", "subvolume", "create", f"{TARGET}/{sub}")
+    run("umount", TARGET)
+    run("mount", "-o", f"{BTRFS_OPTS},subvol=/@", root_fs, TARGET)
+    for sub, mnt in SUBVOLUMES[1:]:
+        if mnt == "/home" and home:
+            continue
+        os.makedirs(TARGET + mnt, exist_ok=True)
+        run("mount", "-o", f"{BTRFS_OPTS},subvol=/{sub}", root_fs, TARGET + mnt)
+    if home:
+        os.makedirs(TARGET + "/home", exist_ok=True)
+        run("mount", home["path"], TARGET + "/home")
+
+    # Copy onto the root filesystem first: the image has hard links that can't span /boot's
+    # separate partition, so /boot's contents move over afterwards.
+    copy_system()
+    if encrypt:
+        staging = "/mnt/apex-boot"
+        os.makedirs(staging, exist_ok=True)
+        run("mount", paths["boot"], staging)
+        run("cp", "-a", TARGET + "/boot/.", staging + "/")
+        run("find", TARGET + "/boot", "-mindepth", "1", "-delete")
+        run("umount", staging)
+        run("mount", paths["boot"], TARGET + "/boot")
+    os.makedirs(TARGET + "/boot/efi", exist_ok=True)
+    run("mount", efi, TARGET + "/boot/efi")
+    configure(plan, root_dev, root_fs, efi, paths.get("boot"), home, encrypt, erase=(mode == "erase"))
+    emit(99, "Finishing…")
+    cleanup()
+    emit(100, "Apex is installed.", done=True)
+
+
+def copy_system():
+    """unsquashfs with progress mapped to 10..75%."""
+    emit(10, "Copying Apex…")
+    proc = subprocess.Popen(["unsquashfs", "-f", "-percentage", "-d", TARGET, SQUASHFS],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    last, other = -1, []
+    for line in proc.stdout:
+        line = line.strip()
+        if line.isdigit():
+            if int(line) != last:
+                last = int(line)
+                emit(10 + last * 0.65, "Copying Apex…")
+        elif line:
+            other = (other + [line])[-3:]
+    if proc.wait() != 0:
+        raise RuntimeError("copying the system failed: " + (" ".join(other) or "unsquashfs error"))
+
+
+def configure(plan, root_dev, root_fs, efi, boot_dev, home, encrypt, erase):
+    emit(76, "Configuring…")
+    for src, dst, fs in [("proc", "/proc", "proc"), ("sys", "/sys", "sysfs"), ("/dev", "/dev", None),
+                         ("/dev/pts", "/dev/pts", None), ("tmpfs", "/run", "tmpfs")]:
+        os.makedirs(TARGET + dst, exist_ok=True)
+        run("mount", *(["--bind", src] if fs is None else ["-t", fs, src]), TARGET + dst)
+    run("mount", "-t", "efivarfs", "efivarfs", TARGET + "/sys/firmware/efi/efivars", check=False)
+    os.makedirs(TARGET + MEDIUM, exist_ok=True)
+    run("mount", "--bind", MEDIUM, TARGET + MEDIUM)
+    with open(TARGET + "/usr/sbin/policy-rc.d", "w") as f:      # don't start services in the chroot
+        f.write("#!/bin/sh\nexit 101\n")
+    os.chmod(TARGET + "/usr/sbin/policy-rc.d", 0o755)
+
+    home_entry = {"uuid": uuid(home["path"]), "fstype": home["fstype"]} if home else None
+    with open(TARGET + "/etc/fstab", "w") as f:
+        f.write(fstab(uuid(root_fs), uuid(efi), uuid(boot_dev) if boot_dev else None, home_entry))
+    if encrypt:
+        with open(TARGET + "/etc/crypttab", "w") as f:
+            f.write(f"apexroot UUID={uuid(root_dev)} none luks,discard\n")
+
+    hostname = plan.get("hostname") or "apex"
+    with open(TARGET + "/etc/hostname", "w") as f:
+        f.write(hostname + "\n")
+    with open(TARGET + "/etc/hosts", "w") as f:
+        f.write(f"127.0.0.1\tlocalhost\n127.0.1.1\t{hostname}\n::1\t\tlocalhost ip6-localhost ip6-loopback\n")
+
+    locale = plan.get("locale") or "en_US.UTF-8"
+    with open(TARGET + "/etc/locale.gen", "a") as f:
+        f.write(f"\n{locale} UTF-8\n")
+    chroot("locale-gen")
+    with open(TARGET + "/etc/default/locale", "w") as f:
+        f.write(f"LANG={locale}\n")
+    kb = plan.get("keyboard") or {}
+    with open(TARGET + "/etc/default/keyboard", "w") as f:
+        f.write(f'XKBMODEL="pc105"\nXKBLAYOUT="{kb.get("layout", "us")}"\nXKBVARIANT="{kb.get("variant", "")}"\n'
+                'XKBOPTIONS=""\nBACKSPACE="guess"\n')
+    tz = plan.get("timezone") or "UTC"
+    chroot("ln", "-sf", f"/usr/share/zoneinfo/{tz}", "/etc/localtime")
+    for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        if os.path.lexists(TARGET + p):
+            os.remove(TARGET + p)
+    chroot("systemd-machine-id-setup")
+
+    with open(TARGET + "/etc/apt/sources.list", "w") as f:
+        for suite, url in [("trixie", "http://deb.debian.org/debian"), ("trixie-updates", "http://deb.debian.org/debian"),
+                           ("trixie-security", "http://security.debian.org/debian-security"),
+                           ("trixie-backports", "http://deb.debian.org/debian")]:
+            f.write(f"deb {url} {suite} main contrib non-free non-free-firmware\n")
+
+    emit(80, "Removing installer files…")
+    installed = [p for p in LIVE_PACKAGES if chroot("dpkg-query", "-W", "-f=${Status}", p, check=False).startswith("install ok")]
+    if installed:
+        chroot("apt-get", "purge", "-y", *installed)
+
+    emit(85, "Installing the bootloader…")
+    media = TARGET + "/etc/apt/sources.list.d/apex-media.list"
+    with open(media, "w") as f:
+        f.write(f"deb [trusted=yes] file:{MEDIUM} trixie main\n")
+    apt_media = ["-o", "Dir::Etc::SourceList=/etc/apt/sources.list.d/apex-media.list", "-o", "Dir::Etc::SourceParts=/dev/null"]
+    chroot("apt-get", *apt_media, "update")
+    chroot("apt-get", *apt_media, "install", "-y", "grub-efi-amd64-signed", "shim-signed")
+    os.remove(media)
+    chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=Apex",
+           "--uefi-secure-boot", "--recheck")
+    if erase:  # also the fallback path, for firmware that forgets boot entries (only when we own the disk)
+        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--uefi-secure-boot",
+               "--removable", "--no-nvram")
+    else:      # other systems may be on this disk: show the menu (Apex hides it by default) so Windows is reachable
+        # grub.d/*.cfg are sourced in sort order: "zz-" sorts after apex.cfg in every locale, so this wins.
+        with open(TARGET + "/etc/default/grub.d/zz-apex-dualboot.cfg", "w") as f:
+            f.write("# Written by the Apex installer: another OS may share this computer.\n"
+                    "GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\n")
+
+    emit(90, "Building the boot image…")
+    chroot("update-initramfs", "-u", "-k", "all")
+    chroot("update-grub")
+
+    user = plan.get("user")
+    if user:
+        emit(95, "Creating your account…")
+        chroot("useradd", "-m", "-s", "/bin/bash", "-c", user.get("fullName") or user["name"],
+               "-G", ",".join(g for g in USER_GROUPS if chroot("getent", "group", g, check=False)), user["name"])
+        chroot("chpasswd", input=f'{user["name"]}:{user["password"]}\n')
+    else:
+        # First boot runs the Setup Assistant (as _greetd); this rule lets it call the setup helper,
+        # which removes the rule again when setup is done.
+        os.makedirs(TARGET + "/var/lib/apex", exist_ok=True)
+        open(TARGET + "/var/lib/apex/setup-pending", "w").close()
+        with open(TARGET + "/etc/sudoers.d/apex-setup", "w") as f:
+            f.write("_greetd ALL=(root) NOPASSWD: /usr/lib/apex/setup-helper\n")
+        os.chmod(TARGET + "/etc/sudoers.d/apex-setup", 0o440)
+
+    if os.path.exists(TARGET + "/usr/lib/apex/postinstall"):
+        chroot("/usr/lib/apex/postinstall")
+    os.remove(TARGET + "/usr/sbin/policy-rc.d")
+
+
+def cleanup():
+    if os.path.exists(TARGET + "/usr/sbin/policy-rc.d"):
+        os.remove(TARGET + "/usr/sbin/policy-rc.d")
+    run("sync", check=False)
+    run("umount", "-R", TARGET, check=False)
+    run("cryptsetup", "close", "apexroot", check=False)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ("probe", "install"):
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    if os.geteuid() != 0:
+        print(json.dumps({"error": "the install engine must run as root"}))
+        sys.exit(1)
+    if sys.argv[1] == "probe":
+        probe()
+        return
+    try:
+        install(json.loads(sys.stdin.readline()))
+    except Exception as e:  # report to the UI, leave nothing mounted
+        cleanup()
+        emit(error=str(e))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

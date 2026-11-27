@@ -1,0 +1,159 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Widgets
+import Quickshell.Networking
+import Quickshell.Services.UPower
+import Quickshell.Services.SystemTray
+
+// macOS menu bar: Apex menu, app name and menus on the left; status items and clock on the right.
+PanelWindow {
+    id: bar
+
+    anchors { top: true; left: true; right: true }
+    implicitHeight: Theme.barHeight
+    color: Theme.bar
+    WlrLayershell.namespace: "apex-bar"
+
+    // Which menu title is open ("" = none). While one is open, hovering another switches to it.
+    property string open: ""
+
+    function toggle(name, item, items) {
+        if (open === name) { menu.close(); return }
+        open = name
+        menu.open(item, items)
+    }
+    function hoverSwitch(name, item, items) {
+        if (open !== "" && open !== name && menu.visible) { open = name; menu.open(item, items) }
+    }
+
+    Menu {
+        id: menu
+        screen: bar.screen
+        passTop: Theme.barHeight
+        onDismissed: bar.open = ""
+    }
+
+    // ---------------------------------------------------------------- left side
+    Row {
+        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+
+        BarButton {
+            id: logo
+            icon: Theme.shareUrl + "/branding/logo-symbolic.svg"
+            iconSize: 15
+            highlighted: bar.open === "apex"
+            onClicked: bar.toggle("apex", logo, Menus.apexMenu())
+            onEntered: bar.hoverSwitch("apex", logo, Menus.apexMenu())
+        }
+        BarButton {
+            id: appTitle
+            text: Menus.appName
+            bold: true
+            highlighted: bar.open === "app"
+            onClicked: bar.toggle("app", appTitle, Menus.appMenu())
+            onEntered: bar.hoverSwitch("app", appTitle, Menus.appMenu())
+        }
+        Repeater {
+            model: [["File", () => Menus.fileMenu()], ["Edit", () => Menus.editMenu()], ["View", () => Menus.viewMenu()],
+                    ["Window", () => Menus.windowMenu()], ["Help", () => Menus.helpMenu()]]
+            delegate: BarButton {
+                id: title
+                required property var modelData
+                visible: Menus.hasApp || modelData[0] === "Window" || modelData[0] === "Help"
+                text: modelData[0]
+                highlighted: bar.open === modelData[0]
+                onClicked: bar.toggle(modelData[0], title, modelData[1]())
+                onEntered: bar.hoverSwitch(modelData[0], title, modelData[1]())
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- right side
+    Row {
+        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+        spacing: 2
+
+        // App indicators (status notifier tray).
+        Repeater {
+            model: SystemTray.items
+            delegate: BarButton {
+                id: trayItem
+                required property SystemTrayItem modelData
+                icon: modelData.icon
+                onClicked: m => {
+                    if (m.button === Qt.RightButton || modelData.onlyMenu) {
+                        const p = bar.contentItem.mapFromItem(trayItem, 0, trayItem.height)
+                        modelData.display(bar, p.x, p.y)
+                    } else modelData.activate()
+                }
+            }
+        }
+
+        // Battery (laptops only).
+        BarButton {
+            readonly property var dev: UPower.displayDevice
+            visible: dev?.isLaptopBattery ?? false
+            text: Math.round((dev?.percentage ?? 0) * 100) + "%"
+            icon: Quickshell.iconPath(dev?.iconName || "battery-good-symbolic", "battery-good-symbolic")
+        }
+
+        // Wi-Fi strength.
+        BarButton {
+            id: wifi
+            readonly property var dev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+            readonly property var net: dev?.networks.values.find(n => n.connected) ?? null
+            visible: dev !== null
+            icon: {
+                if (!Networking.wifiEnabled) return Quickshell.iconPath("network-wireless-disabled-symbolic", true)
+                if (!net) return Quickshell.iconPath("network-wireless-offline-symbolic", true)
+                const s = net.signalStrength
+                const level = s > 0.75 ? "excellent" : s > 0.5 ? "good" : s > 0.25 ? "ok" : "weak"
+                return Quickshell.iconPath("network-wireless-signal-" + level + "-symbolic", true)
+            }
+            highlighted: cc.visible
+            onClicked: cc.toggle(wifi)
+        }
+
+        // Control Center (two toggles glyph).
+        BarButton {
+            id: ccButton
+            highlighted: cc.visible
+            onClicked: cc.toggle(ccButton)
+            implicitWidth: 30
+            Column {
+                anchors.centerIn: parent
+                spacing: 2
+                Repeater {
+                    model: [true, false]
+                    delegate: Rectangle {
+                        required property bool modelData
+                        width: 15; height: 6; radius: 3
+                        color: "transparent"
+                        border { color: Theme.text; width: 1.3 }
+                        Rectangle {
+                            width: 4; height: 4; radius: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: parent.modelData ? parent.width - width - 1 : 1
+                            color: Theme.text
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clock. Click opens the Notification Center.
+        BarButton {
+            id: clockButton
+            SystemClock { id: clock; precision: SystemClock.Minutes }
+            text: Qt.formatDateTime(clock.date, "ddd d MMM  h:mm AP")
+            highlighted: nc.visible
+            onClicked: nc.toggle(clockButton)
+        }
+    }
+
+    ControlCenter { id: cc; bar: bar }
+    NotificationCenter { id: nc; bar: bar }
+}

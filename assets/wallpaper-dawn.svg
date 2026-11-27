@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160">
+  <!-- Apex "Dawn": soft light colour fields for light mode. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#eef2ff"/>
+      <stop offset="0.6" stop-color="#f7eefc"/>
+      <stop offset="1" stop-color="#fff1ea"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="200"/></filter>
+    <filter id="ridge" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+  </defs>
+  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <g filter="url(#soft)">
+    <ellipse cx="900" cy="1400" rx="1100" ry="520" fill="#9db7ff" fill-opacity="0.7"/>
+    <ellipse cx="2500" cy="1200" rx="1000" ry="460" fill="#d6a8ff" fill-opacity="0.6"/>
+    <ellipse cx="3300" cy="1750" rx="900" ry="420" fill="#ffb3c4" fill-opacity="0.6"/>
+    <ellipse cx="1900" cy="1950" rx="1300" ry="300" fill="#ffd2a6" fill-opacity="0.6"/>
+  </g>
+  <g filter="url(#ridge)" fill="none" stroke-linecap="round">
+    <path d="M-100 1650 C 700 1350, 1300 1900, 2100 1550 S 3300 1250, 3950 1500" stroke="#ffffff" stroke-width="70" stroke-opacity="0.65"/>
+    <path d="M-100 1850 C 800 1550, 1500 2050, 2300 1750 S 3400 1500, 3950 1750" stroke="#c9b5ff" stroke-width="50" stroke-opacity="0.5"/>
+  </g>
+</svg>

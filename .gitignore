@@ -1,0 +1,12 @@
+# Python caches (tests, install-engine)
+__pycache__/
+*.pyc
+
+# VM disks, firmware vars, built images (build output lives in WSL /var/tmp/apex-build)
+*.qcow2
+*.img
+*.iso
+*.fd
+
+# Local Claude Code settings
+.claude/settings.local.json

@@ -1,0 +1,7 @@
+# Everything here runs on Linux (shell, Python, QML, GRUB/systemd configs): keep LF even on Windows.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.pf2 binary

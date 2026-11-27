@@ -1,0 +1,56 @@
+#!/bin/bash
+# Runs inside the image chroot after packages are installed.
+set -euo pipefail
+
+# --- Services: start what the desktop needs, skip what slows boot -------------
+systemctl enable greetd NetworkManager bluetooth power-profiles-daemon apex-firstboot.service
+systemctl set-default graphical.target
+for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer; do
+	systemctl disable "$unit" 2>/dev/null || true
+done
+
+# The greeter runs Hyprland as _greetd; it needs GPU and input access.
+usermod -aG video,render,input _greetd
+
+# Apply /etc/security/limits.d to graphical logins (Debian's greetd PAM file leaves it out);
+# the shell uses it to run at nice -5.
+grep -q pam_limits /etc/pam.d/greetd || echo "session    required   pam_limits.so" >> /etc/pam.d/greetd
+
+# Out-of-memory handling and memory tuning.
+systemctl enable earlyoom
+
+# --- Branding ----------------------------------------------------------------
+dpkg-divert --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+cat > /usr/lib/os-release <<'EOF'
+PRETTY_NAME="Apex 0.1"
+NAME="Apex"
+VERSION_ID="0.1"
+VERSION="0.1 (trixie)"
+VERSION_CODENAME=trixie
+ID=apex
+ID_LIKE=debian
+HOME_URL="https://github.com/apex-linux"
+EOF
+
+# Boot splash: Debian's "spinner" theme, black background, Apex logo.
+cp -r /usr/share/plymouth/themes/spinner /usr/share/plymouth/themes/apex
+mv /usr/share/plymouth/themes/apex/spinner.plymouth /usr/share/plymouth/themes/apex/apex.plymouth
+sed -i -e 's/^Name=.*/Name=Apex/' \
+	-e 's#themes/spinner#themes/apex#g' \
+	-e 's/^WatermarkVerticalAlignment=.*/WatermarkVerticalAlignment=.42/' \
+	-e 's/^BackgroundStartColor=.*/BackgroundStartColor=0x000000/' \
+	-e 's/^BackgroundEndColor=.*/BackgroundEndColor=0x000000/' \
+	/usr/share/plymouth/themes/apex/apex.plymouth
+cp /usr/share/apex/branding/plymouth-logo.png /usr/share/plymouth/themes/apex/watermark.png
+plymouth-set-default-theme -R apex   # -R rebuilds the initramfs so the live ISO shows it too
+
+
+# --- Snapshots in the boot menu (grub-btrfs is not packaged in Debian) --------
+git clone --depth 1 --branch 4.13 https://github.com/Antynea/grub-btrfs /tmp/grub-btrfs
+make -C /tmp/grub-btrfs GRUB_UPDATE_EXCLUDE=true install
+rm -rf /tmp/grub-btrfs
+apt-get purge -y git make
+apt-get autoremove -y --purge
+
+# --- GTK defaults (dark, Mac button order, fonts, icons) ----------------------
+dconf update
