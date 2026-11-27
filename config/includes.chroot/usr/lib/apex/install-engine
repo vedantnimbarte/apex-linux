@@ -404,12 +404,13 @@ def configure(plan, root_dev, root_fs, efi, boot_dev, home, encrypt, erase):
         f.write(f"deb [trusted=yes] file:{MEDIUM} trixie main\n")
     apt_media = ["-o", "Dir::Etc::SourceList=/etc/apt/sources.list.d/apex-media.list", "-o", "Dir::Etc::SourceParts=/dev/null"]
     chroot("apt-get", *apt_media, "update")
-    chroot("apt-get", *apt_media, "install", "-y", "grub-efi-amd64-signed", "shim-signed")
+    arch, target = ("arm64", "arm64-efi") if os.uname().machine == "aarch64" else ("amd64", "x86_64-efi")
+    chroot("apt-get", *apt_media, "install", "-y", f"grub-efi-{arch}-signed", "shim-signed")
     os.remove(media)
-    chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=Apex",
+    chroot("grub-install", f"--target={target}", "--efi-directory=/boot/efi", "--bootloader-id=Apex",
            "--uefi-secure-boot", "--recheck")
     if erase:  # also the fallback path, for firmware that forgets boot entries (only when we own the disk)
-        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--uefi-secure-boot",
+        chroot("grub-install", f"--target={target}", "--efi-directory=/boot/efi", "--uefi-secure-boot",
                "--removable", "--no-nvram")
     else:      # other systems may be on this disk: show the menu (Apex hides it by default) so Windows is reachable
         # grub.d/*.cfg are sourced in sort order: "zz-" sorts after apex.cfg in every locale, so this wins.

@@ -1,0 +1,53 @@
+#!/bin/bash
+# apex-session: the login session, started by greetd (login screen or automatic login).
+#   apex-session [desktop|game]        start the Apex desktop (Hyprland) or Game Mode (Steam Big Picture
+#                                      in gamescope, like SteamOS); without an argument, the last one used
+#   apex-session switch game|desktop   switch from inside a session, without going back to the login screen
+# Leaving Game Mode ("Switch to Desktop" in Steam's power menu) always lands on the desktop.
+set -u
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/apex"
+STATE="$STATE_DIR/session"
+SWITCH="${XDG_RUNTIME_DIR:-/tmp}/apex-session-switch"
+mkdir -p "$STATE_DIR"
+
+can_game() { command -v gamescope >/dev/null && [ -x /usr/games/steam ]; }
+
+game() {
+	# -steamos3 gives Big Picture its "Switch to Desktop" entry, which runs steamos-session-select.
+	gamescope -e -f --adaptive-sync -- /usr/games/steam -gamepadui -steamos3
+}
+
+run() {
+	case "${1:-}" in desktop|game) echo "$1" > "$STATE" ;; esac
+	while :; do
+		rm -f "$SWITCH"
+		if [ "$(cat "$STATE" 2>/dev/null)" = game ] && can_game; then
+			local started=$SECONDS
+			if ! game && [ $((SECONDS - started)) -lt 20 ]; then
+				# gamescope gave up at once (e.g. no Vulkan DRM support): say so once the desktop is up.
+				(sleep 10; notify-send -a Apex -i dialog-warning "Game Mode couldn't start" \
+					"gamescope needs a supported graphics driver (AMD, Intel or NVIDIA). Details: journalctl -t apex-session") &
+			fi
+			echo desktop > "$STATE"
+			continue
+		fi
+		start-hyprland
+		[ -f "$SWITCH" ] || break      # a plain log out: back to the login screen
+	done
+}
+
+case "${1:-}" in
+switch)
+	case "${2:-}" in
+	game)
+		can_game || { notify-send -a Apex -i steam "Game Mode needs Steam" "Install Steam from the App Store first."; exit 1; }
+		echo game > "$STATE"; touch "$SWITCH"
+		hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 ;;
+	desktop)
+		echo desktop > "$STATE"; touch "$SWITCH"
+		/usr/games/steam -shutdown >/dev/null 2>&1 ;;
+	*) echo "usage: apex-session switch game|desktop" >&2; exit 2 ;;
+	esac ;;
+-h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+*) run "${1:-}" ;;
+esac

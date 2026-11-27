@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/apex/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -55,5 +55,16 @@ assert.strictEqual(L.magnify(0, 50, 4, -1, 0.6), 50)
 assert.ok(L.magnify(2, 50, 4, 2 * 54 + 25, 0.6) === 80)
 assert.ok(L.magnify(3, 50, 4, 2 * 54 + 25, 0.6) < 80)
 assert.strictEqual(L.magnify(9, 50, 4, 25, 0.6), 50)
+
+// inSchedule: plain ranges, ranges past midnight, bad input
+assert.ok(L.inSchedule(9 * 60, "08:00", "17:00"))
+assert.ok(!L.inSchedule(17 * 60, "08:00", "17:00"), "end is exclusive")
+assert.ok(L.inSchedule(23 * 60, "22:00", "07:00") && L.inSchedule(3 * 60, "22:00", "07:00"))
+assert.ok(!L.inSchedule(12 * 60, "22:00", "07:00"))
+assert.ok(!L.inSchedule(600, "10:00", "10:00") && !L.inSchedule(600, "", "07:00") && !L.inSchedule(600, "ten", "11:00"))
+
+// appOrder: most recent first, one entry per app, never-focused windows last
+assert.deepStrictEqual(L.appOrder([{ cls: "a", addr: "1" }, { cls: "b", addr: "2" }, { cls: "a", addr: "3" }, { cls: "c", addr: "4" }], ["3", "2"]), ["a", "b", "c"])
+assert.deepStrictEqual(L.appOrder([{ cls: "", addr: "1" }], []), [])
 
 console.log("logic.js: all checks passed")

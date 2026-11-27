@@ -1,0 +1,152 @@
+#!/bin/bash
+# apex-atomic: atomic system updates on Btrfs.
+# An update (or install) is applied to a copy of the running system (subvolume @next); when it
+# succeeds, @next becomes @ and the running system is kept as @prev. The new system starts at the
+# next restart; until then nothing changes. Settings changed in between are carried over at boot.
+#   apex-atomic status [--json]          mode, and whether an update is waiting for a restart
+#   apex-atomic update                   prepare a full upgrade                       (root)
+#   apex-atomic install PKG...           prepare package installs                     (root)
+#   apex-atomic rollback                 go back to @prev at the next restart         (root)
+#   apex-atomic enable [--readonly|--writable] | disable    turn atomic mode on/off   (root)
+# Read-only mode also mounts /usr read-only, so nothing changes apps or system files while Apex runs.
+set -uo pipefail
+CONF=/etc/apex/updates
+TOP=/run/apex-atomic
+NEXT=$TOP/@next
+MARK=var/lib/apex/transaction-start
+export DEBIAN_FRONTEND=noninteractive
+
+mode() { cat "$CONF" 2>/dev/null || echo standard; }
+need_root() { [ "$(id -u)" = 0 ] || exec pkexec "$0" "$@"; }
+dev() { findmnt -no SOURCE /.snapshots 2>/dev/null | sed 's/\[.*//'; }
+
+mount_top() {
+	mkdir -p "$TOP"
+	mountpoint -q "$TOP" || mount -o subvolid=5 "$(dev)" "$TOP" || { echo "apex-atomic: can't open the system disk (Btrfs only)" >&2; exit 1; }
+}
+
+status() {
+	local staged=false prev=false m enabled=false ro=false
+	m=$(mode)
+	case "$m" in atomic*) enabled=true ;; esac
+	case "$m" in *readonly*) ro=true ;; esac
+	[ -f /var/lib/apex/atomic-staged ] && staged=true
+	[ -f /var/lib/apex/atomic-has-prev ] && prev=true
+	if [ "${1:-}" = --json ]; then
+		echo "{\"enabled\": $enabled, \"readonly\": $ro, \"staged\": $staged, \"previous\": $prev}"
+	else
+		echo "Updates: $( $enabled && echo atomic || echo standard)$( $ro && echo ', read-only system')"
+		$staged && echo "An update is ready: restart to use it."
+		$prev && echo "The previous system is kept (apex-atomic rollback)."
+	fi
+	return 0
+}
+
+# Chroot into @next with what apt, dpkg triggers and GRUB need.
+CHROOT_MOUNTS=()
+chroot_mount() {
+	local m
+	# Not /run: with /run/systemd visible, systemctl in package scripts would act on the live system.
+	for m in /dev /dev/pts /proc /sys /sys/firmware/efi/efivars /var/cache /var/log /boot /boot/efi; do
+		mountpoint -q "$m" || continue
+		mkdir -p "$NEXT$m"
+		mount --bind "$m" "$NEXT$m" && CHROOT_MOUNTS=("$NEXT$m" "${CHROOT_MOUNTS[@]}")
+	done
+}
+chroot_umount() { local m; for m in "${CHROOT_MOUNTS[@]}"; do umount -l "$m" 2>/dev/null; done; CHROOT_MOUNTS=(); }
+
+prepare() { # apt arguments...
+	mount_top
+	exec 9>/run/apex-atomic.lock
+	flock -n 9 || { echo "Another update is being prepared." >&2; exit 1; }
+	# A safety snapshot of the running system, bootable from the GRUB menu.
+	snapper -c root create -c number -d "Before atomic update" >/dev/null 2>&1 || true
+	if [ ! -d "$NEXT" ]; then
+		btrfs subvolume snapshot "$TOP/@" "$NEXT" >/dev/null || exit 1
+		mkdir -p "$NEXT/var/lib/apex" /var/lib/apex
+		touch "$NEXT/$MARK" "/$MARK"
+	fi
+	trap 'chroot_umount; rm -f "$NEXT/usr/sbin/policy-rc.d"' EXIT
+	chroot_mount
+	printf '#!/bin/sh\nexit 101\n' > "$NEXT/usr/sbin/policy-rc.d"; chmod 755 "$NEXT/usr/sbin/policy-rc.d"   # no service restarts
+	# snapper's apt hook can't reach snapperd from the chroot; the safety snapshot above covers it.
+	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper" "$NEXT/etc/apt/apt.conf.d/80snapper.off"
+	# Writable /usr inside the copy even in read-only mode (the bind is only in the live system's fstab).
+	local ok=0
+	chroot "$NEXT" apt-get -q update && chroot "$NEXT" apt-get -y -q "$@" && ok=1
+	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper.off" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper.off" "$NEXT/etc/apt/apt.conf.d/80snapper"
+	if [ "$ok" = 1 ] && grep -q 'subvol=/\?@next' "$NEXT/boot/grub/grub.cfg" 2>/dev/null; then
+		# update-grub ran inside @next; after the switch it is @ again.
+		sed -i 's#@next#@#g' "$NEXT/boot/grub/grub.cfg"
+	fi
+	rm -f "$NEXT/usr/sbin/policy-rc.d"
+	chroot_umount
+	trap - EXIT
+	if [ "$ok" != 1 ]; then
+		echo "The update failed; nothing changed. (The prepared copy was discarded.)" >&2
+		btrfs subvolume delete "$NEXT" >/dev/null
+		exit 1
+	fi
+	switch
+}
+
+# Make @next the system from the next boot: @ -> @prev, @next -> @.
+switch() {
+	[ -d "$TOP/@prev" ] && btrfs subvolume delete "$TOP/@prev" >/dev/null
+	mv "$TOP/@" "$TOP/@prev" && mv "$NEXT" "$TOP/@" || { echo "Couldn't switch systems." >&2; exit 1; }
+	touch /var/lib/apex/atomic-staged /var/lib/apex/atomic-has-prev "$TOP/@/var/lib/apex/atomic-has-prev"
+	echo "Update ready. Restart to start using it."
+	local uid=${PKEXEC_UID:-${SUDO_UID:-}}
+	[ -n "$uid" ] && sudo -u "#$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+		notify-send -a "Software Update" -i system-software-update "Update ready" "Restart to start using it." 2>/dev/null
+	return 0
+}
+
+# Early at boot of the new system: carry over config changed in the old one after the update started
+# (Wi-Fi passwords, users, printers…), unless the update changed the same file.
+merge() {
+	[ -f "/$MARK" ] || exit 0
+	mount_top
+	local old=$TOP/@prev f
+	[ -f "$old/$MARK" ] || { rm -f "/$MARK"; exit 0; }
+	(cd "$old" && find etc var/lib -xdev -newer "$MARK" \
+		\( -path var/lib/dpkg -o -path var/lib/apt -o -path var/lib/apex -o -path var/lib/systemd/timers -o -path var/lib/docker -o -path var/lib/flatpak \) -prune \
+		-o \( -type f -o -type l \) -print 2>/dev/null) |
+	while IFS= read -r f; do
+		[ -e "/$f" ] && [ "/$f" -nt "/$MARK" ] && continue      # the update changed it too: keep the new one
+		(cd "$old" && cp -a --parents "$f" /)
+	done
+	rm -f "/$MARK" /var/lib/apex/atomic-staged
+}
+
+readonly_fstab() { # on|off
+	sed -i '/# apex-atomic readonly$/d' /etc/fstab
+	[ "$1" = on ] && echo "/usr  /usr  none  bind,ro  0 0  # apex-atomic readonly" >> /etc/fstab
+	return 0
+}
+
+case "${1:-status}" in
+status) status "${2:-}" ;;
+update) need_root "$@"; prepare full-upgrade ;;
+install) need_root "$@"; shift; [ $# -gt 0 ] || { echo "usage: apex-atomic install PKG..." >&2; exit 2; }; prepare install "$@" ;;
+rollback)
+	need_root "$@"; mount_top
+	[ -d "$TOP/@prev" ] || { echo "There is no previous system." >&2; exit 1; }
+	mv "$TOP/@" "$TOP/@rolled-back-$(date +%Y%m%d-%H%M%S)" && mv "$TOP/@prev" "$TOP/@"
+	rm -f /var/lib/apex/atomic-has-prev /var/lib/apex/atomic-staged
+	echo "Restart to go back to the previous system." ;;
+enable)
+	need_root "$@"; mkdir -p /etc/apex
+	ro=""
+	case "${2:-}" in --readonly) ro=" readonly" ;; --writable) ro="" ;; "") case "$(mode)" in *readonly*) ro=" readonly" ;; esac ;; esac
+	echo "atomic$ro" > "$CONF"
+	readonly_fstab "$([ -n "$ro" ] && echo on || echo off)"
+	systemctl daemon-reload
+	echo "Atomic updates on$([ -n "$ro" ] && echo ' (read-only system from the next restart)')." ;;
+disable)
+	need_root "$@"; echo standard > "$CONF"; readonly_fstab off; systemctl daemon-reload
+	echo "Atomic updates off: updates install directly again (with a snapshot first)." ;;
+merge) need_root "$@"; merge ;;
+-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+*) echo "unknown command: $1 (see apex-atomic --help)" >&2; exit 2 ;;
+esac

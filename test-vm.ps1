@@ -12,7 +12,9 @@ param(
     [switch]$Boot,
     # Absolute tablet pointer (no capture needed). Hyprland 0.55 sends no wl_pointer.frame after
     # absolute motion, so Qt (the Apex shell) then misses hover: dock magnification, menu switching.
-    [switch]$Tablet
+    [switch]$Tablet,
+    # A second disk on USB (created if missing), e.g. to try Time Machine backups: -Usb usb.qcow2
+    [string]$Usb = ""
 )
 $qemu = "C:\Program Files\qemu"
 # UEFI boot entries live next to each disk image (like separate machines), so an old install's
@@ -36,6 +38,10 @@ if ($Disk) {
     if (-not (Test-Path $Disk)) { & "$qemu\qemu-img.exe" create -f qcow2 $Disk 40G | Out-Null }
     $fmt = if ($Disk -like "*.img") { "raw" } else { "qcow2" }
     $qargs += @("-drive", "file=$Disk,if=virtio,format=$fmt")
+}
+if ($Usb) {
+    if (-not (Test-Path $Usb)) { & "$qemu\qemu-img.exe" create -f qcow2 $Usb 32G | Out-Null }
+    $qargs += @("-device", "qemu-xhci", "-drive", "if=none,id=usb1,format=qcow2,file=$Usb", "-device", "usb-storage,drive=usb1")
 }
 if ($Headless) { $qargs += @("-display", "none") } else { $qargs += @("-display", "sdl") }
 & "$qemu\qemu-system-x86_64.exe" @qargs

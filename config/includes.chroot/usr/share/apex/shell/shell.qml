@@ -9,7 +9,7 @@ import Quickshell
 
 ShellRoot {
     // Singletons load on first use; touch the ones that must run from login.
-    readonly property var services: [Notifs, Session, Wallpaper]
+    readonly property var services: [Notifs, Session, Wallpaper, NightShift, Recorder, Updates]
 
     Variants {
         model: Quickshell.screens
@@ -18,11 +18,14 @@ ShellRoot {
             required property ShellScreen modelData
             TopBar { screen: perScreen.modelData }
             Dock { screen: perScreen.modelData }
+            HotCorners { screen: perScreen.modelData }
         }
     }
 
     Spotlight { onMission: mission.toggle() }
     MissionControl { id: mission }
+    Switcher {}
+    Capture {}
     Osd {}
     PolkitDialog {}
 }

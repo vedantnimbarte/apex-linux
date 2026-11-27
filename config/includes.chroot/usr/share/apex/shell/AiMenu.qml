@@ -104,6 +104,22 @@ Popover {
             PushButton { Layout.fillWidth: true; text: "Dictation"; onClicked: pop.run(["apex-dictate"]) }
         }
 
+        // Agent sessions running now, with their memory use; Stop ends the agent and all it started.
+        Repeater {
+            model: Ai.running
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "● " + modelData.agent + " running · " + pop.mb(Math.round(modelData.memory / 1048576))
+                    color: Theme.text
+                    font { family: Theme.font; pixelSize: 12 }
+                }
+                PushButton { text: "Stop"; onClicked: Quickshell.execDetached(["systemctl", "--user", "stop", modelData.unit]) }
+            }
+        }
+
         // Recent agent sessions.
         Text {
             visible: Ai.sessions.length > 0

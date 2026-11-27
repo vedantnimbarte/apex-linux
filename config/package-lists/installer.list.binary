@@ -1,4 +1,9 @@
 # Copied into the ISO's apt pool: the install engine adds the signed shim and GRUB for
 # UEFI Secure Boot from here (live-build strips them from the live image itself).
+#if ARCHITECTURES amd64
 grub-efi-amd64-signed
+#endif
+#if ARCHITECTURES arm64
+grub-efi-arm64-signed
+#endif
 shim-signed

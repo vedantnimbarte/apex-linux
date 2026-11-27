@@ -28,13 +28,14 @@ deps() {
 	codex|gemini-cli|opencode) echo node ;;
 	db-*) echo docker ;;
 	dictation) echo uv ;;
+	semantic-search) echo ollama ;;
 	nvidia-container) echo docker ;;
 	esac
 }
 
 has_root_part() {
 	case "$1" in
-	steam|chromium|libreoffice|vscode|zed|spotify|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm) return 0 ;;
+	steam|chromium|libreoffice|vscode|zed|spotify|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm|phone|localsend|semantic-search) return 0 ;;
 	*) return 1 ;;
 	esac
 }
@@ -70,6 +71,9 @@ installed() {
 	cuda) command -v nvcc >/dev/null ;;
 	nvidia-container) command -v nvidia-ctk >/dev/null ;;
 	rocm) command -v rocminfo >/dev/null ;;
+	phone) command -v kdeconnect-cli >/dev/null ;;
+	localsend) flatpak info org.localsend.localsend_app >/dev/null 2>&1 ;;
+	semantic-search) [ -f "$HOME/.local/share/apex/index.db" ] && python3 -c "import numpy" 2>/dev/null ;;
 	*) return 1 ;;
 	esac
 }
@@ -121,6 +125,11 @@ EOF
 		python3 -c 'import wave,sys; w=wave.open(sys.argv[1],"wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0"*16000); w.close()' "$wav"
 		whisper-ctranslate2 "$wav" --model base --output_dir /tmp --output_format txt >/dev/null 2>&1
 		rm -f "$wav" ;;
+	semantic-search)
+		python3 -c "import numpy" 2>/dev/null || return 10     # staged in read-only mode: finish after restart
+		/usr/local/bin/ollama pull embeddinggemma || return 1
+		systemctl --user enable --now apex-index.timer && systemctl --user start --no-block apex-index.service ;;
+	phone) systemctl --user start app-org.kde.kdeconnect.daemon@autostart.service 2>/dev/null || (kdeconnectd >/dev/null 2>&1 &) ;;
 	*) return 0 ;;
 	esac
 }
@@ -154,16 +163,26 @@ install_ids() {
 	exec 9>"$LOG_DIR/apex-get.lock"
 	flock -n 9 || { notify "Another install is running" "Try again when it finishes."; return 1; }
 	notify "Installing $name…" "This runs in the background."
+	local staged=0 rc
 	for id in "${todo[@]}"; do
 		echo "=== $(date '+%F %T') $id" >>"$LOG"
 		if [ "$NO_ROOT" = 0 ] && has_root_part "$id"; then
 			if [ "$(id -u)" = 0 ]; then /usr/lib/apex/apex-get-root "$id" >>"$LOG" 2>&1
-			else pkexec /usr/lib/apex/apex-get-root "$id" >>"$LOG" 2>&1; fi \
-				|| { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
+			else pkexec /usr/lib/apex/apex-get-root "$id" >>"$LOG" 2>&1; fi
+			rc=$?
+			# 10: read-only system; the install waits in the next system (restart, then install again to finish).
+			if [ "$rc" = 10 ]; then staged=1; continue; fi
+			[ "$rc" = 0 ] || { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
 		fi
-		user_part "$id" >>"$LOG" 2>&1 \
-			|| { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
+		user_part "$id" >>"$LOG" 2>&1
+		rc=$?
+		if [ "$rc" = 10 ]; then staged=1; continue; fi
+		[ "$rc" = 0 ] || { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/apex/install.log" dialog-error; return 1; }
 	done
+	if [ "$staged" = 1 ]; then
+		notify "Restart to finish installing $name" "Your system is read-only, so $name was added to the next system. After restarting, install it again to finish." system-reboot
+		return 0
+	fi
 	local extra=""
 	case " ${todo[*]} " in *" docker "*) extra=" Log out and back in to use docker without sudo." ;; esac
 	notify "$name is ready" "$(field detail "${!#}").$extra" emblem-ok-symbolic

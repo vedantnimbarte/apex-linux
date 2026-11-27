@@ -1,5 +1,6 @@
 #!/bin/bash
 # apex-dictate: speak, and the words are typed into the focused app. Cmd+Ctrl+D starts and stops.
+# apex-dictate --command (Cmd+Ctrl+V): speak a command instead ("open Firefox", "dark mode"…), see apex-voice.
 # Speech is transcribed on this computer (Whisper via whisper-ctranslate2); nothing is uploaded.
 # Settings (~/.config/apex/settings.json): "dictationModel" (base, small, medium…), "dictationLanguage" (auto, en, de…).
 set -uo pipefail
@@ -7,6 +8,7 @@ export PATH="$HOME/.local/bin:$PATH"
 RUN="${XDG_RUNTIME_DIR:-/tmp}/apex-dictate"
 PID="$RUN.pid"
 WAV="$RUN.wav"
+MODE="$RUN.mode"
 OSD=(qs ipc -p /usr/share/apex/shell call osd message)
 
 setting() { python3 -c 'import json,os,sys
@@ -25,7 +27,10 @@ if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then
 	whisper-ctranslate2 "$WAV" "${args[@]}" >/dev/null 2>&1
 	text=$(tr '\n' ' ' < "$RUN.out/apex-dictate.txt" 2>/dev/null | sed -E 's/^ +//; s/ +$//; s/ +/ /g')
 	rm -rf "$RUN.out" "$WAV"
-	if [ -n "$text" ]; then
+	if [ -n "$text" ] && [ "$(cat "$MODE" 2>/dev/null)" = command ]; then
+		rm -f "$MODE"
+		exec apex-voice "$text"
+	elif [ -n "$text" ]; then
 		"${OSD[@]}" audio-input-microphone-symbolic "Done" 1
 		wtype -- "$text"
 	else
@@ -42,4 +47,10 @@ fi
 
 pw-record --rate 16000 --channels 1 --format s16 "$WAV" &
 echo $! > "$PID"
-"${OSD[@]}" audio-input-microphone-symbolic "Listening… ⌘⌃D to stop" 0
+if [ "${1:-}" = --command ]; then
+	echo command > "$MODE"
+	"${OSD[@]}" audio-input-microphone-symbolic "Say a command… ⌘⌃V when done" 0
+else
+	rm -f "$MODE"
+	"${OSD[@]}" audio-input-microphone-symbolic "Listening… ⌘⌃D to stop" 0
+fi

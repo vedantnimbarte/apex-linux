@@ -40,7 +40,7 @@ if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; the
 			log "installing $pkg"
 			export DEBIAN_FRONTEND=noninteractive
 			# nvidia-persistenced keeps the GPU initialised: local models and CUDA start without a delay.
-			if apt-get update && apt-get install -y linux-headers-amd64 "$pkg" nvidia-persistenced; then
+			if apt-get update && apt-get install -y "linux-headers-$(dpkg --print-architecture)" "$pkg" nvidia-persistenced; then
 				echo 'options nvidia-drm modeset=1 fbdev=1' > /etc/modprobe.d/nvidia-apex.conf
 				update-initramfs -u
 				log "NVIDIA driver installed; it loads on next boot"
@@ -52,6 +52,12 @@ if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; the
 			ok=0
 		fi
 	fi
+fi
+
+# Atomic edition (build.sh --atomic): atomic updates and a read-only system from the start.
+if [ "$(cat /etc/apex/edition 2>/dev/null)" = atomic ] && [ ! -f /etc/apex/updates ]; then
+	log "atomic edition: turning on atomic updates and the read-only system"
+	/usr/bin/apex-atomic enable --readonly || ok=0
 fi
 
 [ "$ok" = 1 ] && touch /var/lib/apex/firstboot-done

@@ -107,3 +107,21 @@ function magnify(index, base, spacing, mouseX, amount) {
     const f = Math.max(0, 1 - Math.abs(mouseX - center) / (base * 2.5))
     return base * (1 + amount * f * f)
 }
+
+// Schedules (Night Shift, Focus): is `now` (minutes since midnight) between "HH:MM" `from` and `to`?
+// Wraps past midnight (22:00–07:00). Equal times mean never.
+function inSchedule(now, from, to) {
+    const m = s => { const p = /^(\d{1,2}):(\d{2})$/.exec(String(s || "").trim()); return p ? (+p[1] % 24) * 60 + Math.min(59, +p[2]) : -1 }
+    const a = m(from), b = m(to)
+    if (a < 0 || b < 0 || a === b) return false
+    return a < b ? now >= a && now < b : now >= a || now < b
+}
+
+// Cmd+Tab: apps (window classes) in most-recently-used order. windows: [{cls, addr}], mru: [addr, ...].
+function appOrder(windows, mru) {
+    const rank = a => { const i = mru.indexOf(a); return i < 0 ? 1e9 : i }
+    const sorted = windows.slice().sort((x, y) => rank(x.addr) - rank(y.addr))
+    const out = []
+    for (const w of sorted) if (w.cls && !out.includes(w.cls)) out.push(w.cls)
+    return out
+}

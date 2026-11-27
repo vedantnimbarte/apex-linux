@@ -4,13 +4,33 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Notifications
+import "logic.js" as Logic
 
 // Notification daemon: banners in the top-right corner, history for the Notification Center.
 Singleton {
     id: root
 
-    property bool dnd: false
+    // Do Not Disturb: switched on by hand, by its schedule, or while recording the screen (System Settings > Focus).
+    readonly property var focus: Theme.focus
+    readonly property bool scheduled: focus.schedule === true && Logic.inSchedule(clock.hours * 60 + clock.minutes, focus.from ?? "22:00", focus.to ?? "07:00")
+    readonly property bool dnd: focus.dnd === true || scheduled || (Recorder.active && focus.whileRecording !== false)
+    // Turning it off during its scheduled hours also turns the schedule off, so it stays off.
+    function setDnd(on) {
+        const f = Object.assign({}, focus)
+        f.dnd = on
+        if (!on && scheduled) f.schedule = false
+        Theme.set("focus", f)
+    }
+    signal toggleCenter()
+    SystemClock { id: clock; precision: SystemClock.Minutes }
+    IpcHandler {
+        target: "notifications"
+        function toggle(): void { root.toggleCenter() }
+        function dnd(on: bool): void { root.setDnd(on) }
+    }
+
     property var banners: []
     readonly property var history: server.trackedNotifications.values
 

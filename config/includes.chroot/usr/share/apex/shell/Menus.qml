@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
 
 // Contents of the menu bar menus. App menus send the standard shortcut to the
@@ -13,12 +14,70 @@ Singleton {
 
     function key(k, shift) { return () => Hypr.cmd(k, shift) }
 
+    // ------------------------------------------------------------ the app's own menus
+    // Qt/KDE apps export their menus over D-Bus (apex-appmenu); then the menu bar shows them
+    // instead of the generic File/Edit/View.
+    property var appMenus: []
+    readonly property int activePid: hasApp ? (active?.lastIpcObject?.pid ?? 0) : 0
+    onActivePidChanged: refreshAppMenus()
+    function refreshAppMenus() { if (activePid > 0) registry.reload(); else appMenus = [] }
+    FileView {
+        id: registry
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/apex-appmenu.json"
+        printErrors: false
+        onLoaded: {
+            let known = false
+            try { known = !!JSON.parse(text())[String(activePid)] } catch (e) {}
+            if (!known) { appMenus = []; return }
+            layoutProc.command = ["apex-appmenu", "layout", String(activePid)]
+            layoutProc.running = true
+        }
+        onLoadFailed: appMenus = []
+    }
+    Process {
+        id: layoutProc
+        stdout: StdioCollector { onStreamFinished: { try { appMenus = JSON.parse(text) } catch (e) { appMenus = [] } } }
+    }
+    function clickAppMenu(id) { Quickshell.execDetached(["apex-appmenu", "click", String(activePid), String(id)]) }
+    // Submenus are shown inline, indented under their title.
+    // ponytail: flattened submenus; real cascading menus if apps with deep menus need them.
+    function appMenuItems(menu, indent) {
+        const out = []
+        for (const c of (menu.children ?? [])) {
+            if (c.sep) { out.push({ sep: true }); continue }
+            if (c.children) {
+                out.push({ text: (indent ?? "") + c.label, enabled: false })
+                for (const i of appMenuItems(c, (indent ?? "") + "    ")) out.push(i)
+                continue
+            }
+            const id = c.id
+            out.push({ text: (indent ?? "") + c.label, hint: c.shortcut ?? "", enabled: c.enabled !== false, checked: c.checked === true,
+                       action: () => clickAppMenu(id) })
+        }
+        return out
+    }
+    // Titles for the menu bar: [title, () => items].
+    readonly property var titles: {
+        const std = [["File", () => fileMenu()], ["Edit", () => editMenu()], ["View", () => viewMenu()],
+                     ["Window", () => windowMenu()], ["Help", () => helpMenu()]]
+        if (!appMenus.length) return std
+        const mine = appMenus.filter(m => !m.sep && m.label).map(m => [m.label, () => appMenuItems(m)])
+        const has = l => mine.some(m => m[0] === l)
+        if (!has("Window")) mine.push(std[3])
+        if (!has("Help")) mine.push(std[4])
+        return mine
+    }
+
     function apexMenu() {
         return [
             { text: "About This Computer", action: () => About.show() },
             { sep: true },
-            { text: "System Settings…", action: () => Quickshell.execDetached(["gnome-text-editor", Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"]) },
-            { text: "Software Update…", action: () => Quickshell.execDetached(["kitty", "--title", "Software Update", "apex-update"]) },
+            { text: "System Settings…", action: () => Quickshell.execDetached(["apex-settings"]) },
+            { text: "App Store…", action: () => Quickshell.execDetached(["apex-store"]) },
+            { text: Updates.count > 0 ? "Software Update… (" + Updates.count + ")" : Updates.staged ? "Restart to Update…" : "Software Update…",
+              action: () => Quickshell.execDetached(["apex-settings", "update"]) },
+            { sep: true },
+            { text: "Game Mode", enabled: Apps.byId("steam") !== null, action: () => Quickshell.execDetached(["apex-session", "switch", "game"]) },
             { sep: true },
             { text: "Force Quit " + appName, hint: "⌥⌘⎋", enabled: hasApp, action: () => Hypr.dispatch("hl.dsp.window.kill()") },
             { sep: true },
@@ -101,7 +160,7 @@ Singleton {
     function helpMenu() {
         return [
             { text: "Search", hint: "⌘Space", action: () => Hypr.sh(Theme.ipc + "spotlight toggle") },
-            { text: "Keyboard Shortcuts", action: () => Quickshell.execDetached(["gnome-text-editor", Theme.share + "/shortcuts.txt"]) },
+            { text: "Keyboard Shortcuts", action: () => Quickshell.execDetached(["apex-settings", "keyboard"]) },
         ]
     }
 }

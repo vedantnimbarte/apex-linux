@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Comment=Steam Big Picture full screen, like a console (needs Steam)
+Exec=apex-session switch game
+Icon=steam
+Terminal=false
+Categories=Game;
+Keywords=steam;big picture;console;gamescope;

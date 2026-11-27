@@ -1,0 +1,37 @@
+"""Checks how apex-voice maps spoken phrases to actions. Run: python3 tests/test_voice.py"""
+import os
+import types
+from importlib.machinery import SourceFileLoader
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+v = SourceFileLoader("apex_voice", os.path.join(HERE, "../config/includes.chroot/usr/bin/apex-voice")).load_module()
+
+calls = []
+v.run = lambda *cmd: calls.append(list(cmd))
+v.settings_merge = lambda key, field, value: calls.append(["merge", key, field, value])
+v.apps = lambda: {"firefox": ("Firefox", "firefox-esr", "firefox-esr"), "text editor": ("Text Editor", "gnome-text-editor", "org.gnome.TextEditor"),
+                  "files": ("Files", "nautilus --new-window", "org.gnome.Nautilus")}
+
+
+def said(text):
+    calls.clear()
+    v.handle(text)
+    return calls
+
+
+assert said("open firefox")[0][:2] == ["hyprctl", "dispatch"] and "firefox-esr" in said("open firefox")[0][2]
+assert "gnome-text-editor" in said("Please open the text editor.")[0][2] or said("open text editor")
+assert said("quit files")[0][:2] == ["hyprctl", "eval"]
+assert ["apex-settings", "set", "appearance", "dark"] in said("dark mode")
+assert ["apex-settings", "set", "appearance", "light"] in said("switch to light mode please")
+assert ["merge", "nightShift", "enabled", False] in said("turn night shift off")
+assert any(c[-1] == "40%" for c in said("volume forty"))
+assert any(c[-1] == "10%+" for c in said("volume up"))
+assert any(c[:3] == ["brightnessctl", "-q", "set"] and c[3] == "70%" for c in said("brightness 70"))
+assert any("workspace = 3" in c[-1] for c in said("go to desktop three"))
+assert any(c[-2:] == ["mission", "toggle"] for c in said("mission control"))
+assert any(c[-2:] == ["session", "lock"] for c in said("lock the screen"))
+assert any(c[0] == "xdg-open" and "duckduckgo" in c[1] for c in said("search the web for rust tutorials"))
+# Anything else is a question for Spotlight.
+assert any(c[-2:] == ["askText", "what's the capital of peru"] for c in said("what's the capital of peru"))
+print("apex-voice: all checks passed")

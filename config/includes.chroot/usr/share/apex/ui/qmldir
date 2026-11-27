@@ -1,0 +1,14 @@
+singleton Theme 1.0 Theme.qml
+Icon 1.0 Icon.qml
+AppIcon 1.0 AppIcon.qml
+Toggle 1.0 Toggle.qml
+Segmented 1.0 Segmented.qml
+Select 1.0 Select.qml
+SliderControl 1.0 SliderControl.qml
+Field 1.0 Field.qml
+Button 1.0 Button.qml
+Group 1.0 Group.qml
+SRow 1.0 SRow.qml
+Header 1.0 Header.qml
+Caption 1.0 Caption.qml
+Page 1.0 Page.qml

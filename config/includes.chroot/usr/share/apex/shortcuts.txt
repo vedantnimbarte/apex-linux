@@ -16,7 +16,7 @@ Apps send Cmd shortcuts as Ctrl (Ctrl+Shift in terminals), so they work like a M
   Option+Backspace       Delete word
 
 Windows
-  Cmd+Tab                Previous app
+  Cmd+Tab                App switcher: hold Cmd, Tab / Shift+Tab or arrows to pick, Q quits, H hides
   Cmd+`                  Next window of this app
   Cmd+M                  Minimize          Cmd+H   Hide app
   Ctrl+Cmd+F             Full screen
@@ -37,7 +37,9 @@ System
   Cmd+Space              Spotlight
   Option+Cmd+Space       Files
   Cmd+Return             Terminal
-  Shift+Cmd+3 / 4 / 5    Screenshot: screen / area / window (saved to Pictures/Screenshots)
+  Shift+Cmd+3 / 4        Screenshot: screen / area (saved to Pictures/Screenshots and the clipboard)
+  Shift+Cmd+5            Screenshot and screen recording toolbar (recordings go to Videos)
+  Ctrl+Cmd+Esc           Stop recording
   Ctrl+Cmd+Q             Lock screen
   Shift+Cmd+Q            Log out
 
@@ -45,9 +47,11 @@ AI
   Shift+Cmd+Space        Ask AI (about the selected text, if any: Explain, Rewrite, Fix, Summarize…)
   Shift+Cmd+6            Ask AI about an area of the screen
   Ctrl+Cmd+D             Dictation: press, speak, press again (typed into the focused app)
+  Ctrl+Cmd+V             Voice command: "open Firefox", "dark mode", "volume 30", "desktop 2"… or ask anything
   Ctrl+Cmd+A             Coding agent in the focused terminal's folder
   In a terminal: a (default agent), c (Claude Code), cx (Codex), gem (Gemini), oc (OpenCode),
                  ask "question", apex-agent undo (revert the last agent session), apex-doctor
 
-Your settings: ~/.config/hypr/hyprland.lua  (Apex defaults: /usr/share/apex/hypr/apex.lua)
-Dock apps: right-click an icon > Keep in Dock.  Wallpaper: ~/.config/apex/wallpaper.jpg
+Settings: System Settings (Apex menu), or `apex-settings set KEY VALUE`. Your own Hyprland
+overrides: ~/.config/hypr/hyprland.lua (Apex defaults: /usr/share/apex/hypr/apex.lua).
+Dock apps: right-click an icon > Keep in Dock. Hot corners: System Settings > Desktop & Dock.

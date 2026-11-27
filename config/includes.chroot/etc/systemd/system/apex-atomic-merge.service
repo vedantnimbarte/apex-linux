@@ -1,0 +1,13 @@
+[Unit]
+Description=Carry settings over into a freshly updated Apex system
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target NetworkManager.service greetd.service
+ConditionPathExists=/var/lib/apex/transaction-start
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apex-atomic merge
+
+[Install]
+WantedBy=sysinit.target

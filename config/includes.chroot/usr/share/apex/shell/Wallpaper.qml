@@ -10,7 +10,9 @@ Singleton {
     id: root
     readonly property string custom: Quickshell.env("HOME") + "/.config/apex/wallpaper.jpg"
     property bool hasCustom: false
-    readonly property string path: hasCustom ? "file://" + custom : Theme.shareUrl + "/wallpapers/" + Theme.wallpaper + ".jpg"
+    // settings.json "wallpaper": a built-in name, or a picture's full path (System Settings > Appearance).
+    readonly property string path: Theme.wallpaper.startsWith("/") ? "file://" + Theme.wallpaper
+                                 : hasCustom ? "file://" + custom : Theme.shareUrl + "/wallpapers/" + Theme.wallpaper + ".jpg"
 
     Process {
         running: true

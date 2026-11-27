@@ -28,7 +28,26 @@ Singleton {
         else asker.running = true
     }
     function stop() { asker.running = false; busy = false }
-    function refresh() { statusProc.running = true; gpuProc.running = true }
+    function refresh() { statusProc.running = true; gpuProc.running = true; runningProc.running = true }
+
+    // Agent sessions running now (apex-agent puts each in a systemd scope with its limits).
+    property var running: []      // [{ unit, agent, memory (bytes) }]
+    Process {
+        id: runningProc
+        command: ["sh", "-c", "systemctl --user show 'apex-agent-*.scope' -p Id -p MemoryCurrent -p ActiveState 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = []
+                for (const block of text.split(/\n\s*\n/)) {
+                    const f = {}
+                    for (const l of block.split("\n")) { const i = l.indexOf("="); if (i > 0) f[l.slice(0, i)] = l.slice(i + 1) }
+                    if (f.Id && f.ActiveState === "active")
+                        out.push({ unit: f.Id, agent: f.Id.split("-")[2] ?? "agent", memory: Number(f.MemoryCurrent) || 0 })
+                }
+                ai.running = out
+            }
+        }
+    }
 
     function undo(pre) { Quickshell.execDetached(["apex-agent", "undo", String(pre)]) }
 

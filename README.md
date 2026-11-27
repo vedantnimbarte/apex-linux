@@ -2,7 +2,8 @@
 
 A Debian 13 based desktop distro with a macOS-style interface, in the spirit of Omarchy but
 mouse-first and lean. Hyprland 0.55 (Lua config) draws the windows; a Quickshell (QML) shell
-provides the menu bar, Dock, Spotlight, Mission Control, Control Center, notifications and login screen.
+provides the menu bar, Dock, Spotlight, Mission Control, Control Center, notifications and login screen,
+and two Quickshell apps: System Settings and the App Store.
 
 ## What you get
 
@@ -10,18 +11,23 @@ provides the menu bar, Dock, Spotlight, Mission Control, Control Center, notific
 |---|---|
 | Base | Debian 13 "trixie" + trixie-backports (Linux 7.x, Mesa 26, Hyprland 0.55, Quickshell 0.3, PipeWire 1.6) |
 | Windows | Float by default like macOS; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling |
-| Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app, tray, Wi-Fi, battery, Control Center, clock |
+| Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app — or the app's **own menus** for Qt/KDE apps (D-Bus menus), tray, Wi-Fi, battery, Do Not Disturb, recording, Control Center, clock |
 | Dock | Pinned + running apps, magnification, minimized windows, right-click menu, Trash |
 | Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
-| Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). See `shortcuts.txt` |
+| Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). See `shortcuts.txt` |
+| System Settings | Wi-Fi, Bluetooth, Phone, Appearance, Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
+| App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
+| Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
 | First start | Setup Assistant: time zone, Wi-Fi, account, light/dark/auto + accent + wallpaper, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
-| AI | Spotlight **Ask** (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); AI menu in the menu bar (GPU/VRAM, loaded models, agent sessions with Undo) |
-| Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible), `--yolo`; agents read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) so they can change system settings |
+| AI | Spotlight **Ask** (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); **voice commands** Cmd+Ctrl+V ("open Firefox", "dark mode", "volume 30", or any question); **search by meaning** in Spotlight (local embeddings, `apex-index`); AI menu in the menu bar (GPU/VRAM, loaded models, running agents with memory use and Stop, sessions with Undo) |
+| Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible; network full, allowlist-only via a filtering proxy, or none), `--yolo`; each session runs in a systemd scope with memory/CPU limits; agents get **`apex-mcp`** (MCP tools for windows, settings, notifications, screenshots, clipboard, installs, snapshots) and read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) |
 | Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal colours follow light/dark and the accent; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
-| Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc) |
+| Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
+| Updates | Daily check, count in the Apex menu. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
+| Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Apex menu ("Switch to Desktop" in Steam returns) |
 | GPUs | AMD/Intel via Mesa; NVIDIA: driver (picked by `nvidia-detect`) + `nvidia-persistenced` installed on first boot; CUDA toolkit, GPU-in-Docker and ROCm tools via `apex-get`. Laptops switch to the Performance profile while plugged in (`touch /etc/apex/no-performance-on-ac` to opt out) |
 | Speed | zram (zstd), no swap partition, tuned sysctl (swappiness, BBR, max_map_count), I/O schedulers, `preempt=full`, dbus-broker, trimmed services, gamemode, VRR + direct scanout for games |
 | Responsiveness | Hyprland runs real-time (SCHED_RR); the shell runs at nice −5; MGLRU thrashing protection (`min_ttl_ms=1000`); earlyoom ends the biggest offender (browsers/Electron/compilers first, never the desktop) before the system freezes; 2-pass blur; no Btrfs quotas (snapper cleanup by count, no qgroup stalls) |
@@ -34,6 +40,7 @@ test-vm.ps1               boot it in QEMU on Windows
 assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme)
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
+tests/test_voice.py       python tests for voice-command parsing (apex-voice)
 config/                   live-build tree
   auto/config             lb config options
   package-lists/          packages in the image (*.chroot) and in the ISO pool (*.binary)
@@ -41,11 +48,17 @@ config/                   live-build tree
   includes.chroot/        files copied into the image
     usr/share/apex/hypr/      Hyprland Lua config (apex.lua), hyprlock, hypridle
     usr/share/apex/shell/     Quickshell desktop shell
+    usr/share/apex/settings/  System Settings app (Quickshell, app id apex-settings)
+    usr/share/apex/store/     App Store app (Quickshell, app id apex-store)
+    usr/share/apex/ui/        controls shared by the two apps (linked into each by the chroot hook)
     usr/share/apex/greeter/   login screen
     usr/share/apex/installer/ installer (shell.qml) and first-boot Setup Assistant (setup.qml)
     usr/lib/apex/install-engine   root side of the installer: probe disks, install from a JSON plan
     usr/lib/apex/setup-helper     root side of Setup Assistant (only while setup is pending)
-    usr/bin/apex-*            firstboot, live session, screenshot, update, app installs
+    usr/bin/apex-*            firstboot, session, settings, store, screenshot/record, update/atomic, backup,
+                              agent/mcp/index/voice/appmenu, app installs
+    usr/lib/apex/             root helpers (pkexec): apex-get-root, backup-root, snapshots; agent-proxy
+    etc/initramfs-tools/      overlay for booting read-only snapshots
     etc/skel/                 per-user defaults (hyprland.lua, dock, GTK, kitty)
 ```
 
@@ -56,12 +69,14 @@ Needs Debian 13 (a WSL2 "Debian" distro works) and ~15 GB free.
 ```bash
 sudo ./build.sh                       # -> /var/tmp/apex-build/live-image-amd64.hybrid.iso
 sudo ./build.sh --dev ~/.ssh/id.pub   # test build: SSH into the live session on port 22
+sudo ./build.sh --atomic              # Atomic edition (atomic updates + read-only system)
+sudo ./build.sh --arch arm64          # arm64 ISO -> /var/tmp/apex-build-arm64 (cross-builds via qemu-user-static: slow)
 ```
 
 Rebuild the artwork after editing the SVGs: `bash assets/render.sh` (needs `librsvg2-bin python3-pil
 grub-common fonts-inter`). It also renders the boot menu theme (`assets/grub/theme.txt`) into
 `/boot/grub/themes/apex` for installed systems and `config/bootloaders/grub-pc/live-theme` for the ISO.
-Run the logic tests: `node tests/logic.test.js`.
+Run the tests: `node tests/logic.test.js`, `python3 tests/test_install_engine.py`, `python3 tests/test_voice.py`.
 
 ## Test in a VM (Windows)
 
@@ -69,6 +84,7 @@ Run the logic tests: `node tests/logic.test.js`.
 .\test-vm.ps1                        # live session
 .\test-vm.ps1 -Disk apex.qcow2       # with a 40 GB disk to try the installer
 .\test-vm.ps1 -Boot -Disk apex.qcow2 # boot the installed system
+.\test-vm.ps1 -Boot -Disk apex.qcow2 -Usb usb.qcow2  # + a USB disk (Time Machine)
 ssh -p 2222 -i <key> apex@localhost  # dev builds
 ```
 
@@ -84,17 +100,23 @@ hardware reboots normally.
 
 - `~/.config/hypr/hyprland.lua` loads Apex's defaults, then your overrides (monitors, keys, rules).
 - `~/.config/apex/dock.json` pinned Dock apps (or right-click > Keep in Dock).
-- `~/.config/apex/settings.json` appearance (`dark`/`light`/`auto`), `accent`, `wallpaper`, `windows`
-  (the shell updates live); `settings.lua` holds the Hyprland side (`windows`, `cmdKey`, `naturalScroll`).
-- `~/.config/apex/wallpaper.jpg` replaces the wallpaper.
+- System Settings, or `apex-settings set KEY VALUE` / `apex-settings get`: everything lives in
+  `~/.config/apex/settings.json` (the shell updates live). `settings.lua` is generated from it for Hyprland.
+  The keys are listed in `/usr/share/apex/agents/AGENTS.md`.
+- `~/.config/apex/wallpaper.jpg` replaces the wallpaper (or pick any picture in Settings > Appearance).
+- `~/.config/apex/agent-allow.txt` hosts sandboxed agents may reach (network: allowlist).
 
 ## Known limits
 
-- **Global menu bar**: File/Edit/View send standard shortcuts to the focused app, so they work
-  everywhere, but they are generic. Apps' own menus are not shown: Hyprland has no
-  app-menu protocol, and GTK4/Electron apps don't export menus on Wayland.
-- **Cmd+Tab** jumps to the previous app; there is no app-switcher overlay yet.
-- **System Settings** opens your `hyprland.lua`; there is no graphical settings app yet.
-- Booting a read-only snapshot from GRUB works for recovery, but Debian's initramfs has no
-  overlay hook, so some services complain until you roll back with `snapper rollback`.
+- **Global menu bar**: Qt/KDE apps show their own menus (submenus appear inline, indented). GTK 4 and
+  Electron apps don't export menus on Wayland, so they get the generic File/Edit/View, which send
+  standard shortcuts.
+- **Game Mode** needs a GPU with Vulkan DRM support (AMD, Intel, NVIDIA); it can't run in a VM with
+  software rendering, and then says so and returns to the desktop. Steam itself installs from the App Store.
+- **arm64** builds target generic UEFI (ACPI) machines and VMs. Snapdragon X laptops need device-tree
+  boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
+- **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
+  Deleting old systems (`@prev`, `@.before-rollback-*`) is manual (`sudo btrfs subvolume delete`).
+- **Time Machine** needs a disk formatted for it (Btrfs; System Settings can erase one). Restoring is
+  by copying files back from the browsed backup.
 - Tiling auto-applies to new windows on desktops 1–10.

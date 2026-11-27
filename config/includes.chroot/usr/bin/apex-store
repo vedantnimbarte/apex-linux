@@ -1,0 +1,7 @@
+#!/bin/sh
+# apex-store [SEARCH]: open the App Store (one window; a second call brings it forward / searches Flathub).
+APP=/usr/share/apex/store
+if qs ipc -p "$APP" call store open "${1:-}" >/dev/null 2>&1; then
+	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^apex-store$" })' >/dev/null
+fi
+APEX_STORE_SEARCH="${1:-}" exec qs -p "$APP"

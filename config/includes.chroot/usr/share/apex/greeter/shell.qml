@@ -25,6 +25,15 @@ ShellRoot {
     property string pending: ""
     signal failed()
 
+    // Session: the Apex desktop, or Game Mode (Steam Big Picture in gamescope) once Steam is installed.
+    property string session: "desktop"
+    property bool hasGame: false
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v gamescope >/dev/null && [ -x /usr/games/steam ] && echo yes"]
+        stdout: StdioCollector { onStreamFinished: root.hasGame = text.trim() === "yes" }
+    }
+
     FileView {
         path: "/etc/passwd"
         onLoaded: {
@@ -48,7 +57,7 @@ ShellRoot {
         }
         // Output to the journal, not the text console (no banner flash before the desktop draws).
         // greetd joins this argv with spaces and runs it via `sh -c "exec …"`: no nested shells or quoting.
-        function onReadyToLaunch() { Greetd.launch(["systemd-cat", "-t", "hyprland", "start-hyprland"]) }
+        function onReadyToLaunch() { Greetd.launch(["systemd-cat", "-t", "apex-session", "apex-session", root.session]) }
         function onError(message) { root.error = message }
     }
 
@@ -163,6 +172,21 @@ ShellRoot {
                             text: "Enter Password"
                             color: Qt.rgba(1, 1, 1, 0.6)
                             font: pw.font
+                        }
+                    }
+                }
+                Row {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.hasGame
+                    spacing: 6
+                    Repeater {
+                        model: [["desktop", "Apex"], ["game", "Game Mode"]]
+                        delegate: Rectangle {
+                            required property var modelData
+                            width: label.implicitWidth + 20; height: 22; radius: 11
+                            color: root.session === modelData[0] ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(1, 1, 1, 0.1)
+                            Text { id: label; anchors.centerIn: parent; text: modelData[1]; color: "white"; font { family: "Inter"; pixelSize: 11 } }
+                            MouseArea { anchors.fill: parent; onClicked: { root.session = modelData[0]; pw.forceActiveFocus() } }
                         }
                     }
                 }

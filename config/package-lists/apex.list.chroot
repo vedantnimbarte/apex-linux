@@ -23,8 +23,10 @@ firmware-atheros
 firmware-brcm80211
 firmware-mediatek
 firmware-sof-signed
+#if ARCHITECTURES amd64
 intel-microcode
 amd64-microcode
+#endif
 
 # Base system
 sudo
@@ -52,7 +54,9 @@ zstd
 pciutils
 usbutils
 util-linux-extra
+#if ARCHITECTURES amd64
 nvidia-detect
+#endif
 
 # Disk, boot, snapshots
 btrfs-progs
@@ -62,9 +66,14 @@ cryptsetup-initramfs
 snapper
 inotify-tools
 grub-efi
-grub-efi-amd64
 keyutils
+#if ARCHITECTURES amd64
+grub-efi-amd64
 grub-pc-bin
+#endif
+#if ARCHITECTURES arm64
+grub-efi-arm64
+#endif
 efibootmgr
 squashfs-tools
 os-prober
@@ -89,7 +98,9 @@ pkexec
 # Graphics
 mesa-vulkan-drivers
 mesa-va-drivers
+#if ARCHITECTURES amd64
 intel-media-va-driver
+#endif
 libvulkan1
 
 # Desktop
@@ -149,3 +160,28 @@ xdg-utils
 
 # Installer engine (/usr/lib/apex/install-engine)
 python3
+
+# System Settings, App Store, Time Machine, printing, phone, recording, Night Shift, fingerprints
+qml6-module-qtquick-dialogs
+python3-gi
+gir1.2-glib-2.0
+hyprsunset
+wf-recorder
+btrbk
+udisks2
+fprintd
+libpam-fprintd
+gnome-sushi
+cups
+ipp-usb
+avahi-daemon
+system-config-printer
+sane-airscan
+simple-scan
+flatpak
+poppler-utils
+
+# Game Mode (Steam Big Picture in gamescope; Steam itself installs from the App Store)
+#if ARCHITECTURES amd64
+gamescope
+#endif

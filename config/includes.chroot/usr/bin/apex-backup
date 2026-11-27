@@ -1,0 +1,88 @@
+#!/bin/bash
+# apex-backup: Time Machine for Apex. Hourly Btrfs backups of the system (@) and home (@home) to an
+# external disk with btrbk: kept hourly for 24 h, daily for a month, monthly for a year.
+#   apex-backup status [--json]     disk, last backup, automatic on/off
+#   apex-backup disks [--json]      external disks that can hold backups
+#   apex-backup use UUID            back up to this Btrfs disk          (asks for the password)
+#   apex-backup erase DEVICE        format DEVICE for backups, then use (asks; erases DEVICE)
+#   apex-backup now                 back up now (needs the disk connected)
+#   apex-backup auto on|off         hourly backups
+#   apex-backup browse              open the backups in Files
+set -uo pipefail
+CONF=/etc/apex/backup.json
+ROOT=/usr/lib/apex/backup-root
+
+json() { python3 -c "$1" "${@:2}"; }
+
+status() {
+	local auto=false running=false
+	systemctl is-enabled --quiet apex-backup.timer 2>/dev/null && auto=true
+	systemctl is-active --quiet apex-backup.service 2>/dev/null && running=true
+	json '
+import json, os, subprocess, sys
+conf, auto, running, as_json = sys.argv[1], sys.argv[2] == "true", sys.argv[3] == "true", sys.argv[4] == "--json"
+try: c = json.load(open(conf))
+except Exception: c = {}
+st = {"configured": bool(c.get("uuid")), "uuid": c.get("uuid"), "label": c.get("label"), "auto": auto, "running": running}
+st["present"] = bool(c.get("uuid")) and os.path.exists("/dev/disk/by-uuid/" + c["uuid"])
+try: s = json.load(open("/var/lib/apex/backup-status.json"))
+except Exception: s = {}
+st.update({"last": s.get("last"), "error": s.get("error"), "count": s.get("count", 0)})
+if as_json: print(json.dumps(st))
+elif not st["configured"]: print("No backup disk. Add one in System Settings > Time Machine, or: apex-backup disks")
+else:
+    import time
+    last = time.strftime("%Y-%m-%d %H:%M", time.localtime(st["last"])) if st["last"] else "never"
+    print(f"Disk: {st["label"] or st["uuid"]} ({"connected" if st["present"] else "not connected"})")
+    print(f"Latest backup: {last}; {st["count"]} backups; automatic: {"on" if auto else "off"}" + ("; running now" if running else ""))
+    if st["error"]: print("Last error:", st["error"])
+' "$CONF" "$auto" "$running" "${1:-}"
+}
+
+disks() {
+	# Whole disks and partitions on USB/Thunderbolt/removable disks, never the one Apex runs from.
+	local sysdisk
+	sysdisk=$(lsblk -no PKNAME "$(findmnt -no SOURCE / | sed 's/\[.*//')" 2>/dev/null | tail -1)
+	lsblk -J -b -o NAME,PATH,SIZE,FSTYPE,LABEL,UUID,TRAN,RM,TYPE,MODEL,PKNAME | json '
+import json, sys
+sysdisk, as_json = sys.argv[1], sys.argv[2] == "--json"
+out = []
+def walk(devs, parent=None):
+    for d in devs:
+        top = parent or d
+        external = top.get("tran") in ("usb", "thunderbolt") or top.get("rm") in (True, "1", 1)
+        if top["name"] != sysdisk and external and d["type"] in ("disk", "part") and d["size"] >= 16e9:
+            if d["type"] == "part" or not d.get("children"):
+                out.append({"path": d["path"], "size": d["size"], "fstype": d.get("fstype"), "label": d.get("label"),
+                            "uuid": d.get("uuid"), "model": (top.get("model") or "").strip(),
+                            "ready": d.get("fstype") == "btrfs"})
+        walk(d.get("children") or [], top)
+walk(json.load(sys.stdin)["blockdevices"])
+if as_json: print(json.dumps(out))
+else:
+    for d in out: print(f"{d["path"]:<12} {d["size"]/1e9:7.0f} GB  {d["fstype"] or "-":<6} {d["label"] or d["model"]}" + ("  (ready)" if d["ready"] else ""))
+' "$sysdisk" "${1:-}"
+}
+
+browse() {
+	local uuid mnt
+	uuid=$(json 'import json,sys; print(json.load(open(sys.argv[1])).get("uuid",""))' "$CONF" 2>/dev/null)
+	[ -n "$uuid" ] || { echo "No backup disk." >&2; exit 1; }
+	mnt=$(findmnt -nro TARGET "UUID=$uuid" | head -1)
+	if [ -z "$mnt" ]; then
+		udisksctl mount -b "/dev/disk/by-uuid/$uuid" -o ro >/dev/null || { echo "Couldn't open the backup disk (is it connected?)." >&2; exit 1; }
+		mnt=$(findmnt -nro TARGET "UUID=$uuid" | head -1)
+	fi
+	xdg-open "$mnt/apex/$(hostname)" >/dev/null 2>&1 &
+}
+
+case "${1:-status}" in
+status) status "${2:-}" ;;
+disks) disks "${2:-}" ;;
+use|erase|auto|forget) exec pkexec "$ROOT" "$@" ;;
+now)
+	systemctl start --no-block apex-backup.service 2>/dev/null || exec pkexec "$ROOT" run ;;
+browse) browse ;;
+-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+*) echo "unknown command: $1 (see apex-backup --help)" >&2; exit 2 ;;
+esac

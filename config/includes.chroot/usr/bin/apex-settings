@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+"""apex-settings: System Settings.
+  apex-settings [PAGE]            open System Settings, optionally at PAGE (wifi, displays, sound, ai…)
+  apex-settings get [KEY]         print one setting, or all of them as JSON
+  apex-settings set KEY VALUE     change a setting; VALUE is JSON (true, 40, {"enabled": true}) or text
+  apex-settings keyboard LAYOUT [VARIANT]   keyboard layout for the whole computer (asks for the password)
+Settings live in ~/.config/apex/settings.json; the shell picks changes up by itself. The Hyprland
+side (~/.config/apex/settings.lua) is regenerated from it, and Hyprland reloads when a key it uses changes."""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+DIR = os.path.join(HOME, ".config", "apex")
+JSON_PATH = os.path.join(DIR, "settings.json")
+LUA_PATH = os.path.join(DIR, "settings.lua")
+APP = "/usr/share/apex/settings"
+# Keys apex.lua reads; changing one reloads Hyprland.
+HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors"}
+
+
+def load():
+    try:
+        with open(JSON_PATH) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def lua(v, depth=1):
+    """Python value -> Lua literal (settings.lua is `return <table>`)."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "nil"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return '"' + re.sub(r'[\\"]', lambda m: "\\" + m.group(0), re.sub(r"[\x00-\x1f]", " ", v)) + '"'
+    pad, end = "\t" * depth, "\t" * (depth - 1)
+    if isinstance(v, list):
+        if not v:
+            return "{}"
+        return "{\n" + "".join(f"{pad}{lua(x, depth + 1)},\n" for x in v) + end + "}"
+    if isinstance(v, dict):
+        if not v:
+            return "{}"
+        out = []
+        for k, x in v.items():
+            key = k if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) else "[" + lua(str(k)) + "]"
+            out.append(f"{pad}{key} = {lua(x, depth + 1)},\n")
+        return "{\n" + "".join(out) + end + "}"
+    return lua(str(v), depth)
+
+
+def save(d):
+    os.makedirs(DIR, exist_ok=True)
+    # Written in place (not renamed over): the shell's file watchers keep following the same file.
+    with open(JSON_PATH, "w") as f:
+        json.dump(d, f, indent=2)
+        f.write("\n")
+    with open(LUA_PATH, "w") as f:
+        f.write("-- Written by Apex System Settings from settings.json (edit that file, or use apex-settings).\n")
+        f.write("return " + lua(d) + "\n")
+
+
+def parse(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def reload_hyprland():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "wifi", "bluetooth": "bluetooth", "phone": "phone",
+         "appearance": "appearance", "wallpaper": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop",
+         "display": "displays", "displays": "displays", "monitor": "displays", "night": "displays", "sound": "sound",
+         "audio": "sound", "focus": "focus", "keyboard": "keyboard", "trackpad": "trackpad", "mouse": "trackpad",
+         "password": "password", "fingerprint": "password", "printer": "printers", "printers": "printers", "ai": "ai",
+         "backup": "backup", "backups": "backup", "time": "backup", "snapshot": "snapshots", "snapshots": "snapshots",
+         "update": "update", "updates": "update", "about": "about"}
+
+
+def open_gui(page):
+    page = PAGES.get(page.lower().strip(), "") if page else ""
+    r = subprocess.run(["qs", "ipc", "-p", APP, "call", "settings", "open", page],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if r.returncode == 0:
+        subprocess.run(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "class:^apex-settings$" })'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    os.environ["APEX_SETTINGS_PAGE"] = page
+    os.execvp("qs", ["qs", "-p", APP])
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    if cmd in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if cmd == "get":
+        d = load()
+        if len(argv) > 2:
+            v = d.get(argv[2])
+            print(v if isinstance(v, str) else json.dumps(v))
+        else:
+            print(json.dumps(d, indent=2))
+        return 0
+    if cmd == "set":
+        if len(argv) != 4:
+            print("usage: apex-settings set KEY VALUE", file=sys.stderr)
+            return 2
+        d = load()
+        d[argv[2]] = parse(argv[3])
+        save(d)
+        if argv[2] in HYPR_KEYS:
+            reload_hyprland()
+        return 0
+    if cmd == "keyboard":
+        if len(argv) < 3 or not re.fullmatch(r"[a-z]{2,3}(\([a-z0-9_]+\))?", argv[2]):
+            print("usage: apex-settings keyboard LAYOUT [VARIANT]   e.g. us, de, fr dvorak", file=sys.stderr)
+            return 2
+        variant = argv[3] if len(argv) > 3 else ""
+        r = subprocess.run(["localectl", "set-x11-keymap", argv[2], "", variant])
+        if r.returncode == 0:
+            reload_hyprland()   # keyboard.lua reads /etc/default/keyboard
+        return r.returncode
+    return open_gui("" if cmd == "open" and len(argv) < 3 else (argv[2] if cmd == "open" else cmd))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -81,8 +81,17 @@ Popover {
                 title: "Do Not Disturb"
                 subtitle: Notifs.dnd ? "On" : "Off"
                 on: Notifs.dnd
-                onToggled: Notifs.dnd = !Notifs.dnd
-                onOpened: Notifs.dnd = !Notifs.dnd
+                onToggled: Notifs.setDnd(!Notifs.dnd)
+                onOpened: { cc.visible = false; Quickshell.execDetached(["apex-settings", "focus"]) }
+            }
+            Tile {
+                Layout.fillWidth: true
+                icon: Quickshell.iconPath("night-light-symbolic", "weather-clear-night-symbolic")
+                title: "Night Shift"
+                subtitle: NightShift.active ? "On" : Theme.nightShift.enabled ? "Scheduled" : "Off"
+                on: Theme.nightShift.enabled === true
+                onToggled: NightShift.toggle()
+                onOpened: { cc.visible = false; Quickshell.execDetached(["apex-settings", "displays"]) }
             }
             Tile {
                 Layout.fillWidth: true
@@ -92,6 +101,15 @@ Popover {
                 on: Menus.tiled
                 onToggled: Hypr.lua("apex.toggle_tiling()")
                 onOpened: Hypr.lua("apex.toggle_tiling()")
+            }
+            Tile {
+                Layout.fillWidth: true
+                icon: Quickshell.iconPath(Recorder.active ? "media-playback-stop-symbolic" : "media-record-symbolic", true)
+                title: Recorder.active ? "Stop Recording" : "Screen Recording"
+                subtitle: Recorder.active ? "Recording…" : "⇧⌘5"
+                on: Recorder.active
+                onToggled: { cc.visible = false; Recorder.active ? Recorder.stop() : Hypr.sh(Theme.ipc + "capture toggle") }
+                onOpened: { cc.visible = false; Recorder.active ? Recorder.stop() : Hypr.sh(Theme.ipc + "capture toggle") }
             }
         }
 
@@ -231,6 +249,12 @@ Popover {
                     }
                 }
             }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            PushButton { Layout.fillWidth: true; text: "System Settings…"; onClicked: { cc.visible = false; Quickshell.execDetached(["apex-settings"]) } }
         }
 
         // Display brightness.

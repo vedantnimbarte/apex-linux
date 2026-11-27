@@ -26,6 +26,17 @@ Singleton {
 
     readonly property string wallpaper: prefs.wallpaper
     readonly property bool tilingDefault: prefs.windows === "tiling"
+    readonly property var focus: prefs.focus ?? {}
+    readonly property var nightShift: prefs.nightShift ?? {}
+    readonly property var hotCorners: prefs.hotCorners ?? {}
+
+    // Change a setting (any JSON value) through apex-settings, which keeps keys the shell doesn't know.
+    function set(key, value) { Quickshell.execDetached(["apex-settings", "set", key, JSON.stringify(value)]) }
+    function setIn(key, field, value) {
+        const o = Object.assign({}, prefs[key] ?? {})
+        o[field] = value
+        set(key, o)
+    }
 
     readonly property string font: "Inter"
     readonly property int fontSize: 13
@@ -55,6 +66,9 @@ Singleton {
             property string accent: "#0a84ff"
             property string wallpaper: "default"
             property string windows: "floating"
+            property var focus: ({})
+            property var nightShift: ({})
+            property var hotCorners: ({})
         }
     }
 }

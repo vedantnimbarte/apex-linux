@@ -57,15 +57,14 @@ PanelWindow {
             onEntered: bar.hoverSwitch("app", appTitle, Menus.appMenu())
         }
         Repeater {
-            model: [["File", () => Menus.fileMenu()], ["Edit", () => Menus.editMenu()], ["View", () => Menus.viewMenu()],
-                    ["Window", () => Menus.windowMenu()], ["Help", () => Menus.helpMenu()]]
+            model: Menus.titles
             delegate: BarButton {
                 id: title
                 required property var modelData
                 visible: Menus.hasApp || modelData[0] === "Window" || modelData[0] === "Help"
                 text: modelData[0]
                 highlighted: bar.open === modelData[0]
-                onClicked: bar.toggle(modelData[0], title, modelData[1]())
+                onClicked: { bar.toggle(modelData[0], title, modelData[1]()); if (Menus.appMenus.length) Menus.refreshAppMenus() }
                 onEntered: bar.hoverSwitch(modelData[0], title, modelData[1]())
             }
         }
@@ -75,6 +74,22 @@ PanelWindow {
     Row {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 2
+
+        // Screen recording: click to stop (also ⌃⌘Esc).
+        BarButton {
+            visible: Recorder.active
+            icon: Quickshell.iconPath("media-playback-stop-symbolic", true)
+            text: "Recording"
+            onClicked: Recorder.stop()
+        }
+
+        // Do Not Disturb.
+        BarButton {
+            visible: Notifs.dnd
+            icon: Quickshell.iconPath("weather-clear-night-symbolic", true)
+            iconSize: 14
+            onClicked: Quickshell.execDetached(["apex-settings", "focus"])
+        }
 
         // App indicators (status notifier tray).
         Repeater {
@@ -161,6 +176,11 @@ PanelWindow {
             highlighted: nc.visible
             onClicked: nc.toggle(clockButton)
         }
+    }
+
+    Connections {
+        target: Notifs
+        function onToggleCenter() { if (bar.screen?.name === (Hyprland.focusedMonitor?.name ?? bar.screen?.name)) nc.toggle(clockButton) }
     }
 
     ControlCenter { id: cc; bar: bar }

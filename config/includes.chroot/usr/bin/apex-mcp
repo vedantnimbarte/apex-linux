@@ -1,0 +1,308 @@
+#!/usr/bin/python3
+"""apex-mcp: an MCP server (stdio) that lets coding agents use this computer the Apex way:
+windows and desktops, apps, settings, notifications, screenshots, clipboard, volume, installs, snapshots.
+apex-agent registers it with Claude Code, Codex, Gemini CLI and OpenCode (System Settings > AI can turn it off).
+Run by hand to test: printf '%s\\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | apex-mcp"""
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+
+IPC = ["qs", "ipc", "-p", "/usr/share/apex/shell", "call"]
+DEFAULT_VERSION = "2025-06-18"
+
+
+def sh(*cmd, input=None, timeout=30):
+    r = subprocess.run(list(cmd), input=input, capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip()[-500:] or f"{cmd[0]} failed")
+    return r.stdout
+
+
+def hypr_json(what):
+    return json.loads(sh("hyprctl", what, "-j"))
+
+
+def addr(a):
+    a = str(a)
+    return a if a.startswith("0x") else "0x" + a
+
+
+def voice():
+    return SourceFileLoader("apex_voice", "/usr/bin/apex-voice").load_module()
+
+
+# ------------------------------------------------------------------ tools
+def list_windows():
+    out = []
+    for c in hypr_json("clients"):
+        if not c.get("mapped"):
+            continue
+        ws = c["workspace"]["name"]
+        out.append({"address": c["address"], "app": c["class"], "title": c["title"],
+                    "desktop": c["workspace"]["id"] if c["workspace"]["id"] > 0 else None,
+                    "minimized": ws == "special:minimized", "focused": c.get("focusHistoryID") == 0,
+                    "floating": c["floating"], "position": c["at"], "size": c["size"]})
+    return out
+
+
+def focus_window(address):
+    w = next((c for c in hypr_json("clients") if c["address"] == addr(address)), None)
+    if not w:
+        raise RuntimeError("no such window")
+    if w["workspace"]["name"] == "special:minimized":
+        sh("hyprctl", "eval", f'apex.restore("{addr(address)}")')
+    else:
+        sh("hyprctl", "dispatch", f'hl.dsp.focus({{ window = "address:{addr(address)}" }})')
+    return "focused"
+
+
+def close_window(address):
+    sh("hyprctl", "dispatch", f'hl.dsp.window.close({{ window = "address:{addr(address)}" }})')
+    return "closed"
+
+
+def move_window(address, desktop):
+    sh("hyprctl", "dispatch", f'hl.dsp.window.move({{ window = "address:{addr(address)}", workspace = {int(desktop)}, follow = false }})')
+    return f"moved to desktop {int(desktop)}"
+
+
+def snap_window(position):
+    if position not in ("left", "right", "up", "down"):
+        raise RuntimeError("position: left, right, up (maximize) or down (center)")
+    sh("hyprctl", "eval", f'apex.snap("{position}")')
+    return "done"
+
+
+def switch_desktop(desktop):
+    sh("hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {int(desktop)} }})")
+    return f"on desktop {int(desktop)}"
+
+
+def toggle_tiling():
+    sh("hyprctl", "eval", "apex.toggle_tiling()")
+    return "toggled tiling on the current desktop"
+
+
+def list_apps():
+    seen, out = set(), []
+    for name, exe, did in voice().apps().values():
+        if did not in seen:
+            seen.add(did)
+            out.append({"id": did, "name": name})
+    return sorted(out, key=lambda a: a["name"].lower())
+
+
+def launch_app(name):
+    v = voice()
+    app = v.find_app(name)
+    if not app:
+        raise RuntimeError(f"no app matching {name!r} (see list_apps)")
+    sh("hyprctl", "dispatch", 'hl.dsp.exec_cmd("%s")' % app[1].replace('"', '\\"'))
+    return f"launched {app[0]}"
+
+
+def get_settings():
+    return json.loads(sh("apex-settings", "get"))
+
+
+def set_setting(key, value):
+    sh("apex-settings", "set", key, json.dumps(value))
+    return f"{key} = {json.dumps(value)}"
+
+
+def open_settings(page=""):
+    subprocess.Popen(["apex-settings", page], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return "opened System Settings"
+
+
+def notify(title, body="", urgency="normal"):
+    sh("notify-send", "-a", "Agent", "-u", urgency, "-i", "utilities-terminal", title, body)
+    return "sent"
+
+
+def screenshot(target="screen", scale=0.5):
+    f = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+    try:
+        args = ["grim", "-s", str(max(0.1, min(1.0, float(scale))))]
+        if target == "window":
+            w = hypr_json("activewindow")
+            if not w:
+                raise RuntimeError("no focused window")
+            args += ["-g", f'{w["at"][0]},{w["at"][1]} {w["size"][0]}x{w["size"][1]}']
+        elif target != "screen":
+            m = next((m for m in hypr_json("monitors") if m["name"] == target), None)
+            if not m:
+                raise RuntimeError("target: screen, window, or a display name")
+            args += ["-o", target]
+        sh(*args, f)
+        with open(f, "rb") as fh:
+            return {"image": base64.b64encode(fh.read()).decode()}
+    finally:
+        os.unlink(f)
+
+
+def clipboard_get():
+    return subprocess.run(["wl-paste", "--no-newline"], capture_output=True, text=True, timeout=5).stdout
+
+
+def clipboard_set(text):
+    subprocess.run(["wl-copy"], input=text, text=True, timeout=5)
+    return "copied"
+
+
+def set_volume(percent=None, muted=None):
+    if percent is not None:
+        sh("wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", f"{max(0, min(100, int(percent)))}%")
+    if muted is not None:
+        sh("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0")
+    return sh("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").strip()
+
+
+def set_brightness(percent):
+    sh("brightnessctl", "-q", "set", f"{max(1, min(100, int(percent)))}%")
+    return "ok"
+
+
+def system_info():
+    info = {"os": sh("sh", "-c", ". /etc/os-release; echo $PRETTY_NAME").strip(), "kernel": os.uname().release}
+    try:
+        info["displays"] = [{"name": m["name"], "size": f'{m["width"]}x{m["height"]}@{round(m["refreshRate"])}', "scale": m["scale"],
+                             "focused": m["focused"], "desktop": m["activeWorkspace"]["id"]} for m in hypr_json("monitors")]
+    except Exception:
+        pass
+    for k, cmd in {"volume": ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+                   "battery": ["sh", "-c", "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1"],
+                   "wifi": ["sh", "-c", "nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p'"],
+                   "memory": ["sh", "-c", "free -h | awk '/Mem/ {print $3 \" used of \" $2}'"]}.items():
+        try:
+            info[k] = sh(*cmd).strip() or None
+        except Exception:
+            info[k] = None
+    return info
+
+
+def catalog():
+    return json.loads(sh("apex-get", "list", "--json", timeout=60))
+
+
+def install_software(id):
+    # apex-get asks the user for their password itself (polkit), so the user stays in control.
+    subprocess.Popen(["apex-get", "install", id], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return f"installing {id} in the background; the user gets a notification (and a password prompt if needed)"
+
+
+def home_snapshots():
+    return json.loads(sh("snapper", "--jsonout", "-c", "home", "list")).get("home", [])[-20:]
+
+
+def snapshot_home(description):
+    n = sh("snapper", "-c", "home", "create", "-p", "-c", "number", "-d", description).strip()
+    return f"snapshot {n} of /home created (undo files with: snapper -c home undochange {n}..0 PATH)"
+
+
+def run_command(text):
+    voice().handle(text)
+    return "done"
+
+
+def open_url(url):
+    if not url.startswith(("http://", "https://")):
+        raise RuntimeError("http(s) URLs only")
+    subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return "opened"
+
+
+S = lambda **p: {"type": "object", "properties": p, "required": [k for k, v in p.items() if not v.pop("optional", False)]}
+STR, INT, BOOL, NUM = ({"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "number"})
+opt = lambda t, d="": dict(t, optional=True, description=d)
+req = lambda t, d="": dict(t, description=d)
+
+TOOLS = {
+    "list_windows": (list_windows, "Open windows: address, app, title, desktop, minimized, focused.", S()),
+    "focus_window": (focus_window, "Focus (and restore if minimized) a window by address.", S(address=req(STR))),
+    "close_window": (close_window, "Close a window by address (the app may ask to save).", S(address=req(STR))),
+    "move_window_to_desktop": (move_window, "Move a window to desktop N (1-10).", S(address=req(STR), desktop=req(INT))),
+    "snap_focused_window": (snap_window, "Snap the focused window: left/right half, up = maximize, down = center.", S(position=req(STR, "left|right|up|down"))),
+    "switch_desktop": (switch_desktop, "Go to desktop N.", S(desktop=req(INT))),
+    "toggle_tiling": (toggle_tiling, "Switch the current desktop between floating and tiled windows.", S()),
+    "list_apps": (list_apps, "Installed apps (id, name).", S()),
+    "launch_app": (launch_app, "Open an app by name, e.g. 'Firefox', 'Files', 'Terminal'.", S(name=req(STR))),
+    "get_settings": (get_settings, "Apex settings (~/.config/apex/settings.json): appearance, accent, wallpaper, nightShift, focus, hotCorners, monitors, AI options…", S()),
+    "set_setting": (set_setting, "Change one Apex setting; value is any JSON. E.g. appearance='dark', accent='#ff9f0a', nightShift={'enabled':true,'mode':'always','temp':4000}. Applies live.", S(key=req(STR), value=req({}, "JSON value"))),
+    "open_settings": (open_settings, "Open System Settings, optionally at a page (wifi, displays, sound, keyboard, ai, backup, snapshots, update…).", S(page=opt(STR))),
+    "notify": (notify, "Show a notification to the user.", S(title=req(STR), body=opt(STR), urgency=opt(STR, "low|normal|critical"))),
+    "screenshot": (screenshot, "Screenshot of the screen, the focused window, or a display by name. Returns a PNG.", S(target=opt(STR, "screen|window|<display>"), scale=opt(NUM, "0.1-1, default 0.5"))),
+    "clipboard_get": (clipboard_get, "Text on the clipboard.", S()),
+    "clipboard_set": (clipboard_set, "Put text on the clipboard.", S(text=req(STR))),
+    "set_volume": (set_volume, "Set output volume (0-100) and/or mute.", S(percent=opt(INT), muted=opt(BOOL))),
+    "set_brightness": (set_brightness, "Set display brightness (1-100).", S(percent=req(INT))),
+    "system_info": (system_info, "OS, displays, volume, battery, Wi-Fi, memory.", S()),
+    "software_catalog": (catalog, "Software that install_software can install, with installed state.", S()),
+    "install_software": (install_software, "Install a catalog item (docker, node, uv, ollama, steam…) in the background. The user confirms with their password.", S(id=req(STR))),
+    "home_snapshots": (home_snapshots, "Recent Btrfs snapshots of /home (taken around agent sessions).", S()),
+    "snapshot_home": (snapshot_home, "Take a snapshot of /home now, before a risky change.", S(description=req(STR))),
+    "apex_command": (run_command, "Run a plain-language desktop command, e.g. 'dark mode', 'volume 30', 'lock screen', 'open files'.", S(text=req(STR))),
+    "open_url": (open_url, "Open a web page in the default browser.", S(url=req(STR))),
+}
+
+
+def handle(msg):
+    method, mid = msg.get("method"), msg.get("id")
+    if mid is None:
+        return None     # notification
+    if method == "initialize":
+        want = msg.get("params", {}).get("protocolVersion")
+        # Plain tools work the same in every protocol version so far: agree to the client's.
+        return {"protocolVersion": want or DEFAULT_VERSION, "capabilities": {"tools": {}},
+                "serverInfo": {"name": "apex", "version": "0.2"},
+                "instructions": "Tools for the Apex desktop (Hyprland + Quickshell on Debian). Prefer these over editing config files by hand."}
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        return {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (f, d, s) in TOOLS.items()]}
+    if method == "tools/call":
+        p = msg.get("params", {})
+        name, args = p.get("name"), p.get("arguments") or {}
+        if name not in TOOLS:
+            raise LookupError(f"unknown tool {name}")
+        try:
+            r = TOOLS[name][0](**args)
+        except Exception as e:      # tool errors go back to the model, not as protocol errors
+            return {"content": [{"type": "text", "text": f"Error: {e}"}], "isError": True}
+        if isinstance(r, dict) and "image" in r:
+            return {"content": [{"type": "image", "data": r["image"], "mimeType": "image/png"}]}
+        return {"content": [{"type": "text", "text": r if isinstance(r, str) else json.dumps(r, indent=1)}]}
+    raise LookupError(f"method not found: {method}")
+
+
+def main():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        try:
+            result = handle(msg)
+            if result is None:
+                continue
+            out = {"jsonrpc": "2.0", "id": msg.get("id"), "result": result}
+        except LookupError as e:
+            out = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32601, "message": str(e)}}
+        except Exception as e:
+            out = {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32603, "message": str(e)}}
+        sys.stdout.write(json.dumps(out) + "\n")
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+    else:
+        main()

@@ -14,9 +14,18 @@ python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in {i["id"] for i in json
 	|| { echo "unknown item: $id" >&2; exit 2; }
 
 updated=0
+staged=0
 apt_install() {
+	local p missing=()
+	for p in "$@"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
+	[ ${#missing[@]} -gt 0 ] || return 0
+	# Read-only system (apex-atomic): prepare the install in the next system; it's there after a restart.
+	if grep -q readonly /etc/apex/updates 2>/dev/null; then
+		/usr/bin/apex-atomic install "${missing[@]}" && staged=1
+		return
+	fi
 	[ "$updated" = 1 ] || { apt-get update -q; updated=1; }
-	apt-get install -y "$@"
+	apt-get install -y "${missing[@]}"
 }
 flathub() {
 	apt_install flatpak
@@ -54,13 +63,16 @@ docker)
 	systemctl enable --now docker.service
 	if [ -n "$user" ]; then usermod -aG docker "$user"; fi ;;
 ollama)
-	ollama_fetch ollama-linux-amd64
+	ollama_fetch "ollama-linux-$(dpkg --print-architecture)"
 	if has_amd; then ollama_fetch ollama-linux-amd64-rocm; fi
 	id ollama >/dev/null 2>&1 || useradd -r -s /bin/false -U -m -d /usr/share/ollama ollama
 	usermod -aG render,video ollama
 	systemctl daemon-reload
 	systemctl enable --now ollama.service ;;
 lmstudio) apt_install libfuse2t64 ;;
+phone) apt_install kdeconnect ;;
+localsend) flathub org.localsend.localsend_app ;;
+semantic-search) apt_install python3-numpy ;;
 cuda) apt_install nvidia-cuda-toolkit ;;
 nvidia-container)
 	has_nvidia || { echo "No NVIDIA GPU found." >&2; exit 3; }
@@ -81,3 +93,6 @@ rocm)
 	fi ;;
 *) ;;   # user-only item (mise, uv, agents, databases…)
 esac
+# 10: installed into the next system (read-only mode); apex-get tells the user to restart.
+[ "$staged" = 1 ] && exit 10
+exit 0

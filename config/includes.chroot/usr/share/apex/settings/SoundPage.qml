@@ -1,0 +1,89 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.Pipewire
+import "ui"
+
+Page {
+    id: page
+    title: "Sound"
+
+    readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
+    readonly property var outputs: devices.filter(n => n.isSink)
+    readonly property var inputs: devices.filter(n => !n.isSink)
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+
+    PwObjectTracker { objects: page.devices }
+
+    function label(n) { return n.description || n.nickname || n.name }
+
+    Header { text: "Output" }
+    Group {
+        SRow {
+            visible: page.sink !== null
+            label: "Output volume"
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "audio-volume-low-symbolic" }
+            SliderControl {
+                value: page.sink?.audio?.volume ?? 0
+                onMoved: v => { if (page.sink?.audio) { page.sink.audio.muted = false; page.sink.audio.volume = v } }
+            }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "audio-volume-high-symbolic" }
+            Toggle {
+                checked: !(page.sink?.audio?.muted ?? false)
+                onToggled: on => { if (page.sink?.audio) page.sink.audio.muted = !on }
+            }
+        }
+        Repeater {
+            model: page.outputs
+            delegate: SRow {
+                required property var modelData
+                label: page.label(modelData)
+                icon: "audio-speakers-symbolic"
+                onClicked: Pipewire.preferredDefaultAudioSink = modelData
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData === page.sink ? "✓" : ""
+                    color: Theme.accent
+                    font { pixelSize: 14; weight: Font.Bold }
+                }
+            }
+        }
+        SRow { visible: page.outputs.length === 0; label: "No output devices found" }
+    }
+
+    Header { text: "Input" }
+    Group {
+        SRow {
+            visible: page.source !== null
+            label: "Input volume"
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "microphone-sensitivity-low-symbolic" }
+            SliderControl {
+                value: page.source?.audio?.volume ?? 0
+                onMoved: v => { if (page.source?.audio) { page.source.audio.muted = false; page.source.audio.volume = v } }
+            }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "microphone-sensitivity-high-symbolic" }
+            Toggle {
+                checked: !(page.source?.audio?.muted ?? false)
+                onToggled: on => { if (page.source?.audio) page.source.audio.muted = !on }
+            }
+        }
+        Repeater {
+            model: page.inputs
+            delegate: SRow {
+                required property var modelData
+                label: page.label(modelData)
+                icon: "audio-input-microphone-symbolic"
+                onClicked: Pipewire.preferredDefaultAudioSource = modelData
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData === page.source ? "✓" : ""
+                    color: Theme.accent
+                    font { pixelSize: 14; weight: Font.Bold }
+                }
+            }
+        }
+        SRow { visible: page.inputs.length === 0; label: "No input devices found" }
+    }
+    Caption { text: "Click a device to use it. Bluetooth headphones appear here once connected." }
+}

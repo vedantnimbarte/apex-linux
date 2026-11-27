@@ -24,6 +24,8 @@ PanelWindow {
 
     property string query: ""
     property var files: []
+    property var meaning: []           // documents found by meaning (apex-index), when that's set up
+    property bool hasIndex: false
     property int current: 0
 
     property string mode: "search"      // search | ask
@@ -57,6 +59,19 @@ PanelWindow {
         { title: "API Keys", icon: "dialog-password", run: () => Quickshell.execDetached(["kitty", "--title", "API Keys", "apex-agent", "keys"]) },
         { title: "AI Doctor", icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["kitty", "--hold", "--title", "AI Doctor", "apex-doctor"]) },
         { title: "About This Computer", icon: "help-about", run: () => About.show() },
+        { title: "App Store", icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
+        { title: "Screenshot and Recording", icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
+    ]
+    // System Settings pages, found by name or by a few words people search for.
+    readonly property var settingsPages: [
+        ["wifi", "Wi-Fi", "network internet wireless", "network-wireless"], ["bluetooth", "Bluetooth", "headphones mouse pair", "bluetooth"],
+        ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "dark light mode accent wallpaper background", "preferences-desktop-theme"],
+        ["desktop", "Desktop & Dock", "hot corners windows tiling", "user-desktop"], ["displays", "Displays", "monitor resolution scale night shift", "video-display"],
+        ["sound", "Sound", "volume speakers microphone output input", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
+        ["keyboard", "Keyboard", "shortcuts layout repeat command key", "input-keyboard"], ["trackpad", "Trackpad & Mouse", "scroll tap pointer speed", "input-touchpad"],
+        ["password", "Fingerprint & Password", "touch id login", "dialog-password"], ["printers", "Printers & Scanners", "print scan", "printer"],
+        ["ai", "AI Settings", "claude ollama agents model api keys dictation", "starred"], ["backup", "Time Machine", "backup restore external disk", "document-open-recent"],
+        ["snapshots", "Snapshots", "restore rollback system", "drive-harddisk"], ["update", "Software Update", "upgrade atomic", "system-software-update"],
     ]
     signal mission()
 
@@ -68,7 +83,7 @@ PanelWindow {
         query = ""; input.text = ""
         current = 0
         visible = true
-        if (m === "search") installedProc.running = true
+        if (m === "search") { installedProc.running = true; indexProbe.running = true }
     }
     function close() { visible = false; Ai.stop() }
     function toggle() { if (visible) close(); else open("search") }
@@ -125,11 +140,17 @@ PanelWindow {
         for (const a of actions.filter(a => Logic.score(q, a.title) > 0).slice(0, 3))
             out.push({ title: a.title, subtitle: "", icon: a.icon, kind: "System", run: a.run, keep: a.keep })
 
+        for (const p of settingsPages.filter(p => Logic.score(q, p[1]) > 0 || (q.length >= 3 && p[2].split(" ").some(w => w.startsWith(q)))).slice(0, 2))
+            out.push({ title: p[1], subtitle: "System Settings", icon: p[3], kind: "Settings", run: () => Quickshell.execDetached(["apex-settings", p[0]]) })
+
         for (const r of installRows(q)) out.push(r)
 
         for (const f of files)
             out.push({ title: f.split("/").pop(), subtitle: f.replace(Quickshell.env("HOME"), "~"), icon: "text-x-generic", kind: "File",
                        run: () => Quickshell.execDetached(["xdg-open", f]) })
+        for (const d of meaning.filter(d => !files.includes(d.path)))
+            out.push({ title: d.path.split("/").pop(), subtitle: d.snippet, icon: "x-office-document", kind: "Document",
+                       run: () => Quickshell.execDetached(["xdg-open", d.path]) })
 
         out.push({ title: "Ask AI “" + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
                    run: () => { mode = "ask"; askNow("") } })
@@ -161,6 +182,9 @@ PanelWindow {
         function toggle(): void { spot.toggle() }
         function ask(): void { spot.askSelection() }
         function askImage(path: string): void { spot.askImage(path) }
+        // Voice commands: a question (asked right away), or a search.
+        function askText(q: string): void { spot.open("ask"); input.text = q; spot.askNow("") }
+        function search(q: string): void { spot.open("search"); input.text = q }
     }
 
     Process {
@@ -187,6 +211,27 @@ PanelWindow {
                 } catch (e) {}
             }
         }
+    }
+
+    // Search by meaning: a slower, smarter search once the query looks like a description.
+    Process {
+        id: indexProbe
+        command: ["test", "-f", Quickshell.env("HOME") + "/.local/share/apex/index.npy"]
+        onExited: code => spot.hasIndex = code === 0
+    }
+    Timer {
+        id: meaningDebounce
+        interval: 450
+        onTriggered: {
+            meaningProc.running = false
+            const q = spot.query.trim()
+            if (spot.hasIndex && spot.mode === "search" && q.length >= 8 && q.includes(" ") && !q.startsWith("?")) meaningProc.running = true
+        }
+    }
+    Process {
+        id: meaningProc
+        command: ["apex-index", "search", spot.query.trim(), "--json", "-n", "4"]
+        stdout: StdioCollector { onStreamFinished: { try { spot.meaning = JSON.parse(text).filter(d => d.score > 0.3) } catch (e) { spot.meaning = [] } } }
     }
 
     // File search in ~ (fd), debounced, newest query wins.
@@ -236,7 +281,7 @@ PanelWindow {
                 selectionColor: Theme.accent
                 font { family: Theme.font; pixelSize: 22 }
                 clip: true
-                onTextChanged: { spot.query = text; spot.current = 0; spot.files = []; debounce.restart() }
+                onTextChanged: { spot.query = text; spot.current = 0; spot.files = []; spot.meaning = []; debounce.restart(); meaningDebounce.restart() }
                 Keys.onEscapePressed: spot.close()
                 Keys.onReturnPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
                 Keys.onEnterPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)

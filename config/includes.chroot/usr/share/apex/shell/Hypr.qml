@@ -32,6 +32,18 @@ Singleton {
 
     readonly property var toplevels: Hyprland.toplevels.values
 
+    // Window addresses, most recently focused first (Cmd+Tab order).
+    property var mru: []
+    Connections {
+        target: Hyprland
+        function onActiveToplevelChanged() {
+            const t = Hyprland.activeToplevel
+            if (!t) return
+            const a = root.addr(t)
+            root.mru = [a].concat(root.mru.filter(x => x !== a)).slice(0, 200)
+        }
+    }
+
     // Desktops switched to tiling (workspace id -> true). apex.lua reports changes via the OSD IPC.
     property var tiled: ({})
     function setTiled(on) {

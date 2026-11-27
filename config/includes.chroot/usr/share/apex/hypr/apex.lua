@@ -43,6 +43,19 @@ end
 
 ------------------------------------------------------------------- monitors, env
 hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "auto" })
+-- Displays arranged in System Settings (settings.json "monitors"): one rule per output.
+if type(prefs.monitors) == "table" then
+	for _, m in ipairs(prefs.monitors) do
+		if type(m) == "table" and type(m.output) == "string" then
+			if m.disabled then
+				hl.monitor({ output = m.output, disabled = true })
+			else
+				hl.monitor({ output = m.output, mode = m.mode or "preferred", position = m.position or "auto",
+				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror })
+			end
+		end
+	end
+end
 
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")
@@ -50,6 +63,8 @@ hl.env("QS_ICON_THEME", "Papirus-Dark")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+-- Flatpak apps (App Store) in launchers and the Dock.
+hl.env("XDG_DATA_DIRS", (os.getenv("HOME") or "") .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
 if readable("/proc/driver/nvidia/version") then
 	hl.env("LIBVA_DRIVER_NAME", "nvidia")
 	hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
@@ -88,9 +103,10 @@ hl.config({
 		kb_options = kb.options,
 		follow_mouse = 2, -- click to focus, scroll goes to the window under the pointer
 		accel_profile = "adaptive",
-		repeat_delay = 300,
-		repeat_rate = 40,
-		touchpad = { natural_scroll = prefs.naturalScroll ~= false, tap_to_click = true, clickfinger_behavior = true, disable_while_typing = true, scroll_factor = 0.6 },
+		sensitivity = tonumber(prefs.pointerSpeed) or 0,
+		repeat_delay = tonumber(prefs.repeatDelay) or 300,
+		repeat_rate = tonumber(prefs.repeatRate) or 40,
+		touchpad = { natural_scroll = prefs.naturalScroll ~= false, tap_to_click = prefs.tapToClick ~= false, clickfinger_behavior = true, disable_while_typing = true, scroll_factor = 0.6 },
 	},
 	gestures = { workspace_swipe_cancel_ratio = 0.2, workspace_swipe_min_speed_to_force = 20 },
 	misc = {
@@ -154,6 +170,7 @@ hl.window_rule({
 hl.layer_rule({ name = "apex-glass", match = { namespace = "^apex-(bar|dock|panel|spotlight|mission|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05 })
 hl.layer_rule({ name = "apex-wallpaper", match = { namespace = "^apex-wallpaper$" }, no_anim = true })
 hl.layer_rule({ name = "apex-slurp", match = { namespace = "^selection$" }, no_anim = true })
+hl.layer_rule({ name = "apex-corner", match = { namespace = "^apex-corner$" }, no_anim = true })
 
 ------------------------------------------------------------------- Apex actions
 -- Callable from the shell with: hyprctl eval 'apex.snap("left")'
@@ -264,6 +281,40 @@ function apex.cycle_app()
 	end
 end
 
+-- Hot corner "Show Desktop": move this desktop's windows aside (to special:desktop); again brings them back.
+function apex.show_desktop()
+	local ws = hl.get_active_workspace()
+	if not ws or ws.id < 1 then return end
+	apex.hidden = apex.hidden or {}
+	local wins = hl.get_workspace_windows(ws.id)
+	if #wins > 0 then
+		apex.hidden[ws.id] = {}
+		for _, w in ipairs(wins) do
+			table.insert(apex.hidden[ws.id], w.address)
+			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = "special:desktop", follow = false }))
+		end
+	else
+		for _, a in ipairs(apex.hidden[ws.id] or {}) do
+			local w = hl.get_window(sel({ address = a }))
+			if w then hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id), follow = false })) end
+		end
+		apex.hidden[ws.id] = nil
+	end
+end
+
+-- Cmd+Tab app switcher (Switcher.qml). While it's open, Q/H/arrows/Esc act on it; releasing Cmd switches.
+apex.switching = false
+local function switcher(cmd)
+	if cmd == "next" or cmd == "prev" then apex.switching = true end
+	if cmd == "commit" or cmd == "cancel" then
+		if not apex.switching then return end
+		apex.switching = false
+	end
+	hl.exec_cmd(IPC .. "switcher " .. cmd)
+end
+apex.switcher = switcher
+local function or_switcher(cmd, fn) return function() if apex.switching then switcher(cmd) else fn() end end end
+
 -- Cmd shortcuts: send Ctrl+key to the app (Ctrl+Shift+key in terminals).
 local TERMINALS = { kitty = true, foot = true, Alacritty = true, ["com.mitchellh.ghostty"] = true, ["org.gnome.Console"] = true, ["org.gnome.Ptyxis"] = true }
 local TERMINAL_KEYS = { C = true, V = true, T = true, W = true, N = true, F = true }
@@ -307,8 +358,8 @@ bind(CMD .. " + bracketleft", function() apex.key("ALT", "Left") end) -- back
 bind(CMD .. " + bracketright", function() apex.key("ALT", "Right") end) -- forward
 
 -- Mac text navigation.
-bind(CMD .. " + Left", function() apex.key("", "Home") end)
-bind(CMD .. " + Right", function() apex.key("", "End") end)
+bind(CMD .. " + Left", or_switcher("prev", function() apex.key("", "Home") end))
+bind(CMD .. " + Right", or_switcher("next", function() apex.key("", "End") end))
 bind(CMD .. " + Up", function() apex.key("CTRL", "Home") end)
 bind(CMD .. " + Down", function() apex.key("CTRL", "End") end)
 bind(CMD .. " + SHIFT + Left", function() apex.key("SHIFT", "Home") end)
@@ -321,11 +372,16 @@ bind("ALT + SHIFT + Right", function() apex.key("CTRL SHIFT", "Right") end, { re
 bind("ALT + BackSpace", function() apex.key("CTRL", "BackSpace") end, { repeating = true })
 
 -- Apps and windows.
-bind(CMD .. " + Q", function() apex.quit_app() end)
+bind(CMD .. " + Q", or_switcher("quit", function() apex.quit_app() end))
 bind(CMD .. " + W", function() apex.close() end)
 bind(CMD .. " + M", function() apex.minimize() end)
-bind(CMD .. " + H", function() apex.hide_app() end)
-bind(CMD .. " + Tab", hl.dsp.focus({ last = true }))
+bind(CMD .. " + H", or_switcher("hide", function() apex.hide_app() end))
+bind(CMD .. " + Tab", function() switcher("next") end, { repeating = true })
+bind(CMD .. " + SHIFT + Tab", function() switcher("prev") end, { repeating = true })
+bind(CMD .. " + Escape", function() switcher("cancel") end)
+-- transparent: Hyprland otherwise skips a release bind when another key (Tab) was pressed meanwhile.
+bind(CMD .. " + Super_L", function() switcher("commit") end, { release = true, transparent = true })
+bind(CMD .. " + Super_R", function() switcher("commit") end, { release = true, transparent = true })
 bind(CMD .. " + grave", function() apex.cycle_app() end)
 bind(CMD .. " + CTRL + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 bind(CMD .. " + CTRL + T", function() apex.toggle_tiling() end)
@@ -364,12 +420,14 @@ bind(CMD .. " + SHIFT + Q", hl.dsp.exec_cmd(IPC .. "session logout"))
 -- Screenshots, saved to ~/Pictures/Screenshots and copied to the clipboard.
 bind(CMD .. " + SHIFT + 3", hl.dsp.exec_cmd("apex-screenshot screen"))
 bind(CMD .. " + SHIFT + 4", hl.dsp.exec_cmd("apex-screenshot area"))
-bind(CMD .. " + SHIFT + 5", hl.dsp.exec_cmd("apex-screenshot window"))
+bind(CMD .. " + SHIFT + 5", hl.dsp.exec_cmd(IPC .. "capture toggle"))   -- screenshot & recording toolbar
+bind(CMD .. " + CTRL + Escape", hl.dsp.exec_cmd("apex-record stop"))
 
 -- AI: Ask (about the selected text, if any), ask about a screenshot, dictation, coding agent here.
 bind(CMD .. " + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight ask"))
 bind(CMD .. " + SHIFT + 6", hl.dsp.exec_cmd("apex-screenshot ask"))
 bind(CMD .. " + CTRL + D", hl.dsp.exec_cmd("apex-dictate"))
+bind(CMD .. " + CTRL + V", hl.dsp.exec_cmd("apex-dictate --command"))   -- voice command
 bind(CMD .. " + CTRL + A", hl.dsp.exec_cmd("apex-agent --here"))
 
 -- Mouse: Cmd+drag moves, Cmd+right-drag resizes.
@@ -396,6 +454,8 @@ hl.gesture({ fingers = 3, direction = "up", action = function() hl.exec_cmd(IPC 
 ------------------------------------------------------------------- autostart
 hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+	-- App menus for the menu bar: must be up before apps start, so Qt apps export their menus.
+	hl.exec_cmd("apex-appmenu daemon")
 	-- GTK apps follow the appearance chosen in setup ("auto": dark from 19:00 to 07:00, set at login).
 	local hour = tonumber(os.date("%H"))
 	local light = prefs.appearance == "light" or (prefs.appearance == "auto" and hour >= 7 and hour < 19)
@@ -406,4 +466,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("apex-agent import-keys")
+	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.
+	hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
 end)

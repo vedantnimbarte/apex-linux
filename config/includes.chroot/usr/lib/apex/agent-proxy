@@ -1,0 +1,142 @@
+#!/usr/bin/python3
+"""Network allowlist for sandboxed coding agents (apex-agent --sandbox, System Settings > AI).
+The sandbox has its own network namespace with nothing but loopback; this relays its HTTP(S) proxy
+traffic through a Unix socket to the outside, and only to allowed hosts.
+  agent-proxy serve SOCKET ALLOWFILE   outside: HTTP CONNECT/plain proxy on SOCKET, allowlist from ALLOWFILE
+  agent-proxy forward SOCKET PORT      inside: 127.0.0.1:PORT -> SOCKET
+Allowlist lines: a host (example.com, also matches subdomains) or *; # starts a comment."""
+import asyncio
+import os
+import sys
+
+DEFAULT_ALLOW = """# Hosts sandboxed coding agents may reach (System Settings > AI > Network: Allowlist only).
+# One per line; a name also allows its subdomains. Edit freely.
+anthropic.com
+claude.ai
+claude.com
+openai.com
+chatgpt.com
+googleapis.com
+accounts.google.com
+opencode.ai
+models.dev
+github.com
+githubusercontent.com
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org
+crates.io
+proxy.golang.org
+sum.golang.org
+rubygems.org
+deb.debian.org
+"""
+
+
+def load_allow(path):
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(DEFAULT_ALLOW)
+    hosts = []
+    for line in open(path):
+        line = line.split("#", 1)[0].strip().lower()
+        if line:
+            hosts.append(line.lstrip("*."))
+    return hosts
+
+
+def allowed(host, allow):
+    host = host.lower().rstrip(".")
+    return "" in allow or any(host == a or host.endswith("." + a) for a in allow)
+
+
+async def pipe(r, w):
+    try:
+        while data := await r.read(65536):
+            w.write(data)
+            await w.drain()
+    except (ConnectionError, asyncio.IncompleteReadError):
+        pass
+    finally:
+        w.close()
+
+
+async def serve_client(reader, writer, allow, log):
+    try:
+        head = await reader.readuntil(b"\r\n\r\n")
+    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        writer.close()
+        return
+    first = head.split(b"\r\n", 1)[0].decode("latin-1")
+    parts = first.split()
+    if len(parts) < 3:
+        writer.close()
+        return
+    method, target = parts[0], parts[1]
+    if method == "CONNECT":
+        host, _, port = target.rpartition(":")
+        port = int(port or 443)
+    else:     # plain HTTP: absolute URL
+        rest = target.split("://", 1)[-1]
+        hostport = rest.split("/", 1)[0]
+        host, _, port = hostport.partition(":")
+        port = int(port or 80)
+        path = "/" + rest.split("/", 1)[1] if "/" in rest else "/"
+        head = head.replace(target.encode(), path.encode(), 1)
+    host = host.strip("[]")
+    if not allowed(host, allow):
+        log.write(f"blocked {host}\n")
+        log.flush()
+        writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n"
+                     b"Blocked by Apex: this host is not on the agent network allowlist (~/.config/apex/agent-allow.txt).\n")
+        await writer.drain()
+        writer.close()
+        return
+    try:
+        ur, uw = await asyncio.open_connection(host, port)
+    except OSError:
+        writer.write(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        writer.close()
+        return
+    if method == "CONNECT":
+        writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+        await writer.drain()
+    else:
+        uw.write(head)
+        await uw.drain()
+    await asyncio.gather(pipe(reader, uw), pipe(ur, writer))
+
+
+async def serve(sock, allowfile):
+    allow = load_allow(allowfile)
+    log = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "apex-agent-proxy.log"), "a")
+    if os.path.exists(sock):
+        os.unlink(sock)
+    server = await asyncio.start_unix_server(lambda r, w: serve_client(r, w, allow, log), path=sock)
+    async with server:
+        await server.serve_forever()
+
+
+async def forward(sock, port):
+    async def relay(reader, writer):
+        try:
+            ur, uw = await asyncio.open_unix_connection(sock)
+        except OSError:
+            writer.close()
+            return
+        await asyncio.gather(pipe(reader, uw), pipe(ur, writer))
+    server = await asyncio.start_server(relay, "127.0.0.1", port)
+    async with server:
+        await server.serve_forever()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "serve":
+        asyncio.run(serve(sys.argv[2], sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "forward":
+        asyncio.run(forward(sys.argv[2], int(sys.argv[3])))
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
