@@ -2,39 +2,121 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import Quickshell
+import Quickshell.Io
 import "ui"
 
+// Themes (colours, window style and wallpapers for the shell, windows and apps), and the wallpaper.
 Page {
+    id: page
     title: "Appearance"
 
-    readonly property var accents: [["#0a84ff", "Blue"], ["#bf5af2", "Purple"], ["#ff375f", "Pink"], ["#ff453a", "Red"],
-                                    ["#ff9f0a", "Orange"], ["#ffd60a", "Yellow"], ["#30d158", "Green"], ["#8e8e93", "Graphite"]]
-    readonly property var wallpapers: [["default", "Apex"], ["dawn", "Dawn"], ["graphite", "Graphite"]]
+    property var themes: []          // apex-theme list --json
+    property string status: ""
+    readonly property string chosen: Theme.prefs.theme || Theme.themeId
+    function reload() { lister.running = true }
+    Component.onCompleted: reload()
 
-    Group {
-        SRow {
-            label: "Appearance"
-            detail: "Auto is dark from 7 PM to 7 AM."
-            Segmented {
-                options: [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]]
-                value: Theme.prefs.appearance
-                onPicked: v => Theme.set("appearance", v)
+    Process {
+        id: lister
+        command: ["apex-theme", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { page.themes = JSON.parse(text) } catch (e) {} } }
+    }
+    Process {
+        id: installer
+        property string url
+        command: ["apex-theme", "install", url]
+        stdout: StdioCollector { onStreamFinished: if (text.trim()) page.status = text.trim() }
+        stderr: StdioCollector { onStreamFinished: if (text.trim()) page.status = text.trim().replace(/^apex-theme: /, "") }
+        onExited: code => { if (code === 0) { urlField.text = ""; page.reload() } }
+    }
+    Process { id: remover; onExited: page.reload() }
+
+    // Theme preview: its wallpaper, a mini window in its colours, and its palette.
+    component Card: Column {
+        id: card
+        required property string tid
+        required property string name
+        property var colors: ({})
+        property string picture: ""
+        property bool removable: false
+        spacing: 5
+        Rectangle {
+            width: 158; height: 98; radius: Theme.r(10); clip: true
+            color: card.colors.background ?? "black"
+            border { width: page.chosen === card.tid ? 3 : 1; color: page.chosen === card.tid ? Theme.accent : Theme.stroke }
+            Image {
+                anchors { fill: parent; margins: parent.border.width }
+                visible: card.picture !== ""
+                source: card.picture ? "file://" + card.picture : ""
+                sourceSize: Qt.size(316, 196)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+            Rectangle {      // mini window
+                x: 22; y: 20; width: 86; height: 52; radius: 6
+                color: card.colors.surface ?? "#2c2c2e"
+                border.color: card.colors.muted ?? "transparent"
+                Rectangle { x: 8; y: 9; width: 38; height: 6; radius: 3; color: card.colors.accent ?? "#0a84ff" }
+                Rectangle { x: 8; y: 21; width: 62; height: 4; radius: 2; color: card.colors.foreground ?? "white"; opacity: 0.6 }
+                Rectangle { x: 8; y: 30; width: 48; height: 4; radius: 2; color: card.colors.foreground ?? "white"; opacity: 0.35 }
+            }
+            Row {           // palette
+                anchors { right: parent.right; bottom: parent.bottom; margins: 8 }
+                spacing: 3
+                Repeater {
+                    model: ["red", "yellow", "green", "blue", "magenta"]
+                    delegate: Rectangle { required property string modelData; width: 9; height: 9; radius: 4.5; color: card.colors[modelData] ?? "gray" }
+                }
+            }
+            MouseArea { anchors.fill: parent; onClicked: Theme.set("theme", card.tid) }
+        }
+        Row {
+            spacing: 6
+            Text { text: card.name; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
+            Text {
+                visible: card.removable
+                text: "Remove"
+                color: Theme.red
+                font { family: Theme.font; pixelSize: 11 }
+                MouseArea { anchors.fill: parent; onClicked: { remover.command = ["apex-theme", "remove", card.tid]; remover.running = true } }
             }
         }
-        SRow {
-            label: "Accent colour"
-            Row {
-                spacing: 7
-                Repeater {
-                    model: accents
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: 18; height: 18; radius: 9
-                        color: modelData[0]
-                        border { width: String(Theme.accent) === modelData[0] ? 2 : 0; color: Theme.text }
-                        MouseArea { anchors.fill: parent; onClicked: Theme.set("accent", modelData[0]) }
-                    }
+    }
+
+    Header { text: "Theme" }
+    Group {
+        Flow {
+            Layout.fillWidth: true
+            Layout.margins: 14
+            spacing: 14
+            Card {      // Auto: Apex Light by day, Apex Dark at night
+                tid: "auto"; name: "Auto"
+                colors: { const d = page.themes.find(t => t.id === "apex-dark"); return d ? d.colors : {} }
+                picture: { const l = page.themes.find(t => t.id === "apex-light"); return l?.wallpapers[0] ?? "" }
+            }
+            Repeater {
+                model: page.themes
+                delegate: Card {
+                    required property var modelData
+                    tid: modelData.id; name: modelData.name; colors: modelData.colors
+                    picture: modelData.wallpapers[0] ?? ""; removable: modelData.user
                 }
+            }
+        }
+    }
+    Caption { text: "A theme sets the colours, corners, gaps and blur of the desktop and windows, and colours the terminal, GTK apps, Neovim, btop, VS Code and Zed. Auto uses Apex Light by day and Apex Dark from 7 PM. Pick one quickly with ⌃⇧⌘Space." }
+
+    Header { text: "More Themes" }
+    Group {
+        SRow {
+            label: "Install from a git repository"
+            detail: page.status || "A repository with theme.json at the top (see /usr/share/apex/themes/README.md)."
+            Field { id: urlField; implicitWidth: 260; placeholder: "https://github.com/…"; onAccepted: install.clicked() }
+            Button {
+                id: install
+                text: installer.running ? "Installing…" : "Install"
+                enabled: !installer.running && urlField.text.trim() !== ""
+                onClicked: { page.status = ""; installer.url = urlField.text.trim(); installer.running = true }
             }
         }
     }
@@ -46,40 +128,38 @@ Page {
             Layout.margins: 14
             spacing: 12
             Repeater {
-                model: wallpapers
-                delegate: Column {
-                    required property var modelData
-                    spacing: 4
-                    Rectangle {
-                        width: 150; height: 92; radius: 8
-                        color: "transparent"
-                        border { width: Theme.prefs.wallpaper === modelData[0] ? 3 : 0; color: Theme.accent }
-                        Image {
-                            anchors { fill: parent; margins: 3 }
-                            source: Theme.shareUrl + "/wallpapers/" + modelData[0] + ".jpg"
-                            sourceSize: Qt.size(300, 184)
-                            fillMode: Image.PreserveAspectCrop
-                        }
-                        MouseArea { anchors.fill: parent; onClicked: Theme.set("wallpaper", modelData[0]) }
+                model: Theme.themeWallpapers
+                delegate: Rectangle {
+                    required property string modelData
+                    width: 150; height: 92; radius: Theme.r(8)
+                    color: "transparent"
+                    border { width: Theme.prefs.wallpaper === modelData ? 3 : 0; color: Theme.accent }
+                    Image {
+                        anchors { fill: parent; margins: 3 }
+                        source: "file://" + parent.modelData
+                        sourceSize: Qt.size(300, 184)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
                     }
-                    Text { text: modelData[1]; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                    MouseArea { anchors.fill: parent; onClicked: Theme.set("wallpaper", parent.modelData) }
                 }
             }
             Column {
+                readonly property bool own: Theme.prefs.wallpaper.startsWith("/") && !Theme.themeWallpapers.includes(Theme.prefs.wallpaper)
                 spacing: 4
                 Rectangle {
-                    width: 150; height: 92; radius: 8
+                    width: 150; height: 92; radius: Theme.r(8)
                     color: Theme.hover
-                    border { width: Theme.prefs.wallpaper.startsWith("/") ? 3 : 0; color: Theme.accent }
+                    border { width: parent.own ? 3 : 0; color: Theme.accent }
                     Image {
-                        visible: Theme.prefs.wallpaper.startsWith("/")
+                        visible: parent.parent.own
                         anchors { fill: parent; margins: 3 }
                         source: visible ? "file://" + Theme.prefs.wallpaper : ""
                         sourceSize: Qt.size(300, 184)
                         fillMode: Image.PreserveAspectCrop
                     }
                     Text {
-                        visible: !Theme.prefs.wallpaper.startsWith("/")
+                        visible: !parent.parent.own
                         anchors.centerIn: parent
                         text: "Choose…"
                         color: Theme.text
@@ -87,7 +167,7 @@ Page {
                     }
                     MouseArea { anchors.fill: parent; onClicked: picker.open() }
                 }
-                Text { text: "Your picture"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Text { text: "Your picture (kept when you change theme)"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             }
         }
     }

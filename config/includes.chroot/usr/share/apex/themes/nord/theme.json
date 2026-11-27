@@ -1,0 +1,47 @@
+{
+  "name": "Nord",
+  "dark": true,
+  "colors": {
+    "background": "#2e3440",
+    "surface": "#3b4252",
+    "foreground": "#eceff4",
+    "muted": "#4c566a",
+    "accent": "#88c0d0",
+    "red": "#bf616a",
+    "green": "#a3be8c",
+    "yellow": "#ebcb8b",
+    "orange": "#d08770",
+    "blue": "#81a1c1",
+    "magenta": "#b48ead",
+    "cyan": "#8fbcbb"
+  },
+  "terminal": [
+    "#3b4252",
+    "#bf616a",
+    "#a3be8c",
+    "#ebcb8b",
+    "#81a1c1",
+    "#b48ead",
+    "#88c0d0",
+    "#e5e9f0",
+    "#4c566a",
+    "#bf616a",
+    "#a3be8c",
+    "#ebcb8b",
+    "#81a1c1",
+    "#b48ead",
+    "#8fbcbb",
+    "#eceff4"
+  ],
+  "style": {
+    "radius": 10,
+    "gapsIn": 4,
+    "gapsOut": 8,
+    "border": 2,
+    "glass": true,
+    "shadow": true,
+    "font": "Inter",
+    "monoFont": "JetBrains Mono",
+    "icons": "Papirus-Dark"
+  }
+}

@@ -35,7 +35,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: 320
         height: col.implicitHeight + 40
-        radius: 14
+        radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
 
@@ -76,7 +76,7 @@ PanelWindow {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 30
-                radius: 7
+                radius: Theme.r(7)
                 color: Qt.rgba(0, 0, 0, 0.3)
                 border.color: pw.activeFocus ? Theme.accent : Theme.stroke
                 TextInput {

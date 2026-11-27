@@ -1,0 +1,117 @@
+"""Checks apex-theme: bundled themes load, apply writes every target, user choices are respected.
+Run: python3 tests/test_theme.py"""
+import json
+import os
+import tempfile
+from importlib.machinery import SourceFileLoader
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "../config/includes.chroot")
+t = SourceFileLoader("apex_theme", os.path.join(ROOT, "usr/bin/apex-theme")).load_module()
+
+home = tempfile.mkdtemp()
+t.HOME = home
+t.SYSTEM = os.path.realpath(os.path.join(ROOT, "usr/share/apex/themes"))
+t.USER = os.path.join(home, ".local/share/apex/themes")
+t.CONF = os.path.join(home, ".config/apex")
+t.SETTINGS = os.path.join(t.CONF, "settings.json")
+t.CURRENT = os.path.join(t.CONF, "theme.json")
+calls = []
+t.run = lambda *cmd: calls.append(list(cmd))
+
+
+def settings(d):
+    os.makedirs(t.CONF, exist_ok=True)
+    with open(t.SETTINGS, "w") as f:
+        json.dump(d, f)
+
+
+def read(p):
+    with open(os.path.join(home, p)) as f:
+        return f.read()
+
+
+# Every bundled theme is valid and has a wallpaper.
+themes = t.all_themes()
+assert [x["id"] for x in themes][:2] == ["apex-dark", "apex-light"] and len(themes) == 8, [x["id"] for x in themes]
+assert all(x["wallpapers"] for x in themes if not x["id"].startswith("apex-")), "theme without wallpaper"
+
+# Old settings (appearance) map to themes; auto follows the clock.
+assert t.chosen({"appearance": "light"}) == "apex-light" and t.chosen({}) == "apex-dark"
+assert t.resolve("auto") in ("apex-light", "apex-dark") and t.resolve("nope") == "apex-dark"
+
+# Bad values never reach config files.
+try:
+    t.validate({"colors": {"background": "red;}"}}, "/x")
+    raise AssertionError("invalid colour accepted")
+except ValueError:
+    pass
+v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "style": {"font": "x\"; rm", "radius": 999}}, "/x")
+assert v["style"]["font"] == "Inter" and v["style"]["radius"] == 32 and len(v["terminal"]) == 16
+
+# Apply: shell, Hyprland, kitty, GTK, Neovim, btop, VS Code and Zed.
+os.makedirs(os.path.join(home, ".var/app/com.visualstudio.code"))
+os.makedirs(os.path.join(home, ".var/app/dev.zed.Zed/config/zed"))
+with open(os.path.join(home, ".var/app/dev.zed.Zed/config/zed/settings.json"), "w") as f:
+    f.write('// Zed settings\n{\n  "ui_font_size": 16, // big\n  "url": "https://x//y",\n}\n')
+settings({"theme": "nord", "wallpaper": "default"})
+t.apply()
+cur = json.loads(read(".config/apex/theme.json"))
+assert cur["id"] == "nord" and cur["colors"]["accent"] == "#88c0d0"
+assert "radius = 10" in read(".config/apex/theme.lua") and "rgba(88c0d0ff)" in read(".config/apex/theme.lua")
+assert "background #2e3440" in read(".config/kitty/apex-colors.conf")
+assert "@define-color accent_bg_color #88c0d0;" in read(".config/gtk-4.0/apex-theme.css")
+assert read(".config/gtk-3.0/gtk.css").startswith('@import url("apex-theme.css");')
+assert 'vim.g.colors_name = "apex"' in read(".config/apex/theme/nvim.lua")
+assert 'color_theme = "apex"' in read(".config/btop/btop.conf")
+vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))
+assert vs["workbench.colorCustomizations"]["editor.background"] == "#2e3440" and vs["apex.theme"] == "nord"
+zs = read(".var/app/dev.zed.Zed/config/zed/settings.json")
+assert '"theme": "Apex"' in zs and "// big" in zs and t.jsonc(zs)["url"] == "https://x//y"
+assert any(c[:3] == ["apex-settings", "set", "wallpaper"] and "/nord/" in c[3] for c in calls), calls
+
+# Switching back to Apex Dark: stock VS Code look, wallpaper follows; your own picture would stay.
+calls.clear()
+settings({"theme": "apex-dark", "wallpaper": os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")})
+t.apply()
+vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))
+assert "workbench.colorCustomizations" not in vs and vs["workbench.colorTheme"] == "Default Dark Modern"
+assert any(c[:3] == ["apex-settings", "set", "wallpaper"] and c[3].endswith("/default.jpg") for c in calls), calls
+calls.clear()
+settings({"theme": "gruvbox", "wallpaper": "/home/me/Pictures/cat.jpg"})
+t.apply()
+assert not any(c[:3] == ["apex-settings", "set", "wallpaper"] for c in calls), calls
+
+# Apps with their own colour choices are left alone.
+with open(os.path.join(home, ".var/app/com.visualstudio.code/config/Code/User/settings.json"), "w") as f:
+    json.dump({"workbench.colorTheme": "Dracula"}, f)
+settings({"theme": "tokyo-night"})
+t.apply()
+assert json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json")) == {"workbench.colorTheme": "Dracula"}
+# The lock screen link points at the wallpaper (and can be moved).
+pic = os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")
+t.lock_wallpaper(os.path.join(t.SYSTEM, "gruvbox/wallpapers/1.jpg"))
+t.lock_wallpaper(pic)
+assert os.path.realpath(os.path.join(t.CONF, "lock-wallpaper")) == os.path.realpath(pic)
+
+# Installing from a repository keeps only theme.json and pictures.
+import shutil
+import types
+repo = tempfile.mkdtemp()
+with open(os.path.join(repo, "theme.json"), "w") as f:
+    json.dump({"name": "Dracula", "colors": dict.fromkeys(t.COLORS, "#282a36"), "wallpapers": ["/etc/passwd"]}, f)
+os.makedirs(os.path.join(repo, "wallpapers"))
+open(os.path.join(repo, "wallpapers", "a.png"), "wb").write(b"png")
+open(os.path.join(repo, "install.sh"), "w").write("rm -rf ~")
+real_run = t.subprocess.run
+t.subprocess.run = lambda cmd, **kw: (shutil.copytree(repo, cmd[-1]), types.SimpleNamespace(returncode=0, stderr=""))[1]
+d = t.install("https://github.com/someone/apex-theme-dracula")
+t.subprocess.run = real_run
+assert d["id"] == "dracula" and d["user"] and [os.path.basename(w) for w in d["wallpapers"]] == ["a.png"], d
+assert sorted(os.listdir(os.path.join(t.USER, "dracula"))) == ["theme.json", "wallpapers"]
+try:
+    t.install("file:///etc")
+    raise AssertionError("non-https URL accepted")
+except ValueError:
+    pass
+print("theme ok")

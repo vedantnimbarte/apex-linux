@@ -1,0 +1,47 @@
+{
+  "name": "Catppuccin Mocha",
+  "dark": true,
+  "colors": {
+    "background": "#1e1e2e",
+    "surface": "#313244",
+    "foreground": "#cdd6f4",
+    "muted": "#6c7086",
+    "accent": "#cba6f7",
+    "red": "#f38ba8",
+    "green": "#a6e3a1",
+    "yellow": "#f9e2af",
+    "orange": "#fab387",
+    "blue": "#89b4fa",
+    "magenta": "#f5c2e7",
+    "cyan": "#94e2d5"
+  },
+  "terminal": [
+    "#45475a",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#bac2de",
+    "#585b70",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#a6adc8"
+  ],
+  "style": {
+    "radius": 16,
+    "gapsIn": 6,
+    "gapsOut": 12,
+    "border": 2,
+    "glass": true,
+    "shadow": true,
+    "font": "Inter",
+    "monoFont": "JetBrains Mono",
+    "icons": "Papirus-Dark"
+  }
+}

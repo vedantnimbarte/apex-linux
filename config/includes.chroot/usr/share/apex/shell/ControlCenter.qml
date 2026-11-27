@@ -118,7 +118,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.detail === "wifi"
             implicitHeight: wifiList.implicitHeight + 12
-            radius: 12
+            radius: Theme.r(12)
             color: Theme.tile
             ColumnLayout {
                 id: wifiList
@@ -134,7 +134,7 @@ Popover {
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: 28
-                            radius: 6
+                            radius: Theme.r(6)
                             color: netMouse.containsMouse ? Theme.hover : "transparent"
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -172,7 +172,7 @@ Popover {
                             Layout.fillWidth: true
                             visible: cc.askPsk === netRow.modelData
                             implicitHeight: 28
-                            radius: 6
+                            radius: Theme.r(6)
                             color: Qt.rgba(0, 0, 0, 0.25)
                             TextInput {
                                 id: psk
@@ -202,7 +202,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.detail === "bt"
             implicitHeight: btList.implicitHeight + 12
-            radius: 12
+            radius: Theme.r(12)
             color: Theme.tile
             ColumnLayout {
                 id: btList
@@ -221,7 +221,7 @@ Popover {
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: 28
-                        radius: 6
+                        radius: Theme.r(6)
                         color: btMouse.containsMouse ? Theme.hover : "transparent"
                         RowLayout {
                             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -299,7 +299,7 @@ Popover {
                     visible: modelData[1] !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
                     Layout.fillWidth: true
                     implicitHeight: 26
-                    radius: 8
+                    radius: Theme.r(8)
                     color: PowerProfiles.profile === modelData[1] ? Theme.accent : Theme.tile
                     Text {
                         anchors.centerIn: parent
@@ -317,13 +317,13 @@ Popover {
             Layout.fillWidth: true
             visible: cc.player !== null
             implicitHeight: 60
-            radius: 12
+            radius: Theme.r(12)
             color: Theme.tile
             RowLayout {
                 anchors { fill: parent; margins: 8 }
                 spacing: 10
                 ClippingRectangle {
-                    implicitWidth: 44; implicitHeight: 44; radius: 8
+                    implicitWidth: 44; implicitHeight: 44; radius: Theme.r(8)
                     color: Theme.hover
                     Image { anchors.fill: parent; source: cc.player?.trackArtUrl ?? ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(88, 88) }
                 }

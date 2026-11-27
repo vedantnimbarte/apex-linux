@@ -16,15 +16,16 @@ and two Quickshell apps: System Settings and the App Store.
 | Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). See `shortcuts.txt` |
-| System Settings | Wi-Fi, Bluetooth, Phone, Appearance, Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
+| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and wallpaper for the shell and windows, and colours kitty, GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
+| System Settings | Wi-Fi, Bluetooth, Phone, Appearance (themes, wallpaper), Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
 | Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
-| First start | Setup Assistant: time zone, Wi-Fi, account, light/dark/auto + accent + wallpaper, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
+| First start | Setup Assistant: time zone, Wi-Fi, account, theme, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
 | AI | Spotlight **Ask** (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); **voice commands** Cmd+Ctrl+V ("open Firefox", "dark mode", "volume 30", or any question); **search by meaning** in Spotlight (local embeddings, `apex-index`); AI menu in the menu bar (GPU/VRAM, loaded models, running agents with memory use and Stop, sessions with Undo) |
 | Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible; network full, allowlist-only via a filtering proxy, or none), `--yolo`; each session runs in a systemd scope with memory/CPU limits; agents get **`apex-mcp`** (MCP tools for windows, settings, notifications, screenshots, clipboard, installs, snapshots) and read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) |
-| Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal colours follow light/dark and the accent; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
+| Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal and editor colours follow the theme; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
 | Updates | Daily check, count in the Apex menu. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
 | Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Apex menu ("Switch to Desktop" in Steam returns) |
@@ -37,7 +38,8 @@ and two Quickshell apps: System Settings and the App Store.
 ```
 build.sh                  build the ISO (run as root in Debian/WSL2)
 test-vm.ps1               boot it in QEMU on Windows
-assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme)
+assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme),
+                          render-themes.py (wallpapers for bundled themes)
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (apex-voice)
@@ -103,7 +105,9 @@ hardware reboots normally.
 - System Settings, or `apex-settings set KEY VALUE` / `apex-settings get`: everything lives in
   `~/.config/apex/settings.json` (the shell updates live). `settings.lua` is generated from it for Hyprland.
   The keys are listed in `/usr/share/apex/agents/AGENTS.md`.
-- `~/.config/apex/wallpaper.jpg` replaces the wallpaper (or pick any picture in Settings > Appearance).
+- `~/.config/apex/wallpaper.jpg` replaces the theme's wallpaper (or pick any picture in Settings > Appearance;
+  your own picture stays when you change theme).
+- Themes don't recolour Qt apps other than Apex's own, and GTK apps pick up a new theme when reopened.
 - `~/.config/apex/agent-allow.txt` hosts sandboxed agents may reach (network: allowlist).
 
 ## Known limits

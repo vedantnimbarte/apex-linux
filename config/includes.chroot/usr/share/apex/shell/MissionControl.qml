@@ -100,7 +100,7 @@ PanelWindow {
                     id: thumb
                     width: parent.width
                     height: mc.height * card.k
-                    radius: 8
+                    radius: Theme.r(8)
                     clip: true
                     color: Qt.rgba(0.1, 0.1, 0.12, 0.9)
                     border { width: card.current || drop.containsDrag ? 2 : 1; color: card.current || drop.containsDrag ? Theme.accent : Theme.stroke }
@@ -142,7 +142,7 @@ PanelWindow {
         Rectangle {
             width: 60
             height: mc.height * (180 / Math.max(1, mc.width))
-            radius: 8
+            radius: Theme.r(8)
             color: plus.containsMouse ? Theme.hover : Theme.tile
             border.color: Theme.stroke
             Text { anchors.centerIn: parent; text: "+"; color: Theme.text; font.pixelSize: 26 }
@@ -186,7 +186,7 @@ PanelWindow {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: 10
+                    radius: Theme.r(10)
                     color: "transparent"
                     border { width: win.hovered ? 3 : 0; color: Theme.accent }
                     ScreencopyView {
@@ -201,7 +201,7 @@ PanelWindow {
                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 8 }
                     width: Math.min(title.implicitWidth + 20, 320)
                     height: 24
-                    radius: 7
+                    radius: Theme.r(7)
                     color: Theme.panel
                     Text {
                         id: title

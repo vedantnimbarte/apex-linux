@@ -10,7 +10,7 @@ Rectangle {
     signal clicked()
     implicitWidth: label.implicitWidth + 24
     implicitHeight: 26
-    radius: 6
+    radius: Theme.r(6)
     opacity: enabled ? 1 : 0.4
     color: primary ? (mouse.pressed ? Qt.darker(Theme.accent, 1.2) : Theme.accent)
                    : (mouse.pressed ? Theme.track : (Theme.dark ? Qt.rgba(1, 1, 1, 0.12) : "white"))
@@ -19,7 +19,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         text: b.text
-        color: b.primary ? "white" : b.destructive ? Theme.red : Theme.text
+        color: b.primary ? Theme.onAccent : b.destructive ? Theme.red : Theme.text
         font { family: Theme.font; pixelSize: 12; weight: b.primary ? Font.DemiBold : Font.Normal }
     }
     MouseArea { id: mouse; anchors.fill: parent; enabled: b.enabled; onClicked: b.clicked() }

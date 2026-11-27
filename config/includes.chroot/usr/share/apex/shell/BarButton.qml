@@ -18,7 +18,7 @@ Item {
 
     Rectangle {
         anchors { fill: parent; topMargin: 3; bottomMargin: 3 }
-        radius: 6
+        radius: Theme.r(6)
         color: btn.highlighted ? Theme.hover : "transparent"
     }
     Row {

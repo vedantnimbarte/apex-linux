@@ -6,7 +6,7 @@ Rectangle {
     default property alias rows: col.data
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight
-    radius: 10
+    radius: Theme.r(10)
     color: Theme.group
     border.color: Theme.stroke
     ColumnLayout {

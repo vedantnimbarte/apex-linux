@@ -69,7 +69,7 @@ PanelWindow {
         y: menu.boxY
         width: Math.max(230, list.implicitWidth + 10)
         height: list.implicitHeight + 10
-        radius: 10
+        radius: Theme.r(10)
         color: Theme.panel
         border.color: Theme.stroke
         Keys.onEscapePressed: menu.visible = false
@@ -102,7 +102,7 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         visible: !row.sep
-                        radius: 5
+                        radius: Theme.r(5)
                         color: mouse.containsMouse && row.on ? Theme.accent : "transparent"
                     }
                     Text {

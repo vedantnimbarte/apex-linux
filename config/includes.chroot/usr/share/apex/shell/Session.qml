@@ -60,7 +60,7 @@ Singleton {
             anchors.centerIn: parent
             width: 300
             height: box.implicitHeight + 36
-            radius: 14
+            radius: Theme.r(14)
             color: Theme.panel
             border.color: Theme.stroke
             focus: true

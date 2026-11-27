@@ -86,7 +86,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: row.width + 28
         height: 148
-        radius: 22
+        radius: Theme.r(22)
         color: Theme.panel
         border.color: Theme.stroke
 
@@ -104,7 +104,7 @@ PanelWindow {
                     width: 108; height: 108
                     Rectangle {
                         anchors.fill: parent
-                        radius: 16
+                        radius: Theme.r(16)
                         color: cell.index === sw.index ? Theme.hover : "transparent"
                         border.color: cell.index === sw.index ? Theme.stroke : "transparent"
                     }

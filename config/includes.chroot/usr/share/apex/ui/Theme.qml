@@ -9,24 +9,31 @@ import Quickshell.Io
 Singleton {
     id: theme
 
-    SystemClock { id: clock; precision: SystemClock.Hours }
-    readonly property bool dark: prefs.appearance === "light" ? false
-                                : prefs.appearance === "auto" ? (clock.hours >= 19 || clock.hours < 7) : true
+    // Current theme (~/.config/apex/theme.json, written by apex-theme).
+    readonly property var c: look.colors
+    readonly property bool dark: look.dark
+    readonly property string themeId: look.id
+    readonly property var themeWallpapers: look.wallpapers
+    function a(color, alpha) { const q = Qt.lighter(color, 1.0); return Qt.rgba(q.r, q.g, q.b, alpha) }
 
-    readonly property color text: dark ? "#f5f5f7" : "#1d1d1f"
-    readonly property color textDim: dark ? Qt.rgba(0.96, 0.96, 0.97, 0.55) : Qt.rgba(0.11, 0.11, 0.12, 0.55)
-    readonly property color accent: prefs.accent
-    readonly property color red: "#ff453a"
-    readonly property color green: "#30d158"
-    readonly property color window: dark ? "#1e1e20" : "#f5f5f7"
-    readonly property color sidebar: dark ? Qt.rgba(0.17, 0.17, 0.18, 0.86) : Qt.rgba(0.91, 0.91, 0.92, 0.86)
-    readonly property color group: dark ? Qt.rgba(1, 1, 1, 0.05) : "#ffffff"
-    readonly property color field: dark ? Qt.rgba(1, 1, 1, 0.08) : "#ffffff"
-    readonly property color track: dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
-    readonly property color hover: dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06)
-    readonly property color stroke: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.10)
+    readonly property color text: c.foreground
+    readonly property color textDim: a(c.foreground, 0.55)
+    readonly property color accent: c.accent
+    // Text/icons on an accent fill: white on deep accents, the theme's background on pastel ones.
+    readonly property color onAccent: lum(c.accent) > 0.55 ? c.background : "white"
+    function lum(color) { const q = Qt.lighter(color, 1.0); return 0.299 * q.r + 0.587 * q.g + 0.114 * q.b }
+    readonly property color red: c.red
+    readonly property color green: c.green
+    readonly property color window: c.background
+    readonly property color sidebar: a(c.surface, 0.86)
+    readonly property color group: dark ? a(c.foreground, 0.05) : Qt.lighter(c.surface, 1.03)
+    readonly property color field: dark ? a(c.foreground, 0.08) : Qt.lighter(c.surface, 1.03)
+    readonly property color track: a(c.foreground, dark ? 0.16 : 0.12)
+    readonly property color hover: a(c.foreground, dark ? 0.08 : 0.06)
+    readonly property color stroke: a(c.foreground, 0.10)
 
-    readonly property string font: "Inter"
+    readonly property string font: look.style.font ?? "Inter"
+    function r(n) { return Math.round(n * (look.style.radius ?? 12) / 12) }
     readonly property string share: "/usr/share/apex"
     readonly property string shareUrl: "file:///usr/share/apex"
     readonly property string home: Quickshell.env("HOME")
@@ -48,13 +55,27 @@ Singleton {
     function terminal(title, cmd) { Quickshell.execDetached(["kitty", "--title", title, "sh", "-c", cmd + '; echo; read -rp "Press Enter to close." _']) }
 
     FileView {
+        path: theme.home + "/.config/apex/theme.json"
+        watchChanges: true
+        onFileChanged: reload()
+        JsonAdapter {
+            id: look
+            property string id: "apex-dark"
+            property bool dark: true
+            property var wallpapers: []
+            property var colors: ({ background: "#1c1c1e", surface: "#2c2c2e", foreground: "#f5f5f7", muted: "#8e8e93",
+                                    accent: "#0a84ff", red: "#ff453a", green: "#32d74b", yellow: "#ffd60a" })
+            property var style: ({ radius: 12, font: "Inter" })
+        }
+    }
+
+    FileView {
         path: theme.home + "/.config/apex/settings.json"
         watchChanges: true
         onFileChanged: reload()
         JsonAdapter {
             id: prefs
-            property string appearance: "dark"
-            property string accent: "#0a84ff"
+            property string theme: ""
             property string wallpaper: "default"
             property string windows: "floating"
             property string cmdKey: "super"

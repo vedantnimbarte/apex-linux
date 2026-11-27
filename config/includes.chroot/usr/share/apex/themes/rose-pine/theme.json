@@ -1,0 +1,47 @@
+{
+  "name": "Ros\u00e9 Pine",
+  "dark": true,
+  "colors": {
+    "background": "#191724",
+    "surface": "#1f1d2e",
+    "foreground": "#e0def4",
+    "muted": "#6e6a86",
+    "accent": "#c4a7e7",
+    "red": "#eb6f92",
+    "green": "#31748f",
+    "yellow": "#f6c177",
+    "orange": "#ebbcba",
+    "blue": "#9ccfd8",
+    "magenta": "#c4a7e7",
+    "cyan": "#ebbcba"
+  },
+  "terminal": [
+    "#26233a",
+    "#eb6f92",
+    "#31748f",
+    "#f6c177",
+    "#9ccfd8",
+    "#c4a7e7",
+    "#ebbcba",
+    "#e0def4",
+    "#6e6a86",
+    "#eb6f92",
+    "#31748f",
+    "#f6c177",
+    "#9ccfd8",
+    "#c4a7e7",
+    "#ebbcba",
+    "#e0def4"
+  ],
+  "style": {
+    "radius": 16,
+    "gapsIn": 6,
+    "gapsOut": 12,
+    "border": 1,
+    "glass": true,
+    "shadow": true,
+    "font": "Inter",
+    "monoFont": "JetBrains Mono",
+    "icons": "Papirus-Dark"
+  }
+}

@@ -54,7 +54,7 @@ Item {
         anchors { horizontalCenter: face.horizontalCenter; bottom: face.top; bottomMargin: 8 }
         width: name.implicitWidth + 18
         height: 24
-        radius: 7
+        radius: Theme.r(7)
         color: Theme.panel
         border.color: Theme.stroke
         Text {

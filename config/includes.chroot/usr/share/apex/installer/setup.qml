@@ -38,7 +38,7 @@ ShellRoot {
             Image {
                 id: wall
                 anchors.fill: parent
-                source: Style.share + "/wallpapers/" + SetupState.wallpaper + ".jpg"
+                source: "file://" + SetupState.wallpaper
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(win.width, win.height)
                 visible: false

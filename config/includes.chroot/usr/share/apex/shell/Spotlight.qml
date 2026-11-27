@@ -33,6 +33,8 @@ PanelWindow {
     property string image: ""           // screenshot attached to the question
     property var catalog: []
     property var installed: ({})
+    property var themes: []             // apex-theme list --json
+    readonly property string currentTheme: Theme.chosenTheme
 
     readonly property bool answering: Ai.busy || Ai.answer !== "" || Ai.error !== ""
     readonly property var textTasks: [
@@ -65,7 +67,7 @@ PanelWindow {
     // System Settings pages, found by name or by a few words people search for.
     readonly property var settingsPages: [
         ["wifi", "Wi-Fi", "network internet wireless", "network-wireless"], ["bluetooth", "Bluetooth", "headphones mouse pair", "bluetooth"],
-        ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "dark light mode accent wallpaper background", "preferences-desktop-theme"],
+        ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "theme themes dark light mode wallpaper background colors", "preferences-desktop-theme"],
         ["desktop", "Desktop & Dock", "hot corners windows tiling", "user-desktop"], ["displays", "Displays", "monitor resolution scale night shift", "video-display"],
         ["sound", "Sound", "volume speakers microphone output input", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
         ["keyboard", "Keyboard", "shortcuts layout repeat command key", "input-keyboard"], ["trackpad", "Trackpad & Mouse", "scroll tap pointer speed", "input-touchpad"],
@@ -83,7 +85,7 @@ PanelWindow {
         query = ""; input.text = ""
         current = 0
         visible = true
-        if (m === "search") { installedProc.running = true; indexProbe.running = true }
+        if (m === "search") { installedProc.running = true; indexProbe.running = true; themeProc.running = true }
     }
     function close() { visible = false; Ai.stop() }
     function toggle() { if (visible) close(); else open("search") }
@@ -139,6 +141,14 @@ PanelWindow {
 
         for (const a of actions.filter(a => Logic.score(q, a.title) > 0).slice(0, 3))
             out.push({ title: a.title, subtitle: "", icon: a.icon, kind: "System", run: a.run, keep: a.keep })
+
+        // Themes: "theme" lists them all (⌃⇧⌘Space opens Spotlight with it), or match one by name.
+        const tq = q.replace(/^themes?\b\s*/, "")
+        for (const t of (themes.concat([{ id: "auto", name: "Auto" }]))
+                 .filter(t => tq !== q ? (!tq || Logic.score(tq, t.name) > 0) : q.length >= 3 && Logic.score(q, t.name) > 0)
+                 .slice(0, tq !== q ? 12 : 2))
+            out.push({ title: t.name + (t.id === currentTheme ? "  ✓" : ""), subtitle: t.id === "auto" ? "Apex Light by day, Apex Dark at night" : "",
+                       icon: "preferences-desktop-theme", kind: "Theme", run: () => Quickshell.execDetached(["apex-theme", "set", t.id]) })
 
         for (const p of settingsPages.filter(p => Logic.score(q, p[1]) > 0 || (q.length >= 3 && p[2].split(" ").some(w => w.startsWith(q)))).slice(0, 2))
             out.push({ title: p[1], subtitle: "System Settings", icon: p[3], kind: "Settings", run: () => Quickshell.execDetached(["apex-settings", p[0]]) })
@@ -213,6 +223,12 @@ PanelWindow {
         }
     }
 
+    Process {
+        id: themeProc
+        command: ["apex-theme", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { spot.themes = JSON.parse(text) } catch (e) {} } }
+    }
+
     // Search by meaning: a slower, smarter search once the query looks like a description.
     Process {
         id: indexProbe
@@ -258,7 +274,7 @@ PanelWindow {
         y: parent.height * 0.2
         width: 680
         height: search.height + attach.height + (spot.results.length ? list.height + 8 : 0) + (spot.answering ? answerView.height + 12 : 0)
-        radius: 14
+        radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
         MouseArea { anchors.fill: parent }    // swallow clicks inside
@@ -313,7 +329,7 @@ PanelWindow {
                 anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                 width: Math.min(chipRow.implicitWidth + 20, parent.width - 28)
                 height: 30
-                radius: 8
+                radius: Theme.r(8)
                 color: Theme.tile
                 RowLayout {
                     id: chipRow
@@ -359,7 +375,7 @@ PanelWindow {
                 required property int index
                 width: list.width
                 height: 40
-                radius: 8
+                radius: Theme.r(8)
                 color: index === spot.current ? Theme.accent : (rowMouse.containsMouse ? Theme.hover : "transparent")
                 RowLayout {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 12 }

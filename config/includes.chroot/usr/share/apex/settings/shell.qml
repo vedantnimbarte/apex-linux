@@ -102,7 +102,7 @@ ShellRoot {
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.title ?? ""
-                                    color: root.page === modelData.id ? "white" : Theme.text
+                                    color: root.page === modelData.id ? Theme.onAccent : Theme.text
                                     elide: Text.ElideRight
                                     font { family: Theme.font; pixelSize: 13 }
                                 }

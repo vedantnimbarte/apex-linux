@@ -8,7 +8,7 @@ Rectangle {
     signal picked(var v)
     implicitWidth: row.implicitWidth + 4
     implicitHeight: 26
-    radius: 7
+    radius: Theme.r(7)
     color: Theme.track
     Row {
         id: row
@@ -20,7 +20,7 @@ Rectangle {
                 readonly property bool on: modelData[0] === s.value
                 width: Math.max(64, label.implicitWidth + 22)
                 height: 22
-                radius: 5
+                radius: Theme.r(5)
                 color: on ? (Theme.dark ? Qt.rgba(1, 1, 1, 0.22) : "white") : "transparent"
                 Text {
                     id: label

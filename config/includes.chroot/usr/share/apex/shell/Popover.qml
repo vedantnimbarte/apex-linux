@@ -35,7 +35,7 @@ PopupWindow {
 
     Rectangle {
         anchors.fill: parent
-        radius: 16
+        radius: Theme.r(16)
         color: Theme.panel
         border.color: Theme.stroke
         Item {

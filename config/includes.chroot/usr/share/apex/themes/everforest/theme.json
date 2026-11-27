@@ -1,0 +1,47 @@
+{
+  "name": "Everforest",
+  "dark": true,
+  "colors": {
+    "background": "#2d353b",
+    "surface": "#343f44",
+    "foreground": "#d3c6aa",
+    "muted": "#859289",
+    "accent": "#a7c080",
+    "red": "#e67e80",
+    "green": "#a7c080",
+    "yellow": "#dbbc7f",
+    "orange": "#e69875",
+    "blue": "#7fbbb3",
+    "magenta": "#d699b6",
+    "cyan": "#83c092"
+  },
+  "terminal": [
+    "#475258",
+    "#e67e80",
+    "#a7c080",
+    "#dbbc7f",
+    "#7fbbb3",
+    "#d699b6",
+    "#83c092",
+    "#d3c6aa",
+    "#859289",
+    "#e67e80",
+    "#a7c080",
+    "#dbbc7f",
+    "#7fbbb3",
+    "#d699b6",
+    "#83c092",
+    "#d3c6aa"
+  ],
+  "style": {
+    "radius": 10,
+    "gapsIn": 5,
+    "gapsOut": 10,
+    "border": 2,
+    "glass": false,
+    "shadow": true,
+    "font": "Inter",
+    "monoFont": "JetBrains Mono",
+    "icons": "Papirus-Dark"
+  }
+}

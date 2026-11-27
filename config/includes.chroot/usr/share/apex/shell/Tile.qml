@@ -14,7 +14,7 @@ Rectangle {
     signal opened()
 
     implicitHeight: 52
-    radius: 12
+    radius: Theme.r(12)
     color: Theme.tile
 
     MouseArea { anchors.fill: parent; onClicked: t.opened() }
@@ -25,7 +25,7 @@ Rectangle {
         Rectangle {
             implicitWidth: 32; implicitHeight: 32; radius: 16
             color: t.on ? Theme.accent : Theme.hover
-            SymIcon { anchors.centerIn: parent; implicitSize: 16; source: t.icon; color: t.on ? "white" : Theme.text }
+            SymIcon { anchors.centerIn: parent; implicitSize: 16; source: t.icon; color: t.on ? Theme.onAccent : Theme.text }
             MouseArea { anchors.fill: parent; onClicked: t.toggled() }
         }
         ColumnLayout {

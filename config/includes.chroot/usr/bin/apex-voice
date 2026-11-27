@@ -24,6 +24,13 @@ def run(*cmd):
     subprocess.Popen(list(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def themes():
+    try:
+        return json.loads(subprocess.run(["apex-theme", "list", "--json"], capture_output=True, text=True).stdout)
+    except (OSError, ValueError):
+        return []
+
+
 def osd(text, icon="audio-input-microphone-symbolic"):
     run(*IPC, "osd", "message", icon, text, "2")
 
@@ -106,9 +113,15 @@ def handle(text):
             run("hyprctl", "eval", 'apex.quit_app("%s")' % app[2].replace('"', ""))
             return osd("Quitting " + app[0])
     if re.search(r"\b(dark)\s+(mode|theme|appearance)\b|^dark$", t):
-        run("apex-settings", "set", "appearance", "dark"); return osd("Dark mode")
+        run("apex-theme", "set", "apex-dark"); return osd("Dark mode")
     if re.search(r"\b(light)\s+(mode|theme|appearance)\b|^light$", t):
-        run("apex-settings", "set", "appearance", "light"); return osd("Light mode")
+        run("apex-theme", "set", "apex-light"); return osd("Light mode")
+    m = re.match(r"(?:(?:switch|change) to |use )?(?:the )?(.+?) theme$|^theme (.+)$", t)
+    if m:
+        want = re.sub(r"[^a-z0-9]", "", (m.group(1) or m.group(2)).lower())
+        for th in themes():
+            if want and want in re.sub(r"[^a-z0-9]", "", th["name"].lower().replace("é", "e")):
+                run("apex-theme", "set", th["id"]); return osd(th["name"] + " theme", "preferences-desktop-theme-symbolic")
     if re.search(r"\bnight shift\b", t):
         on = not re.search(r"\b(off|disable|stop)\b", t)
         settings_merge("nightShift", "enabled", on); return osd("Night Shift " + ("on" if on else "off"))

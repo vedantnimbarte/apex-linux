@@ -3,6 +3,7 @@
   apex-settings [PAGE]            open System Settings, optionally at PAGE (wifi, displays, sound, ai…)
   apex-settings get [KEY]         print one setting, or all of them as JSON
   apex-settings set KEY VALUE     change a setting; VALUE is JSON (true, 40, {"enabled": true}) or text
+                                  (set theme NAME applies it everywhere, see apex-theme)
   apex-settings keyboard LAYOUT [VARIANT]   keyboard layout for the whole computer (asks for the password)
 Settings live in ~/.config/apex/settings.json; the shell picks changes up by itself. The Hyprland
 side (~/.config/apex/settings.lua) is regenerated from it, and Hyprland reloads when a key it uses changes."""
@@ -74,13 +75,25 @@ def parse(text):
         return text
 
 
+def lock_wallpaper(w):
+    """The lock screen (hyprlock.conf) shows ~/.config/apex/lock-wallpaper: keep it on the desktop picture."""
+    if isinstance(w, str) and w and not w.startswith("/"):
+        w = f"/usr/share/apex/wallpapers/{w}.jpg"
+    if isinstance(w, str) and os.path.isfile(w):
+        link = os.path.join(DIR, "lock-wallpaper")
+        if os.path.lexists(link + ".new"):
+            os.remove(link + ".new")
+        os.symlink(w, link + ".new")
+        os.replace(link + ".new", link)
+
+
 def reload_hyprland():
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "wifi", "bluetooth": "bluetooth", "phone": "phone",
-         "appearance": "appearance", "wallpaper": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop",
+         "appearance": "appearance", "wallpaper": "appearance", "theme": "appearance", "themes": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop",
          "display": "displays", "displays": "displays", "monitor": "displays", "night": "displays", "sound": "sound",
          "audio": "sound", "focus": "focus", "keyboard": "keyboard", "trackpad": "trackpad", "mouse": "trackpad",
          "password": "password", "fingerprint": "password", "printer": "printers", "printers": "printers", "ai": "ai",
@@ -120,6 +133,10 @@ def main(argv):
         d = load()
         d[argv[2]] = parse(argv[3])
         save(d)
+        if argv[2] == "wallpaper":
+            lock_wallpaper(d[argv[2]])
+        if argv[2] == "theme":
+            return subprocess.run(["apex-theme", "apply"]).returncode   # reloads Hyprland itself if needed
         if argv[2] in HYPR_KEYS:
             reload_hyprland()
         return 0

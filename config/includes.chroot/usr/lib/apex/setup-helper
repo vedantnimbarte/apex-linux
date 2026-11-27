@@ -6,8 +6,7 @@ and only works while /var/lib/apex/setup-pending exists (it removes both when do
   setup-helper apply         JSON on stdin:
     {"user": {"name", "fullName", "password", "autologin": bool},
      "timezone": "Europe/Berlin",
-     "prefs": {"appearance": "dark|light|auto", "accent": "#rrggbb", "wallpaper": "default|dawn|graphite",
-               "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool,
+     "prefs": {"theme": "apex-dark|auto|<a /usr/share/apex/themes id>", "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool,
                "agent": "claude|codex|gemini|opencode"},
      "apps": [catalog ids from /usr/share/apex/catalog.json],
      "keys": {"ANTHROPIC_API_KEY": "...", "OPENAI_API_KEY": "...", "GEMINI_API_KEY": "..."}}   (optional)
@@ -26,8 +25,7 @@ SUDOERS = "/etc/sudoers.d/apex-setup"
 CATALOG = "/usr/share/apex/catalog.json"
 KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
 GROUPS = ["sudo", "audio", "video", "render", "input", "netdev", "plugdev", "bluetooth", "lpadmin", "scanner"]
-DEFAULT_PREFS = {"appearance": "dark", "accent": "#0a84ff", "wallpaper": "default",
-                 "windows": "floating", "cmdKey": "super", "naturalScroll": True, "agent": "claude"}
+DEFAULT_PREFS = {"theme": "apex-dark", "windows": "floating", "cmdKey": "super", "naturalScroll": True, "agent": "claude"}
 
 
 def catalog_ids():
@@ -52,9 +50,8 @@ def validate(req):
     prefs = dict(DEFAULT_PREFS)
     for k, v in (req.get("prefs") or {}).items():
         ok = {
-            "appearance": v in ("dark", "light", "auto"),
-            "accent": isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v),
-            "wallpaper": v in ("default", "dawn", "graphite"),
+            "theme": isinstance(v, str) and (v == "auto" or (re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", v)
+                                                              and os.path.isfile(f"/usr/share/apex/themes/{v}/theme.json"))),
             "windows": v in ("floating", "tiling"),
             "cmdKey": v in ("super", "alt"),
             "naturalScroll": isinstance(v, bool),
@@ -97,7 +94,7 @@ def write_prefs(user, prefs):
     with open(os.path.join(d, "settings.json"), "w") as f:
         json.dump(prefs, f, indent=2)
     lua = "-- Apex settings (chosen in Setup Assistant). Edit freely; read at login by apex.lua.\nreturn {\n"
-    for k in ("appearance", "windows", "cmdKey"):
+    for k in ("theme", "windows", "cmdKey"):
         lua += f'\t{k} = "{prefs[k]}",\n'
     lua += f'\tnaturalScroll = {"true" if prefs["naturalScroll"] else "false"},\n}}\n'
     with open(os.path.join(d, "settings.lua"), "w") as f:

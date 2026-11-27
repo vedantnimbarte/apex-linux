@@ -4,15 +4,18 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Desktop picture on every screen: the one chosen in setup (settings.json "wallpaper"), or your
-// own at ~/.config/apex/wallpaper.jpg, which wins.
+// Desktop picture on every screen: settings.json "wallpaper" (the theme's, or one you chose in
+// System Settings > Appearance). ~/.config/apex/wallpaper.jpg wins over the theme's pictures.
 Singleton {
     id: root
-    readonly property string custom: Quickshell.env("HOME") + "/.config/apex/wallpaper.jpg"
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string custom: home + "/.config/apex/wallpaper.jpg"
     property bool hasCustom: false
-    // settings.json "wallpaper": a built-in name, or a picture's full path (System Settings > Appearance).
-    readonly property string path: Theme.wallpaper.startsWith("/") ? "file://" + Theme.wallpaper
-                                 : hasCustom ? "file://" + custom : Theme.shareUrl + "/wallpapers/" + Theme.wallpaper + ".jpg"
+    readonly property string w: Theme.wallpaper
+    readonly property bool fromTheme: !w.startsWith("/") || w.startsWith(Theme.share + "/")
+                                      || w.startsWith(home + "/.local/share/apex/themes/")
+    readonly property string path: hasCustom && fromTheme ? "file://" + custom
+                                 : w.startsWith("/") ? "file://" + w : Theme.shareUrl + "/wallpapers/" + w + ".jpg"
 
     Process {
         running: true

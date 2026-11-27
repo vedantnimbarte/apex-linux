@@ -100,7 +100,7 @@ ShellRoot {
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.title ?? ""
-                                    color: root.section === modelData.id ? "white" : Theme.text
+                                    color: root.section === modelData.id ? Theme.onAccent : Theme.text
                                     font { family: Theme.font; pixelSize: 13 }
                                 }
                             }

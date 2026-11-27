@@ -22,8 +22,11 @@ def said(text):
 assert said("open firefox")[0][:2] == ["hyprctl", "dispatch"] and "firefox-esr" in said("open firefox")[0][2]
 assert "gnome-text-editor" in said("Please open the text editor.")[0][2] or said("open text editor")
 assert said("quit files")[0][:2] == ["hyprctl", "eval"]
-assert ["apex-settings", "set", "appearance", "dark"] in said("dark mode")
-assert ["apex-settings", "set", "appearance", "light"] in said("switch to light mode please")
+v.themes = lambda: [{"id": "rose-pine", "name": "Rosé Pine"}, {"id": "nord", "name": "Nord"}]
+assert ["apex-theme", "set", "apex-dark"] in said("dark mode")
+assert ["apex-theme", "set", "apex-light"] in said("switch to light mode please")
+assert ["apex-theme", "set", "rose-pine"] in said("switch to the rose pine theme")
+assert ["apex-theme", "set", "nord"] in said("theme nord")
 assert ["merge", "nightShift", "enabled", False] in said("turn night shift off")
 assert any(c[-1] == "40%" for c in said("volume forty"))
 assert any(c[-1] == "10%+" for c in said("volume up"))

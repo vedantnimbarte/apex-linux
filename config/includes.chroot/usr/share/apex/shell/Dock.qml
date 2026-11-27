@@ -101,7 +101,7 @@ PanelWindow {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
         width: row.width + 16
         height: dock.base + 14
-        radius: 20
+        radius: Theme.r(20)
         color: Theme.dock
         border.color: Theme.stroke
     }

@@ -1,0 +1,47 @@
+{
+  "name": "Tokyo Night",
+  "dark": true,
+  "colors": {
+    "background": "#1a1b26",
+    "surface": "#24283b",
+    "foreground": "#c0caf5",
+    "muted": "#565f89",
+    "accent": "#7aa2f7",
+    "red": "#f7768e",
+    "green": "#9ece6a",
+    "yellow": "#e0af68",
+    "orange": "#ff9e64",
+    "blue": "#7aa2f7",
+    "magenta": "#bb9af7",
+    "cyan": "#7dcfff"
+  },
+  "terminal": [
+    "#15161e",
+    "#f7768e",
+    "#9ece6a",
+    "#e0af68",
+    "#7aa2f7",
+    "#bb9af7",
+    "#7dcfff",
+    "#a9b1d6",
+    "#414868",
+    "#f7768e",
+    "#9ece6a",
+    "#e0af68",
+    "#7aa2f7",
+    "#bb9af7",
+    "#7dcfff",
+    "#c0caf5"
+  ],
+  "style": {
+    "radius": 8,
+    "gapsIn": 5,
+    "gapsOut": 10,
+    "border": 2,
+    "glass": true,
+    "shadow": true,
+    "font": "Inter",
+    "monoFont": "JetBrains Mono",
+    "icons": "Papirus-Dark"
+  }
+}

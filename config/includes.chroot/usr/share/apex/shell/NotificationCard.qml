@@ -8,7 +8,7 @@ Rectangle {
     id: card
     property var notification
     implicitHeight: row.implicitHeight + 24
-    radius: 16
+    radius: Theme.r(16)
     color: Theme.panel
     border.color: Theme.stroke
 
@@ -70,7 +70,7 @@ Rectangle {
                         required property var modelData
                         implicitWidth: label.implicitWidth + 20
                         implicitHeight: 24
-                        radius: 8
+                        radius: Theme.r(8)
                         color: actMouse.containsMouse ? Theme.hover : Theme.tile
                         Text {
                             id: label

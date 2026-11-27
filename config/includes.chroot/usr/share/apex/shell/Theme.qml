@@ -3,26 +3,33 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Colours, type and sizes for the whole shell. Light/dark, accent and wallpaper come from
-// ~/.config/apex/settings.json (written by Setup Assistant; edit it and the shell updates live).
+// Colours, type and sizes for the whole shell, from the current theme (~/.config/apex/theme.json,
+// written by apex-theme), and settings from ~/.config/apex/settings.json. Both reload live.
 Singleton {
     id: theme
 
-    // "auto" follows the clock: dark from 19:00 to 07:00.
-    SystemClock { id: clock; precision: SystemClock.Hours }
-    readonly property bool dark: prefs.appearance === "light" ? false
-                                : prefs.appearance === "auto" ? (clock.hours >= 19 || clock.hours < 7) : true
+    readonly property var c: look.colors
+    readonly property var s: look.style
+    readonly property bool dark: look.dark
+    readonly property string chosenTheme: prefs.theme || look.id   // "auto" or a theme id
+    readonly property bool glass: s.glass !== false
 
-    readonly property color text: dark ? "#f5f5f7" : "#1d1d1f"
-    readonly property color textDim: dark ? Qt.rgba(0.96, 0.96, 0.97, 0.6) : Qt.rgba(0.11, 0.11, 0.12, 0.55)
-    readonly property color accent: prefs.accent
-    readonly property color red: "#ff453a"
-    readonly property color bar: dark ? Qt.rgba(0.08, 0.08, 0.09, 0.42) : Qt.rgba(0.97, 0.97, 0.98, 0.55)
-    readonly property color panel: dark ? Qt.rgba(0.15, 0.15, 0.16, 0.74) : Qt.rgba(0.97, 0.97, 0.98, 0.80)
-    readonly property color tile: dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
-    readonly property color hover: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
-    readonly property color stroke: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.12)
-    readonly property color dock: dark ? Qt.rgba(0.18, 0.18, 0.19, 0.45) : Qt.rgba(0.96, 0.96, 0.97, 0.5)
+    // Theme colour with transparency.
+    function a(color, alpha) { const q = Qt.lighter(color, 1.0); return Qt.rgba(q.r, q.g, q.b, alpha) }
+
+    readonly property color text: c.foreground
+    readonly property color textDim: a(c.foreground, 0.6)
+    readonly property color accent: c.accent
+    // Text/icons on an accent fill: white on deep accents, the theme's background on pastel ones.
+    readonly property color onAccent: lum(c.accent) > 0.55 ? c.background : "white"
+    function lum(color) { const q = Qt.lighter(color, 1.0); return 0.299 * q.r + 0.587 * q.g + 0.114 * q.b }
+    readonly property color red: c.red
+    readonly property color bar: a(c.background, glass ? (dark ? 0.42 : 0.55) : 0.97)
+    readonly property color panel: a(c.surface, glass ? (dark ? 0.74 : 0.80) : 0.98)
+    readonly property color tile: a(c.foreground, dark ? 0.08 : 0.05)
+    readonly property color hover: a(c.foreground, dark ? 0.12 : 0.08)
+    readonly property color stroke: a(c.foreground, 0.12)
+    readonly property color dock: a(c.surface, glass ? (dark ? 0.45 : 0.5) : 0.97)
 
     readonly property string wallpaper: prefs.wallpaper
     readonly property bool tilingDefault: prefs.windows === "tiling"
@@ -38,9 +45,11 @@ Singleton {
         set(key, o)
     }
 
-    readonly property string font: "Inter"
+    readonly property string font: s.font ?? "Inter"
     readonly property int fontSize: 13
-    readonly property int radius: 12
+    readonly property int radius: s.radius ?? 12
+    // Corner radius scaled to the theme: r(10) is 10 with Apex's 12 px windows, 0 with square themes.
+    function r(n) { return Math.round(n * radius / 12) }
 
     readonly property int barHeight: 30      // keep in sync with BAR in apex.lua
     readonly property int dockIcon: 50
@@ -50,11 +59,25 @@ Singleton {
     readonly property string shareUrl: "file:///usr/share/apex"   // use for Image/IconImage sources
     readonly property string ipc: "qs ipc -p /usr/share/apex/shell call "
 
-    // Terminals (and the coding agents in them) and GTK apps follow appearance and accent live.
-    function syncApps() { Quickshell.execDetached(["/usr/lib/apex/theme-sync", dark ? "dark" : "light", String(prefs.accent)]) }
-    onDarkChanged: Qt.callLater(syncApps)
-    onAccentChanged: Qt.callLater(syncApps)
-    Component.onCompleted: Qt.callLater(syncApps)
+    // "auto": Apex Light from 07:00, Apex Dark from 19:00 (apex-theme picks by the hour).
+    SystemClock { id: clock; precision: SystemClock.Hours }
+    readonly property int hour: clock.hours
+    onHourChanged: if (prefs.theme === "auto") Quickshell.execDetached(["apex-theme", "apply"])
+
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/apex/theme.json"
+        watchChanges: true
+        onFileChanged: reload()
+        JsonAdapter {
+            id: look
+            // Apex Dark until apex-theme has written the file.
+            property string id: "apex-dark"
+            property bool dark: true
+            property var colors: ({ background: "#1c1c1e", surface: "#2c2c2e", foreground: "#f5f5f7", muted: "#8e8e93",
+                                    accent: "#0a84ff", red: "#ff453a", green: "#32d74b", yellow: "#ffd60a" })
+            property var style: ({ radius: 12, glass: true, font: "Inter" })
+        }
+    }
 
     FileView {
         path: Quickshell.env("HOME") + "/.config/apex/settings.json"
@@ -62,8 +85,7 @@ Singleton {
         onFileChanged: reload()
         JsonAdapter {
             id: prefs
-            property string appearance: "dark"
-            property string accent: "#0a84ff"
+            property string theme: ""
             property string wallpaper: "default"
             property string windows: "floating"
             property var focus: ({})

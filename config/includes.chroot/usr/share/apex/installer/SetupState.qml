@@ -14,9 +14,11 @@ Singleton {
     property bool autologin: false
     property string timezone: "UTC"
 
-    property string appearance: "dark"     // dark | light | auto
-    property string accent: "#0a84ff"
-    property string wallpaper: "default"   // default | dawn | graphite
+    property string theme: "apex-dark"      // a theme id from `apex-theme list`, or "auto"
+    property var themes: []                 // apex-theme list --json
+    readonly property var current: themes.find(t => t.id === (theme === "auto" ? "apex-dark" : theme))
+    readonly property color accent: current?.colors.accent ?? "#0a84ff"
+    readonly property string wallpaper: current?.wallpapers[0] ?? "/usr/share/apex/wallpapers/default.jpg"
     property string windows: "floating"    // floating | tiling
     property string cmdKey: "super"        // super | alt
     property bool naturalScroll: true
@@ -45,6 +47,12 @@ Singleton {
         else if (!apps.includes(id) && agent === name) agent = picked.length ? agentIds[picked[0]] : "claude"
     }
 
+    Process {
+        running: true
+        command: ["apex-theme", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { root.themes = JSON.parse(text) } catch (e) {} } }
+    }
+
     function apply() {
         error = ""
         working = true
@@ -59,8 +67,7 @@ Singleton {
             write(JSON.stringify({
                 user: { name: root.userName, fullName: root.fullName, password: root.password, autologin: root.autologin },
                 timezone: root.timezone,
-                prefs: { appearance: root.appearance, accent: root.accent, wallpaper: root.wallpaper,
-                         windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
+                prefs: { theme: root.theme, windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
                 apps: (root.dev ? root.devBundle : []).concat(root.apps),
                 keys: root.keys,
             }) + "\n")

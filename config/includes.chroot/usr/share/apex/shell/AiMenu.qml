@@ -48,7 +48,7 @@ Popover {
             Layout.fillWidth: true
             visible: Ai.gpu.name !== ""
             implicitHeight: gpuCol.implicitHeight + 20
-            radius: 10
+            radius: Theme.r(10)
             color: Theme.tile
             ColumnLayout {
                 id: gpuCol

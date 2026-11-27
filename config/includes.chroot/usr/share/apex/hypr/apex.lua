@@ -12,9 +12,17 @@ local TERMINAL = "kitty"
 local FILES = "nautilus --new-window"
 local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
+-- Current theme's window style (~/.config/apex/theme.lua, written by apex-theme; Apex Dark until then).
+local look = { radius = 12, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
+               activeBorder = "rgba(ffffff2e)", inactiveBorder = "rgba(ffffff12)" }
+do
+	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/apex/theme.lua")
+	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
+end
+
 -- Must match Theme.qml (top bar height, dock reserve) for half-screen snapping.
 -- ponytail: hard-coded; read Hyprland's reserved area once the Lua API exposes it.
-local BAR, DOCK, GAP = 30, 76, 8
+local BAR, DOCK, GAP = 30, 76, look.gapsOut
 
 apex = apex or {}
 apex.tiled = apex.tiled or {}
@@ -31,7 +39,7 @@ local function readable(path)
 	return false
 end
 
--- Choices from Setup Assistant (~/.config/apex/settings.lua): appearance, windows, cmdKey, naturalScroll.
+-- Choices from Setup Assistant / System Settings (~/.config/apex/settings.lua): windows, cmdKey, naturalScroll…
 local prefs = {}
 do
 	local ok, p = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/apex/settings.lua")
@@ -78,22 +86,22 @@ end
 
 hl.config({
 	general = {
-		gaps_in = 4,
-		gaps_out = 8,
-		border_size = 1,
-		col = { active_border = "rgba(ffffff2e)", inactive_border = "rgba(ffffff12)" },
+		gaps_in = look.gapsIn,
+		gaps_out = look.gapsOut,
+		border_size = look.border,
+		col = { active_border = look.activeBorder, inactive_border = look.inactiveBorder },
 		layout = "dwindle",
 		resize_on_border = true,
 		extend_border_grab_area = 12,
 		hover_icon_on_border = true,
-		snap = { enabled = true, window_gap = 8, monitor_gap = 8, respect_gaps = true },
+		snap = { enabled = true, window_gap = GAP, monitor_gap = GAP, respect_gaps = true },
 	},
 	decoration = {
-		rounding = 12,
+		rounding = look.radius,
 		rounding_power = 2.4,
-		shadow = { enabled = true, range = 28, render_power = 2, offset = "0 8", color = "rgba(00000066)", color_inactive = "rgba(00000033)" },
+		shadow = { enabled = look.shadow, range = 28, render_power = 2, offset = "0 8", color = "rgba(00000066)", color_inactive = "rgba(00000033)" },
 		-- 2 passes: nearly identical look to 3 at ~2/3 the GPU cost (blur is the priciest effect).
-		blur = { enabled = true, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
+		blur = { enabled = look.blur, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
 	},
 	animations = { enabled = true },
 	input = {
@@ -171,7 +179,7 @@ hl.window_rule({
 })
 
 -- Shell surfaces (Quickshell namespaces) get the frosted-glass blur.
-hl.layer_rule({ name = "apex-glass", match = { namespace = "^apex-(bar|dock|panel|spotlight|mission|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05 })
+hl.layer_rule({ name = "apex-glass", match = { namespace = "^apex-(bar|dock|panel|spotlight|mission|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
 hl.layer_rule({ name = "apex-wallpaper", match = { namespace = "^apex-wallpaper$" }, no_anim = true })
 hl.layer_rule({ name = "apex-slurp", match = { namespace = "^selection$" }, no_anim = true })
 hl.layer_rule({ name = "apex-corner", match = { namespace = "^apex-corner$" }, no_anim = true })
@@ -413,6 +421,7 @@ bind(CMD .. " + ALT + SHIFT + Down", hl.dsp.focus({ direction = "down" }))
 
 -- Shell.
 bind(CMD .. " + Space", hl.dsp.exec_cmd(IPC .. "spotlight toggle"))
+bind(CMD .. " + CTRL + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight search theme"))   -- theme picker
 bind("CTRL + Up", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("F3", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("XF86LaunchA", hl.dsp.exec_cmd(IPC .. "mission toggle"))
@@ -468,11 +477,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
 	-- App menus for the menu bar: must be up before apps start, so Qt apps export their menus.
 	hl.exec_cmd("apex-appmenu daemon")
-	-- GTK apps follow the appearance chosen in setup ("auto": dark from 19:00 to 07:00, set at login).
-	local hour = tonumber(os.date("%H"))
-	local light = prefs.appearance == "light" or (prefs.appearance == "auto" and hour >= 7 and hour < 19)
-	hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme " .. (light and "prefer-light" or "prefer-dark") ..
-	            " && gsettings set org.gnome.desktop.interface gtk-theme " .. (light and "Adwaita" or "Adwaita-dark"))
+	-- Theme colours for GTK, kitty, editors (and the shell/Hyprland files above), before apps start.
+	hl.exec_cmd("apex-theme apply")
 	-- nice -5 (allowed by /etc/security/limits.d/90-apex.conf): the shell stays smooth under load.
 	hl.exec_cmd("nice -n -5 qs -p " .. SHARE .. "/shell")
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")

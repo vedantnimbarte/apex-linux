@@ -8,7 +8,7 @@ Rectangle {
     signal clicked()
     implicitWidth: label.implicitWidth + 28
     implicitHeight: 28
-    radius: 7
+    radius: Theme.r(7)
     color: primary ? (mouse.pressed ? Qt.darker(Theme.accent, 1.2) : Theme.accent) : (mouse.pressed ? Theme.hover : Theme.tile)
     Text {
         id: label

@@ -10,7 +10,7 @@ Rectangle {
     signal accepted(string t)
     implicitWidth: 220
     implicitHeight: 26
-    radius: 6
+    radius: Theme.r(6)
     color: Theme.field
     border.color: input.activeFocus ? Theme.accent : Theme.stroke
     TextInput {

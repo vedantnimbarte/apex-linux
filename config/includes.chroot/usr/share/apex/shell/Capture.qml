@@ -39,7 +39,7 @@ PanelWindow {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 110 }
         width: row.implicitWidth + 20
         height: 64
-        radius: 14
+        radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
         focus: true
@@ -72,7 +72,7 @@ PanelWindow {
                         Rectangle {
                             implicitWidth: Math.max(64, label.implicitWidth + 16)
                             implicitHeight: 52
-                            radius: 9
+                            radius: Theme.r(9)
                             color: mouse.containsMouse ? Theme.hover : "transparent"
                             ColumnLayout {
                                 anchors.centerIn: parent
@@ -98,13 +98,13 @@ PanelWindow {
             Rectangle {
                 implicitWidth: 64
                 implicitHeight: 52
-                radius: 9
+                radius: Theme.r(9)
                 color: cap.mic ? Theme.accent : (micMouse.containsMouse ? Theme.hover : "transparent")
                 ColumnLayout {
                     anchors.centerIn: parent
                     spacing: 3
-                    SymIcon { Layout.alignment: Qt.AlignHCenter; implicitSize: 20; source: Quickshell.iconPath(cap.mic ? "audio-input-microphone-symbolic" : "microphone-disabled-symbolic", true); color: cap.mic ? "white" : Theme.text }
-                    Text { Layout.alignment: Qt.AlignHCenter; text: "Microphone"; color: cap.mic ? "white" : Theme.text; font { family: Theme.font; pixelSize: 11 } }
+                    SymIcon { Layout.alignment: Qt.AlignHCenter; implicitSize: 20; source: Quickshell.iconPath(cap.mic ? "audio-input-microphone-symbolic" : "microphone-disabled-symbolic", true); color: cap.mic ? Theme.onAccent : Theme.text }
+                    Text { Layout.alignment: Qt.AlignHCenter; text: "Microphone"; color: cap.mic ? Theme.onAccent : Theme.text; font { family: Theme.font; pixelSize: 11 } }
                 }
                 MouseArea { id: micMouse; anchors.fill: parent; hoverEnabled: true; onClicked: cap.mic = !cap.mic }
             }
