@@ -1,0 +1,182 @@
+#!/bin/bash
+# Root half of Disk Utility (apex-disks), run by pkexec.
+#   disks-root erase DEVICE FORMAT NAME   whole external disk: new GPT with one partition; partition: reformat it
+#                                         FORMAT: ext4, btrfs, exfat, fat32, ntfs
+#   disks-root label DEVICE NAME          rename a volume
+#   disks-root check DEVICE               read-only check (fsck -n, ntfsfix -n, btrfs scrub -r / check --readonly)
+#   disks-root smart DISK                 S.M.A.R.T. health (smartctl): Verified, Failing or Not supported
+# erase and label never touch the disk Apex runs from (/, /home, /boot, /boot/efi, the live USB stick, swap,
+# and every LUKS or LVM layer under them) or anything mounted outside /media, /run/media and /mnt.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "disks-root must run as root" >&2; exit 1; }
+
+die() { echo "$*" >&2; exit 1; }
+
+device() { # check a DEVICE argument: /dev/NAME, a block device, not a loop/zram/RAM/optical/mapper/RAID node
+	[[ $1 =~ ^/dev/[a-z0-9]+$ ]] || die "Not a disk or volume: $1"
+	[ -b "$1" ] || die "$1 is not a disk or volume."
+	case ${1#/dev/} in loop*|zram*|ram*|sr*|dm*|md*) die "Disk Utility doesn't change $1." ;; esac
+	case $(lsblk -dnro TYPE "$1") in disk|part) ;; *) die "Disk Utility doesn't change $1." ;; esac
+}
+
+top_disk() { lsblk -nrso NAME,TYPE "$1" | awk '$2 == "disk" { d = $1 } END { print d }'; }
+
+system_disks() { # disks under the mounts Apex runs from, and under active swap
+	local t src
+	{
+		for t in / /home /boot /boot/efi /usr /var /run/live/medium; do
+			findmnt -nro SOURCE --mountpoint "$t" 2>/dev/null || true
+		done
+		swapon --show=NAME --noheadings --raw 2>/dev/null || true
+	} | sed 's/\[.*//' | while read -r src; do
+		if [ -b "$src" ]; then lsblk -nrso NAME,TYPE "$src" | awk '$2 == "disk" { print $1 }'; fi
+	done
+}
+
+guard() { # refuse DEVICE when it is on the system disk or something on it is mounted for the system
+	local dev=$1 d m sys top
+	sys=$(system_disks); top=$(top_disk "$dev")
+	[ -n "$sys" ] && [ -n "$top" ] || die "Couldn't tell which disk Apex runs from, so nothing was changed."
+	if grep -qxF "$top" <<<"$sys"; then die "Refusing: $dev is on the disk Apex runs from."; fi
+	for d in $(lsblk -nrpo NAME "$dev"); do
+		while IFS= read -r m; do
+			[[ $m =~ ^/(media|run/media|mnt)/ ]] || die "Refusing: $d is in use by the system ($m)."
+		done < <(findmnt -nlo TARGET -S "$d" || true)
+	done
+}
+
+is_external() { # whole DISK → 0 if USB/Thunderbolt/removable (as in backup-root)
+	local tran rm
+	tran=$(lsblk -dnro TRAN "$1"); rm=$(lsblk -dnro RM "$1")
+	[ "$tran" = usb ] || [ "$tran" = thunderbolt ] || [ "${rm// /}" = 1 ]
+}
+
+name_ok() { # FORMAT NAME: letters, digits, space . _ -, within the format's label limit
+	local max
+	case $1 in ext4) max=16 ;; fat32) max=11 ;; exfat) max=15 ;; ntfs|btrfs) max=32 ;; *) die "Unknown format: $1" ;; esac
+	[[ $2 =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]*$ ]] || die "Names may use letters, digits, spaces and . _ -"
+	[ ${#2} -le "$max" ] || die "A $1 name can have at most $max characters."
+}
+
+format_of() { # blkid type → Disk Utility format name
+	case $1 in ext2|ext3|ext4) echo ext4 ;; vfat) echo fat32 ;; exfat|ntfs|btrfs) echo "$1" ;; *) echo "" ;; esac
+}
+
+release() { # unmount everything on DEVICE and close LUKS mappings on it
+	local d t
+	lsblk -nrpo NAME,TYPE "$1" | tac | while read -r d t; do
+		findmnt -S "$d" >/dev/null 2>&1 && umount -A "$d"
+		if [ "$t" = crypt ]; then cryptsetup close "$d"; fi
+	done
+	true
+}
+
+part_type() { # FORMAT TABLE → partition type for sfdisk
+	case $2:$1 in
+	gpt:ext4|gpt:btrfs) echo 0FC63DAF-8483-4772-8E7D-3D69D8477DE4 ;;   # Linux filesystem
+	gpt:*) echo EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 ;;                 # Microsoft basic data
+	dos:ext4|dos:btrfs) echo 83 ;;
+	dos:fat32) echo 0c ;;
+	dos:*) echo 07 ;;
+	esac
+}
+
+erase() {
+	local dev=$1 fs=$2 name=${3:-Untitled} part pk table num mnt
+	device "$dev"; guard "$dev"; name_ok "$fs" "$name"
+	case $fs in
+	ext4) command -v mkfs.ext4 ;; btrfs) command -v mkfs.btrfs ;; exfat) command -v mkfs.exfat ;;
+	fat32) command -v mkfs.vfat ;; ntfs) command -v mkfs.ntfs ;;
+	esac >/dev/null || die "This computer can't make $fs volumes (the formatting tool isn't installed)."
+	if [ "$(lsblk -dnro TYPE "$dev")" = disk ]; then
+		is_external "$dev" || die "Refusing to erase $dev: only external disks can be erased whole."
+		release "$dev"
+		wipefs -a "$dev" >/dev/null
+		printf 'label: gpt\ntype=%s\n' "$(part_type "$fs" gpt)" | sfdisk -q --wipe always --wipe-partitions always "$dev"
+		partx -u "$dev" 2>/dev/null || true
+		udevadm settle
+		part=$(lsblk -nrpo NAME,TYPE "$dev" | awk '$2 == "part" { print $1; exit }')
+		[ -b "$part" ] || die "The new partition on $dev didn't appear."
+	else
+		part=$dev
+		release "$part"
+		pk=/dev/$(lsblk -dnro PKNAME "$part")
+		table=$(lsblk -dnro PTTYPE "$pk")
+		num=$(cat "/sys/class/block/${part#/dev/}/partition")
+		if [ "$table" = gpt ] || [ "$table" = dos ]; then   # so Windows and macOS see exFAT/NTFS/FAT volumes
+			sfdisk -q --no-reread --part-type "$pk" "$num" "$(part_type "$fs" "$table")" || true
+			partx -u "$pk" 2>/dev/null || true
+		fi
+	fi
+	wipefs -a "$part" >/dev/null
+	case $fs in
+	ext4) mkfs.ext4 -F -q -L "$name" "$part" ;;
+	btrfs) mkfs.btrfs -f -q -L "$name" "$part" >/dev/null ;;
+	exfat) mkfs.exfat -L "$name" "$part" >/dev/null ;;
+	fat32) mkfs.vfat -F 32 -n "${name^^}" "$part" >/dev/null ;;
+	ntfs) mkfs.ntfs -Q -L "$name" "$part" >/dev/null ;;
+	esac
+	udevadm settle
+	# Linux filesystems: the person who erased it owns the new volume (FAT, exFAT, NTFS have no owners).
+	if [ "$fs" = ext4 ] || [ "$fs" = btrfs ]; then
+		mnt=$(mktemp -d)
+		mount "$part" "$mnt"
+		chown "${PKEXEC_UID:-0}" "$mnt" || true
+		umount "$mnt"
+		rmdir "$mnt"
+	fi
+	echo "Erased $dev as $fs: $part"
+}
+
+label() {
+	local dev=$1 name=$2 fs mnt
+	device "$dev"; guard "$dev"
+	fs=$(format_of "$(blkid -s TYPE -o value "$dev" || true)")
+	[ -n "$fs" ] || die "Disk Utility can't rename this kind of volume."
+	name_ok "$fs" "$name"
+	mnt=$(findmnt -nlo TARGET -S "$dev" | head -1 || true)
+	case $fs in
+	ext4) e2label "$dev" "$name" ;;
+	btrfs) btrfs filesystem label "${mnt:-$dev}" "$name" ;;
+	*)
+		[ -z "$mnt" ] || die "Unmount the volume first."
+		case $fs in fat32) fatlabel "$dev" "${name^^}" ;; exfat) exfatlabel "$dev" "$name" ;; ntfs) ntfslabel "$dev" "$name" ;; esac ;;
+	esac
+	udevadm trigger --action=change "$dev" || true   # so lsblk and udisks see the new name
+}
+
+check() { # read-only: nothing is repaired
+	local dev=$1 fs mnt
+	device "$dev"
+	fs=$(blkid -s TYPE -o value "$dev" || true)
+	mnt=$(findmnt -nlo TARGET -S "$dev" | head -1 || true)
+	case $fs in
+	btrfs)
+		if [ -n "$mnt" ]; then btrfs scrub start -B -r "$mnt"; else btrfs check --readonly "$dev"; fi ;;
+	ext2|ext3|ext4|vfat|exfat|ntfs)
+		[ -z "$mnt" ] || die "Unmount the volume first, then check it."
+		case $fs in
+		ext*) e2fsck -n -f "$dev" ;;
+		vfat) fsck.vfat -n "$dev" ;;
+		exfat) command -v fsck.exfat >/dev/null || die "exFAT checking isn't installed (exfatprogs)."; fsck.exfat -n "$dev" ;;
+		ntfs) command -v ntfsfix >/dev/null || die "NTFS checking isn't installed (ntfs-3g)."; ntfsfix -n "$dev" ;;
+		esac ;;
+	*) die "Disk Utility can't check ${fs:-this} volumes." ;;
+	esac
+}
+
+smart() {
+	device "$1"
+	[ "$(lsblk -dnro TYPE "$1")" = disk ] || die "S.M.A.R.T. is for whole disks."
+	command -v smartctl >/dev/null || die "smartmontools isn't installed."
+	{ smartctl -j -H "$1" || true; } | jq -r 'if .smart_status.passed == true then "Verified"
+		elif .smart_status.passed == false then "Failing" else "Not supported" end'
+}
+
+case "${1:-}" in
+erase) erase "${2:?DEVICE}" "${3:?FORMAT}" "${4:-Untitled}" ;;
+label) label "${2:?DEVICE}" "${3:?NAME}" ;;
+check) check "${2:?DEVICE}" ;;
+smart) smart "${2:?DISK}" ;;
+*) echo "usage: disks-root erase DEVICE FORMAT NAME | label DEVICE NAME | check DEVICE | smart DISK" >&2; exit 2 ;;
+esac

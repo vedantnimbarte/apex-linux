@@ -1,0 +1,132 @@
+#!/usr/bin/python3
+"""apex-disks: Disk Utility.
+  apex-disks [DEVICE]        open Disk Utility (one window; a second call brings it forward, at DEVICE)
+  apex-disks list [--json]   disks and their volumes, internal and external
+  apex-disks eject DISK      unmount everything on DISK and power it off (no password: udisks)
+Mount and unmount go through udisksctl. Erasing, renaming and checking need the password and run
+/usr/lib/apex/disks-root, which never touches the disk Apex runs from."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+APP = "/usr/share/apex/disks"
+COLUMNS = "NAME,PATH,SIZE,FSTYPE,LABEL,PARTLABEL,UUID,TRAN,RM,TYPE,MODEL,MOUNTPOINTS,FSUSED,FSAVAIL,RO"
+# Mounted here = the disk Apex runs from (installed system, or the live USB stick).
+SYSTEM_MOUNTS = {"/", "/home", "/boot", "/boot/efi", "/usr", "/var", "/run/live/medium", "[SWAP]"}
+# Formats Disk Utility can erase to, and the tool each needs.
+MKFS = {"exfat": "mkfs.exfat", "fat32": "mkfs.vfat", "ext4": "mkfs.ext4", "btrfs": "mkfs.btrfs", "ntfs": "mkfs.ntfs"}
+DEVICE = re.compile(r"^/dev/[a-z0-9]+$")
+
+
+def flag(v):
+    return v in (True, 1, "1")
+
+
+def num(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def volume(n, part):
+    mounts = [m for m in n.get("mountpoints") or [] if m]
+    return {"name": n["name"], "path": n["path"], "part": part, "label": n.get("label") or n.get("partlabel") or "",
+            "fstype": n.get("fstype") or "", "size": num(n.get("size")) or 0, "used": num(n.get("fsused")),
+            "avail": num(n.get("fsavail")), "mounts": mounts, "uuid": n.get("uuid") or "",
+            "locked": n.get("fstype") == "crypto_LUKS", "readonly": flag(n.get("ro")),
+            "system": any(m in SYSTEM_MOUNTS for m in mounts)}
+
+
+def shape(blockdevices):
+    """lsblk -J tree -> disks, each with its volumes (partitions, or what's inside an unlocked LUKS one)."""
+    disks = []
+    for d in blockdevices:
+        if d.get("type") not in ("disk", "rom") or re.match(r"(zram|loop|ram)", d["name"]):
+            continue
+        vols = []
+
+        def walk(n, part):
+            kids = n.get("children") or []
+            for k in kids:
+                walk(k, part or k["path"])
+            if not kids and (n is not d or n.get("fstype")):
+                vols.append(volume(n, part or n["path"]))
+
+        walk(d, None)
+        tran = d.get("tran") or ""
+        disks.append({"name": d["name"], "path": d["path"], "model": (d.get("model") or "").strip(),
+                      "size": num(d.get("size")) or 0, "tran": tran, "rom": d["type"] == "rom",
+                      "external": tran in ("usb", "thunderbolt") or flag(d.get("rm")),
+                      "system": any(v["system"] for v in vols), "volumes": vols})
+    return disks
+
+
+def lsblk(*devices):
+    r = subprocess.run(["lsblk", "-J", "-b", "-o", COLUMNS, *devices], capture_output=True, text=True)
+    return json.loads(r.stdout or '{"blockdevices": []}')["blockdevices"]
+
+
+def udisks(*args):
+    r = subprocess.run(["udisksctl", *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        print((r.stderr or r.stdout).strip(), file=sys.stderr)
+        sys.exit(1)
+
+
+def eject(disk):
+    if not DEVICE.match(disk):
+        print("usage: apex-disks eject /dev/DISK", file=sys.stderr)
+        return 2
+
+    def walk(n, parent):      # innermost first: unmount, then lock what was unlocked
+        for k in n.get("children") or []:
+            walk(k, n)
+        if any(n.get("mountpoints") or []):
+            udisks("unmount", "-b", n["path"])
+        if n.get("type") == "crypt" and parent:
+            udisks("lock", "-b", parent["path"])
+
+    for d in lsblk(disk):
+        walk(d, None)
+    udisks("power-off", "-b", disk)
+    return 0
+
+
+def open_gui(dev):
+    r = subprocess.run(["qs", "ipc", "-p", APP, "call", "disks", "open", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if r.returncode == 0:
+        subprocess.run(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "class:^apex-disks$" })'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    os.environ["APEX_DISKS_SELECT"] = dev
+    os.execvp("qs", ["qs", "-p", APP])
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    if cmd in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if cmd == "list":
+        disks = shape(lsblk())
+        if "--json" in argv:
+            print(json.dumps({"disks": disks, "formats": [f for f, tool in MKFS.items() if shutil.which(tool)],
+                              "smart": bool(shutil.which("smartctl"))}))
+        else:
+            for d in disks:
+                print(f"{d['path']:<14} {d['size'] / 1e9:7.1f} GB  {d['model'] or '-'}  {d['tran'] or ''}"
+                      + ("  (external)" if d["external"] else "") + ("  (system)" if d["system"] else ""))
+                for v in d["volumes"]:
+                    print(f"  {v['path']:<12} {v['size'] / 1e9:7.1f} GB  {v['fstype'] or '-':<8} {v['label']}  {' '.join(v['mounts'])}")
+        return 0
+    if cmd == "eject":
+        return eject(argv[2] if len(argv) > 2 else "")
+    return open_gui(cmd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -48,8 +48,8 @@
     "gtk": "adwaita"
   },
   "wallpapers": [
-    "/usr/share/apex/wallpapers/light.jpg",
-    "/usr/share/apex/wallpapers/dawn.jpg",
-    "/usr/share/apex/wallpapers/daylight.jpg"
+    "../../wallpapers/light.jpg",
+    "../../wallpapers/dawn.jpg",
+    "../../wallpapers/daylight.jpg"
   ]
 }

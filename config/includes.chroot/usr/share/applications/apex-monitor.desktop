@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Activity Monitor
+Comment=See what's using the processor, memory, disk and network, and quit processes
+Exec=apex-monitor
+Icon=utilities-system-monitor
+StartupWMClass=apex-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=task;manager;process;cpu;memory;kill;quit;top;

@@ -38,6 +38,9 @@ bash-completion
 systemd-zram-generator
 earlyoom
 network-manager
+network-manager-openvpn
+systemd-timesyncd
+ufw
 wpasupplicant
 bluez
 upower
@@ -137,6 +140,9 @@ fonts-inter
 fonts-jetbrains-mono
 fonts-noto-core
 fonts-noto-color-emoji
+unicode-data
+sound-theme-freedesktop
+orca
 papirus-icon-theme
 adwaita-icon-theme
 librsvg2-common
@@ -169,7 +175,12 @@ gir1.2-glib-2.0
 hyprsunset
 wf-recorder
 btrbk
+rsync
+libglib2.0-bin
 udisks2
+exfatprogs
+ntfs-3g
+smartmontools
 fprintd
 libpam-fprintd
 gnome-sushi

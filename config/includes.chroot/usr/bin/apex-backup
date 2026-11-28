@@ -8,6 +8,12 @@
 #   apex-backup now                 back up now (needs the disk connected)
 #   apex-backup auto on|off         hourly backups
 #   apex-backup browse              open the backups in Files
+#   apex-backup list [--json]       backups on the disk, newest first
+#   apex-backup files STAMP [FOLDER] [--json]    what a folder of your home held in backup STAMP
+#   apex-backup restore-files STAMP PATH... [--to FOLDER] [--replace]
+#                                   put files or folders of your home back: next to the original as
+#                                   "name (restored)" if it still exists, or --replace it (the current one goes to the Trash)
+#   apex-backup restore-home STAMP  your whole home folder as it was     (asks; snapshot of /home first)
 set -uo pipefail
 CONF=/etc/apex/backup.json
 ROOT=/usr/lib/apex/backup-root
@@ -64,17 +70,164 @@ else:
 ' "$sysdisk" "${1:-}"
 }
 
-browse() {
+# This computer's backups on the disk ($MOUNT/apex/HOST). Mounts the disk read-only if needed.
+backup_dir() {
 	local uuid mnt
 	uuid=$(json 'import json,sys; print(json.load(open(sys.argv[1])).get("uuid",""))' "$CONF" 2>/dev/null)
-	[ -n "$uuid" ] || { echo "No backup disk." >&2; exit 1; }
-	mnt=$(findmnt -nro TARGET "UUID=$uuid" | head -1)
+	[ -n "$uuid" ] || { echo "No backup disk." >&2; return 1; }
+	# Not backup-root's own mounts: they go away when it's done.
+	mnt=$(findmnt -nro TARGET "UUID=$uuid" | grep -v '^/run/apex-backup/' | head -1)
 	if [ -z "$mnt" ]; then
-		udisksctl mount -b "/dev/disk/by-uuid/$uuid" -o ro >/dev/null || { echo "Couldn't open the backup disk (is it connected?)." >&2; exit 1; }
-		mnt=$(findmnt -nro TARGET "UUID=$uuid" | head -1)
+		udisksctl mount -b "/dev/disk/by-uuid/$uuid" -o ro >/dev/null || { echo "Couldn't open the backup disk (is it connected?)." >&2; return 1; }
+		mnt=$(findmnt -nro TARGET "UUID=$uuid" | grep -v '^/run/apex-backup/' | head -1)
 	fi
-	xdg-open "$mnt/apex/$(hostname)" >/dev/null 2>&1 &
+	printf '%b/apex/%s\n' "$mnt" "$(hostname)"   # %b: findmnt -r writes spaces as \x20
 }
+
+browse() {
+	local dir
+	dir=$(backup_dir) || exit 1
+	xdg-open "$dir" >/dev/null 2>&1 &
+}
+
+# Listing and restoring files, as the user (the backed-up files are theirs). Pure functions first:
+# tests/test_backup.py runs them.
+read -r -d '' RESTORE_PY <<'EOF'
+import json, os, re, subprocess, sys, time
+
+STAMP = re.compile(r"^[0-9]{8}T[0-9]{4}(_[0-9]+)?$")   # btrbk "long" timestamps (local time)
+
+
+def backups(names):
+    """Subvolume names on the disk (@home.STAMP, @.STAMP) -> [{stamp, time, home, system}], newest first."""
+    out = {}
+    for n in names:
+        kind, _, stamp = n.partition(".")
+        if kind in ("@", "@home") and STAMP.match(stamp):
+            b = out.setdefault(stamp, {"stamp": stamp, "time": int(time.mktime(time.strptime(stamp[:13], "%Y%m%dT%H%M"))),
+                                       "home": False, "system": False})
+            b["home" if kind == "@home" else "system"] = True
+    return sorted(out.values(), key=lambda b: b["stamp"], reverse=True)
+
+
+def inside(path, base):
+    path, base = os.path.realpath(path), os.path.realpath(base)
+    return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
+
+
+def rel(path, home, allow_home=False):
+    """A path as given (absolute inside home, or relative to it) -> the path relative to home."""
+    h = home.rstrip("/")
+    if path == h or path.startswith(h + "/"):
+        path = path[len(h):]
+    elif path.startswith(("/", "~")):
+        raise ValueError(f"not in your home folder: {path}")
+    parts = [p for p in path.split("/") if p not in ("", ".")]
+    if ".." in parts or not (parts or allow_home):
+        raise ValueError(f"not a file or folder in your home folder: {path}")
+    return os.path.join(*parts) if parts else ""
+
+
+def source(snap, r):
+    """r in the backed-up home folder snap. Its folder must resolve inside the backup (no symlinks out)."""
+    src = os.path.join(snap, r) if r else snap
+    folder = os.path.realpath(os.path.dirname(src) if r else src)
+    if not inside(folder, snap) or not os.path.lexists(src):
+        raise ValueError(f"not in this backup: {r}")
+    return os.path.join(folder, os.path.basename(src)) if r else folder
+
+
+def target(home, r, to=None, replace=False, is_dir=False):
+    """Where r goes: next to the original (or in to), as "name (restored).ext" if that exists, unless replace."""
+    folder = os.path.realpath(os.path.join(home, to if to is not None else os.path.dirname(r)))
+    if not inside(folder, home):
+        raise ValueError(f"not in your home folder: {folder}")
+    name = os.path.basename(r)
+    dest = os.path.join(folder, name)
+    if replace or not os.path.lexists(dest):
+        return dest
+    stem, ext = (name, "") if is_dir or name.startswith(".") else os.path.splitext(name)
+    n = 1
+    while os.path.lexists(dest):
+        dest = os.path.join(folder, f"{stem} (restored{'' if n == 1 else ' ' + str(n)}){ext}")
+        n += 1
+    return dest
+
+
+def entries(folder):
+    """A backed-up folder's contents: folders first, hidden ones last."""
+    out = []
+    for e in os.scandir(folder):
+        try:
+            d = e.is_dir(follow_symlinks=False)
+            out.append({"name": e.name, "dir": d, "size": 0 if d else e.stat(follow_symlinks=False).st_size})
+        except OSError:
+            pass
+    return sorted(out, key=lambda e: (e["name"].startswith("."), not e["dir"], e["name"].lower()))
+
+
+def home_in(disk, home, stamp):
+    """The user's home folder inside backup stamp (btrbk snapshots all of /home)."""
+    if not STAMP.match(stamp):
+        raise ValueError(f"not a backup: {stamp!r} (see apex-backup list)")
+    r = os.path.relpath(os.path.realpath(home), "/home")
+    if r.startswith(".."):
+        raise ValueError("only home folders in /home are backed up")
+    snap = os.path.join(disk, "@home." + stamp, r)
+    if not os.path.isdir(snap):
+        raise ValueError(f"your home folder isn't in backup {stamp}")
+    return snap
+
+
+def main(cmd, disk, home, args):
+    as_json = "--json" in args
+    args = [a for a in args if a != "--json"]
+    if cmd == "list":
+        b = backups(os.listdir(disk)) if os.path.isdir(disk) else []
+        if as_json:
+            print(json.dumps(b))
+        for x in [] if as_json else b:
+            print(time.strftime("%Y-%m-%d %H:%M", time.localtime(x["time"])), x["stamp"],
+                  " + ".join(k for k in ("home", "system") if x[k]))
+        return
+    snap = home_in(disk, home, args.pop(0) if args else "")
+    if cmd == "files":
+        folder = source(snap, rel(args[0], home, allow_home=True) if args else "")
+        if os.path.islink(folder) or not os.path.isdir(folder):
+            raise ValueError(f"not a folder: {args[0]}")
+        e = entries(folder)
+        print(json.dumps(e) if as_json else "\n".join(x["name"] + ("/" if x["dir"] else "") for x in e))
+        return
+    to, replace, paths = None, False, []
+    while args:
+        a = args.pop(0)
+        if a == "--to":
+            to = rel(args.pop(0) if args else "", home, allow_home=True)
+        elif a == "--replace":
+            replace = True
+        else:
+            paths.append(rel(a, home))
+    if not paths:
+        raise ValueError("nothing to restore")
+    for r in paths:   # check them all before copying anything
+        source(snap, r)
+    for r in paths:
+        src = source(snap, r)
+        dest = target(home, r, to, replace, os.path.isdir(src) and not os.path.islink(src))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if os.path.lexists(dest):   # --replace: the current one goes to the Trash
+            subprocess.run(["gio", "trash", "--", dest], check=True)
+        subprocess.run(["cp", "-a", "--reflink=auto", "--", src, dest], check=True)
+        print("Restored", os.path.relpath(dest, home))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])
+    except (ValueError, OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"apex-backup: {e}")
+EOF
+restore() { local dir; dir=$(backup_dir) || exit 1; python3 -c "$RESTORE_PY" "$1" "$dir" "$HOME" "${@:2}"; }
 
 case "${1:-status}" in
 status) status "${2:-}" ;;
@@ -83,6 +236,10 @@ use|erase|auto|forget) exec pkexec "$ROOT" "$@" ;;
 now)
 	systemctl start --no-block apex-backup.service 2>/dev/null || exec pkexec "$ROOT" run ;;
 browse) browse ;;
--h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+list|files|restore-files) restore "$@" ;;
+restore-home)
+	[ -n "${2:-}" ] || { echo "usage: apex-backup restore-home STAMP (see apex-backup list)" >&2; exit 2; }
+	exec pkexec "$ROOT" restore-home "$2" ;;
+-h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
 *) echo "unknown command: $1 (see apex-backup --help)" >&2; exit 2 ;;
 esac

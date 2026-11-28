@@ -19,11 +19,13 @@ ShellRoot {
             TopBar { screen: perScreen.modelData }
             Dock { screen: perScreen.modelData }
             HotCorners { screen: perScreen.modelData }
+            Widgets { screen: perScreen.modelData }
         }
     }
 
     Spotlight { onMission: mission.toggle() }
     MissionControl { id: mission }
+    Launchpad {}
     Switcher {}
     Capture {}
     Osd {}

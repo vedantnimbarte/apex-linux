@@ -10,6 +10,7 @@ import "logic.js" as Logic
 // Spotlight (Cmd+Space): apps, calculator, system actions, installs, files in ~, web search, Ask AI.
 // Ask mode (Cmd+Shift+Space, Cmd+Shift+6, or a query starting with "?"): ask Claude or a local model,
 // optionally about the selected text or a screenshot.
+// Clipboard mode (⌥⌘V): earlier copies (apex-clip). Emoji mode (⌃⌘Space): emoji & symbols, typed into the app.
 PanelWindow {
     id: spot
 
@@ -28,7 +29,10 @@ PanelWindow {
     property bool hasIndex: false
     property int current: 0
 
-    property string mode: "search"      // search | ask
+    property string mode: "search"      // search | ask | clipboard | emoji
+    property var clips: []              // apex-clip list --json
+    property var emojiAll: []           // parsed once from Unicode's emoji-test.txt
+    readonly property int emojiCols: 12
     property string context: ""         // selected text attached to the question
     property string image: ""           // screenshot attached to the question
     property var catalog: []
@@ -64,6 +68,9 @@ PanelWindow {
         { title: "About This Computer", icon: "help-about", run: () => About.show() },
         { title: "App Store", icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
         { title: "Screenshot and Recording", icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
+        { title: "Clipboard History", icon: "edit-paste", keep: true, run: () => spot.open("clipboard") },
+        { title: "Emoji & Symbols", icon: "face-smile", keep: true, run: () => spot.open("emoji") },
+        { title: "Pick a Colour", icon: "color-select", run: () => Quickshell.execDetached(["sh", "-c", "sleep 0.2; apex-colorpick"]) },
     ]
     // System Settings pages, found by name or by a few words people search for.
     readonly property var settingsPages: [
@@ -75,6 +82,11 @@ PanelWindow {
         ["password", "Fingerprint & Password", "touch id login", "dialog-password"], ["printers", "Printers & Scanners", "print scan", "printer"],
         ["ai", "AI Settings", "claude ollama agents model api keys dictation", "starred"], ["backup", "Time Machine", "backup restore external disk", "document-open-recent"],
         ["snapshots", "Snapshots", "restore rollback system", "drive-harddisk"], ["update", "Software Update", "upgrade atomic", "system-software-update"],
+        ["network", "Network", "vpn wireguard openvpn proxy ethernet wired", "network-vpn"], ["accessibility", "Accessibility", "zoom magnifier screen reader orca contrast larger text reduce motion cursor size", "preferences-desktop-accessibility"],
+        ["battery", "Battery", "charge limit energy power saving health", "battery"], ["notifications", "Notifications", "banners alerts sounds apps", "preferences-desktop-notification"],
+        ["users", "Users", "accounts add user admin automatic login", "system-users"], ["firewall", "Firewall", "ufw ports block incoming security", "security-high"],
+        ["datetime", "Date & Time", "time zone clock 24-hour ntp", "preferences-system-time"], ["language", "Language & Region", "locale formats region", "preferences-desktop-locale"],
+        ["defaults", "Default Apps", "browser mail default application open with", "preferences-desktop-default-applications"], ["login", "Login Items", "startup autostart", "system-run"],
     ]
     signal mission()
 
@@ -87,6 +99,8 @@ PanelWindow {
         current = 0
         visible = true
         if (m === "search") { installedProc.running = true; indexProbe.running = true; themeProc.running = true }
+        if (m === "clipboard") { clips = []; clipProc.running = true }
+        if (m === "emoji" && !emojiAll.length) emojiProc.running = true
     }
     function close() { visible = false; Ai.stop() }
     function toggle() { if (visible) close(); else open("search") }
@@ -114,6 +128,17 @@ PanelWindow {
     // Results: [{ title, subtitle, icon, kind, run, keep }]
     readonly property var results: {
         const q = query.trim().toLowerCase()
+        if (mode === "clipboard")
+            return clips.map((c, n) => ({ c, n }))
+                .filter(x => !q || x.c.text.toLowerCase().includes(q))
+                .slice(0, 60)
+                .map(x => ({ title: x.c.text.trim().replace(/\s+/g, " ").slice(0, 120), subtitle: ago(x.c.time), icon: "edit-paste", kind: "Clipboard",
+                             run: () => Quickshell.execDetached(["sh", "-c", "apex-clip copy " + x.n + " && sleep 0.2 && hyprctl eval 'apex.cmd(\"V\")'"]) }))
+        if (mode === "emoji") {
+            const recent = q ? [] : emojiRecent.recent.map(e => emojiAll.find(x => x.e === e)).filter(Boolean)
+            return recent.concat(Logic.emojiFind(emojiAll, q).filter(x => !recent.includes(x))).slice(0, 600)
+                .map(x => ({ title: x.n, glyph: x.e, subtitle: x.g, kind: "Emoji", run: () => typeEmoji(x.e) }))
+        }
         if (mode === "ask") {
             if (answering) return []
             const out = []
@@ -170,6 +195,16 @@ PanelWindow {
         return out
     }
 
+    function ago(t) {
+        const s = Date.now() / 1000 - t
+        return s < 60 ? "Just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"
+    }
+    // Typed into the app that had focus once Spotlight has closed (wtype, so the clipboard is left alone).
+    function typeEmoji(e) {
+        emojiRecent.recent = [e].concat(emojiRecent.recent.filter(x => x !== e)).slice(0, emojiCols * 2)
+        Quickshell.execDetached(["sh", "-c", 'sleep 0.15 && wtype -- "$1"', "sh", e])
+    }
+
     function run(i) {
         const r = results[i]
         if (!r) {
@@ -196,6 +231,27 @@ PanelWindow {
         // Voice commands: a question (asked right away), or a search.
         function askText(q: string): void { spot.open("ask"); input.text = q; spot.askNow("") }
         function search(q: string): void { spot.open("search"); input.text = q }
+        function clipboard(): void { spot.open("clipboard") }
+        function emoji(): void { spot.open("emoji") }
+    }
+
+    Process {
+        id: clipProc
+        command: ["apex-clip", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { spot.clips = JSON.parse(text) } catch (e) { spot.clips = [] } } }
+    }
+    Process {      // package unicode-data
+        id: emojiProc
+        command: ["cat", "/usr/share/unicode/emoji/emoji-test.txt"]
+        stdout: StdioCollector { onStreamFinished: spot.emojiAll = Logic.parseEmoji(text) }
+    }
+    FileView {      // recently used emoji, shown first
+        path: Quickshell.env("HOME") + "/.local/share/apex/emoji.json"
+        onAdapterUpdated: writeAdapter()
+        JsonAdapter {
+            id: emojiRecent
+            property list<string> recent: []
+        }
     }
 
     Process {
@@ -274,7 +330,7 @@ PanelWindow {
         x: (parent.width - width) / 2
         y: parent.height * 0.2
         width: 680
-        height: search.height + attach.height + (spot.results.length ? list.height + 8 : 0) + (spot.answering ? answerView.height + 12 : 0)
+        height: search.height + attach.height + (spot.results.length ? (spot.mode === "emoji" ? grid.height : list.height) + 8 : 0) + (spot.answering ? answerView.height + 12 : 0)
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
@@ -289,7 +345,7 @@ PanelWindow {
                 x: 18
                 anchors.verticalCenter: parent.verticalCenter
                 implicitSize: 22
-                source: Quickshell.iconPath(spot.mode === "ask" ? "starred-symbolic" : "system-search-symbolic", "edit-find")
+                source: Quickshell.iconPath(({ ask: "starred-symbolic", clipboard: "edit-paste-symbolic", emoji: "face-smile-symbolic" })[spot.mode] ?? "system-search-symbolic", "edit-find")
                 opacity: spot.mode === "ask" ? 0.9 : 0.6
             }
             TextInput {
@@ -303,8 +359,8 @@ PanelWindow {
                 Keys.onEscapePressed: spot.close()
                 Keys.onReturnPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
                 Keys.onEnterPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
-                Keys.onUpPressed: spot.current = Math.max(0, spot.current - 1)
-                Keys.onDownPressed: spot.current = Math.min(spot.results.length - 1, spot.current + 1)
+                Keys.onUpPressed: spot.current = Math.max(0, spot.current - (spot.mode === "emoji" ? spot.emojiCols : 1))
+                Keys.onDownPressed: spot.current = Math.min(spot.results.length - 1, spot.current + (spot.mode === "emoji" ? spot.emojiCols : 1))
                 Keys.onTabPressed: spot.current = (spot.current + 1) % Math.max(1, spot.results.length)
                 Keys.onPressed: e => {
                     // Backspace in an empty field removes the attachment.
@@ -313,7 +369,9 @@ PanelWindow {
                 Text {
                     visible: !input.text
                     anchors.verticalCenter: parent.verticalCenter
-                    text: spot.mode === "ask" ? (spot.context || spot.image ? "Ask about this, or pick an action" : "Ask anything") : "Spotlight Search"
+                    text: spot.mode === "ask" ? (spot.context || spot.image ? "Ask about this, or pick an action" : "Ask anything")
+                        : spot.mode === "clipboard" ? (spot.clips.length ? "Search earlier copies" : "Nothing copied yet")
+                        : spot.mode === "emoji" ? "Search emoji" : "Spotlight Search"
                     color: Theme.textDim
                     font: input.font
                 }
@@ -365,7 +423,7 @@ PanelWindow {
 
         ListView {
             id: list
-            visible: spot.results.length > 0
+            visible: spot.results.length > 0 && spot.mode !== "emoji"
             anchors { top: attach.bottom; topMargin: 4; left: parent.left; right: parent.right; margins: 6 }
             height: Math.min(contentHeight, 420)
             interactive: contentHeight > height
@@ -420,6 +478,48 @@ PanelWindow {
                     id: rowMouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    onClicked: spot.run(index)
+                }
+            }
+        }
+
+        // Emoji: a grid; the name of the selected one shows under it.
+        GridView {
+            id: grid
+            visible: spot.mode === "emoji" && spot.results.length > 0
+            anchors { top: attach.bottom; topMargin: 6; left: parent.left; right: parent.right; margins: 10 }
+            cellWidth: Math.floor(width / spot.emojiCols)
+            cellHeight: 50
+            height: Math.min(contentHeight, 6 * cellHeight + 26)
+            clip: true
+            model: visible ? spot.results : []
+            currentIndex: spot.current
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+            footer: Item {
+                width: grid.width; height: 26
+                Text {
+                    anchors.centerIn: parent
+                    text: spot.results[spot.current]?.title ?? ""
+                    color: Theme.textDim
+                    font { family: Theme.font; pixelSize: 12 }
+                }
+            }
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                width: grid.cellWidth; height: grid.cellHeight
+                radius: Theme.r(8)
+                color: index === spot.current ? Theme.accent : (cellMouse.containsMouse ? Theme.hover : "transparent")
+                Text {
+                    anchors.centerIn: parent
+                    text: modelData.glyph
+                    font { family: "Noto Color Emoji"; pixelSize: 28 }
+                }
+                MouseArea {
+                    id: cellMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onEntered: spot.current = index
                     onClicked: spot.run(index)
                 }
             }

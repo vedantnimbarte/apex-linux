@@ -1,0 +1,164 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import "ui"
+
+// Users: the people with an account here (uid 1000+), administrators (the sudo group), adding and
+// deleting accounts, and automatic login (greetd). Changes go through settings-root.
+Page {
+    id: page
+    title: "Users"
+
+    readonly property string me: Quickshell.env("USER")
+    property var users: []          // {name, full, admin}
+    property string autologin: ""
+    property bool adding: false
+    property var confirmDelete: null
+    property bool keepHome: true
+
+    FileView { id: passwd; path: "/etc/passwd"; onLoaded: page.parse() }
+    FileView { id: groups; path: "/etc/group"; onLoaded: page.parse() }
+    FileView {
+        id: greetd
+        path: "/etc/greetd/config.toml"
+        onLoaded: page.autologin = (/^\[initial_session\][^\[]*?^user\s*=\s*"([^"]*)"/m.exec(text()) ?? [, ""])[1]
+    }
+    function parse() {
+        const sudo = ((groups.text().split("\n").find(l => l.startsWith("sudo:")) ?? "").split(":")[3] ?? "").split(",")
+        users = passwd.text().split("\n").map(l => l.split(":"))
+            .filter(f => f.length >= 7 && Number(f[2]) >= 1000 && Number(f[2]) < 60000 && !/(nologin|false)$/.test(f[6]))
+            .map(f => ({ name: f[0], full: f[4].split(",")[0] || f[0], admin: sudo.includes(f[0]) }))
+    }
+    Command {
+        id: helper
+        onDone: ok => {
+            passwd.reload(); groups.reload(); greetd.reload()
+            if (ok) page.adding = false
+        }
+    }
+
+    function accountName(full) {
+        const s = full.toLowerCase()
+        return (s.normalize ? s.normalize("NFD") : s).replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_-]+/g, "").slice(0, 32)
+    }
+
+    Group {
+        Repeater {
+            model: page.users
+            delegate: SRow {
+                required property var modelData
+                readonly property bool self: modelData.name === page.me
+                label: modelData.full + (self ? " (you)" : "")
+                icon: "avatar-default-symbolic"
+                detail: modelData.name + " · " + (modelData.admin ? "Admin" : "Standard")
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "Admin"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Toggle {
+                    checked: modelData.admin
+                    enabled: !helper.running
+                    onToggled: on => helper.root(["user-admin", modelData.name, on ? "on" : "off"])
+                }
+                Button { visible: !self; text: "Delete…"; destructive: true; onClicked: { page.keepHome = true; page.confirmDelete = modelData } }
+            }
+        }
+        SRow {
+            label: ""
+            Button { text: "Add User…"; enabled: !page.adding; onClicked: page.adding = true }
+        }
+    }
+    Caption { visible: helper.error !== ""; text: helper.error; color: Theme.red }
+
+    // ---------------------------------------------------------------- new user
+    Header { visible: page.adding; text: "New User" }
+    Group {
+        visible: page.adding
+        SRow { label: "Full name"; Field { id: fullName; implicitWidth: 240 } }
+        SRow {
+            label: "Account name"
+            detail: "Used for the home folder. Lowercase letters and digits."
+            Field { id: accName; implicitWidth: 240; placeholder: page.accountName(fullName.text) }
+        }
+        SRow { label: "Password"; Field { id: pw; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow { label: "Verify"; Field { id: pw2; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow {
+            label: "Allow this user to administer this computer"
+            Toggle { id: makeAdmin; checked: false; onToggled: on => checked = on }
+        }
+        SRow {
+            id: create
+            readonly property string name: accName.text.trim() || page.accountName(fullName.text)
+            readonly property string problem: !/^[a-z_][a-z0-9_-]{0,31}$/.test(name) ? "Enter a name."
+                                            : page.users.some(u => u.name === name) ? "There is already an account named " + name + "."
+                                            : pw.text === "" ? "Enter a password." : pw.text !== pw2.text ? "The passwords don't match." : ""
+            label: ""
+            detail: problem
+            Button { text: "Cancel"; onClicked: { page.adding = false; pw.text = ""; pw2.text = "" } }
+            Button {
+                text: helper.running ? "Creating…" : "Create User"
+                primary: true
+                enabled: create.problem === "" && !helper.running
+                onClicked: {
+                    helper.root(["user-add", create.name, fullName.text.trim(), makeAdmin.checked ? "admin" : "standard"], pw.text)
+                    pw.text = ""; pw2.text = ""
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- delete
+    Rectangle {
+        visible: page.confirmDelete !== null
+        Layout.fillWidth: true
+        implicitHeight: delCol.implicitHeight + 28
+        radius: 10
+        color: Qt.rgba(1, 0.27, 0.23, 0.12)
+        border.color: Theme.red
+        ColumnLayout {
+            id: delCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "Delete the account “" + (page.confirmDelete?.full ?? "") + "”?"
+                color: Theme.text
+                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+            }
+            RowLayout {
+                Toggle { checked: page.keepHome; onToggled: on => page.keepHome = on }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: page.keepHome ? "Keep the home folder (/home/" + (page.confirmDelete?.name ?? "") + ")."
+                                        : "Erase the home folder too. Its files can't be recovered."
+                    color: Theme.textDim
+                    font { family: Theme.font; pixelSize: 12 }
+                }
+            }
+            RowLayout {
+                Item { Layout.fillWidth: true }
+                Button { text: "Cancel"; onClicked: page.confirmDelete = null }
+                Button {
+                    text: "Delete User"
+                    destructive: true
+                    onClicked: { helper.root(["user-delete", page.confirmDelete.name, page.keepHome ? "keep" : "erase"]); page.confirmDelete = null }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- automatic login
+    Header { text: "Login" }
+    Group {
+        SRow {
+            label: "Log in automatically as"
+            Select {
+                options: [["off", "Off"]].concat(page.users.map(u => [u.name, u.full]))
+                value: page.autologin || "off"
+                enabled: !helper.running
+                onPicked: v => { if (v !== (page.autologin || "off")) helper.root(["autologin", v]) }
+            }
+        }
+    }
+    Caption { text: "With automatic login, the keyring (saved Wi-Fi passwords and API keys) stays locked until you type your password." }
+}

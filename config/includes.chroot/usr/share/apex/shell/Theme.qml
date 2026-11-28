@@ -42,6 +42,9 @@ Singleton {
     readonly property var focus: prefs.focus ?? {}
     readonly property var nightShift: prefs.nightShift ?? {}
     readonly property var hotCorners: prefs.hotCorners ?? {}
+    readonly property var widgets: prefs.widgets ?? {}
+    readonly property bool clock24: prefs.clock24 === true      // System Settings > Date & Time
+    readonly property bool menuBarDate: prefs.menuBarDate !== false
 
     // Change a setting (any JSON value) through apex-settings, which keeps keys the shell doesn't know.
     function set(key, value) { Quickshell.execDetached(["apex-settings", "set", key, JSON.stringify(value)]) }
@@ -107,6 +110,9 @@ Singleton {
             property var focus: ({})
             property var nightShift: ({})
             property var hotCorners: ({})
+            property var widgets: ({})
+            property bool clock24: false
+            property bool menuBarDate: true
         }
     }
 }

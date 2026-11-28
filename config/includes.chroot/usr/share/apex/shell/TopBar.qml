@@ -172,7 +172,7 @@ PanelWindow {
         BarButton {
             id: clockButton
             SystemClock { id: clock; precision: SystemClock.Minutes }
-            text: Qt.formatDateTime(clock.date, "ddd d MMM  h:mm AP")
+            text: Qt.formatDateTime(clock.date, (Theme.menuBarDate ? "ddd d MMM  " : "") + (Theme.clock24 ? "HH:mm" : "h:mm AP"))
             highlighted: nc.visible
             onClicked: nc.toggle(clockButton)
         }

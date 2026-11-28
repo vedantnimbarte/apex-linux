@@ -125,3 +125,37 @@ function appOrder(windows, mru) {
     for (const w of sorted) if (w.cls && !out.includes(w.cls)) out.push(w.cls)
     return out
 }
+
+// Emoji picker: Unicode's emoji-test.txt -> [{ e, n, g }] (glyph, name, group). Fully-qualified only,
+// without skin-tone variants and components, so each emoji appears once.
+function parseEmoji(text) {
+    const out = []
+    let g = ""
+    for (const line of text.split("\n")) {
+        if (line.startsWith("# group: ")) { g = line.slice(9).trim(); continue }
+        const m = /;\s*fully-qualified\s*#\s*(\S+)\s+E\d+\.\d+\s+(.+)$/.exec(line)
+        if (m && g !== "Component" && !m[2].includes("skin tone")) out.push({ e: m[1], n: m[2].trim(), g })
+    }
+    return out
+}
+
+// Emoji whose name matches `q` (lowercase), best first; no fuzzy matches ("cat" shouldn't find "ice skate").
+function emojiFind(list, q) {
+    if (!q) return list
+    return list.map((x, i) => ({ x, i, s: score(q, x.n) }))
+        .filter(y => y.s >= 400 - y.x.n.length)
+        .sort((a, b) => b.s - a.s || a.i - b.i)
+        .map(y => y.x)
+}
+
+// Calendar widget: day numbers for `month` (0-11) of `year` in rows of 7, starting on `firstDay`
+// (0 = Sunday, 1 = Monday…); 0 marks the blanks before the 1st and after the last day.
+function monthGrid(year, month, firstDay) {
+    const lead = (new Date(year, month, 1).getDay() - firstDay + 7) % 7
+    const days = new Date(year, month + 1, 0).getDate()
+    const out = []
+    for (let i = 0; i < lead; i++) out.push(0)
+    for (let d = 1; d <= days; d++) out.push(d)
+    while (out.length % 7) out.push(0)
+    return out
+}

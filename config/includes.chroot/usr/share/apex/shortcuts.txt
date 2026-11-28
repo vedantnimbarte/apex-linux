@@ -21,7 +21,10 @@ Windows
   Cmd+M                  Minimize          Cmd+H   Hide app
   Ctrl+Cmd+F             Full screen
   Option+Cmd+Left/Right  Tile window to left / right half
-  Option+Cmd+Up          Zoom (maximize)   Option+Cmd+Down  Center
+  Option+Cmd+Up          Zoom (maximize)   Option+Cmd+Down  Center   Option+Cmd+Return  Fill
+  Option+Cmd+U/I/J/K     Quarters: top left / top right / bottom left / bottom right
+  Option+Cmd+D/F/G       Thirds: left / center / right      Option+Cmd+E/T  Left / right two thirds
+  Drag to a screen edge  Fill that half (near a corner: that quarter; top edge: maximize)
   Ctrl+Cmd+T             Tile this desktop (switch between floating and tiling)
   Shift+Option+Cmd+Arrow Move focus (tiled desktops)
   Cmd+drag               Move a window     Cmd+right-drag   Resize
@@ -29,6 +32,7 @@ Windows
 
 Desktops
   Ctrl+Up / F3           Mission Control (or swipe up with three fingers)
+  F4                     Launchpad (all apps)
   Ctrl+Left / Right      Previous / next desktop (or swipe with three fingers)
   Ctrl+1…9               Go to desktop
   Ctrl+Shift+1…9         Move window to desktop
@@ -36,6 +40,9 @@ Desktops
 System
   Cmd+Space              Spotlight
   Option+Cmd+Space       Files
+  Ctrl+Cmd+Space         Emoji & symbols
+  Option+Cmd+V           Clipboard history (text you copied; Return pastes it)
+  Ctrl+Cmd+C             Pick a colour on screen (copies #rrggbb)
   Ctrl+Shift+Cmd+Space   Themes (pick one in Spotlight)
   Ctrl+Option+Cmd+Space  Next wallpaper of the theme
   Cmd+Return             Terminal

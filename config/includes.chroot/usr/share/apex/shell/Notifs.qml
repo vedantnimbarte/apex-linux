@@ -31,6 +31,27 @@ Singleton {
         function dnd(on: bool): void { root.setDnd(on) }
     }
 
+    // Per-app choices (System Settings > Notifications, settings.json "notifyApps"). An app is added the
+    // first time it notifies; `learned` holds new ones until settings.json has them.
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/apex/settings.json"
+        watchChanges: true
+        onFileChanged: reload()
+        JsonAdapter { id: notifyPrefs; property var notifyApps: ({}) }
+    }
+    property var learned: ({})
+    function appPrefs(n) {
+        const id = n.desktopEntry || n.appName || ""
+        const known = notifyPrefs.notifyApps ?? {}
+        if (!id) return {}
+        if (!known[id] && !learned[id]) {
+            learned[id] = { name: n.appName || id, icon: n.appIcon || "", allow: true, banners: true, sound: true }
+            Theme.set("notifyApps", Object.assign({}, learned, known))
+        }
+        return known[id] ?? learned[id]
+    }
+    function playSound() { Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/message.oga"]) }
+
     property var banners: []
     readonly property var history: server.trackedNotifications.values
 
@@ -50,9 +71,13 @@ Singleton {
         imageSupported: true
         persistenceSupported: true
         onNotification: n => {
+            const app = root.appPrefs(n)
+            if (app.allow === false) return          // not tracked: dropped
             n.tracked = true
-            if (!root.dnd || n.urgency === NotificationUrgency.Critical)
+            if (app.banners !== false && (!root.dnd || n.urgency === NotificationUrgency.Critical)) {
                 root.banners = [n].concat(root.banners).slice(0, 4)
+                if (app.sound !== false && !(n.hints ?? {})["suppress-sound"]) root.playSound()
+            }
         }
     }
 

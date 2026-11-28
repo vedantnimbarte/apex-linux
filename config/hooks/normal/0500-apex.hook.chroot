@@ -64,9 +64,11 @@ grep -q apex/bashrc.sh /etc/bash.bashrc || echo '[ -r /usr/share/apex/bashrc.sh 
 systemctl enable apex-power.service
 
 # --- System Settings, App Store, backups, updates, printing --------------------
-# The two apps share their controls: /usr/share/apex/ui, linked into each app's folder.
+# The apps share their controls: /usr/share/apex/ui, linked into each app's folder.
 ln -sfn ../ui /usr/share/apex/settings/ui
 ln -sfn ../ui /usr/share/apex/store/ui
+ln -sfn ../ui /usr/share/apex/monitor/ui
+ln -sfn ../ui /usr/share/apex/disks/ui
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
 systemctl enable apex-update-check.timer apex-atomic-merge.service cups.service avahi-daemon.service

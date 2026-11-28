@@ -11,6 +11,7 @@ Page {
                                           ["notifications", "Notification Center"], ["store", "App Store"],
                                           ["lock", "Lock Screen"], ["desktop", "Show Desktop"]]
     function corner(k) { return (Theme.prefs.hotCorners ?? {})[k] ?? "" }
+    function widget(k) { return (Theme.prefs.widgets ?? {})[k] }
 
     Header { text: "Windows" }
     Group {
@@ -24,6 +25,36 @@ Page {
             }
         }
     }
+
+    Caption { text: "Drag a window to a screen edge to fill half of it, or near a corner for a quarter. More layouts are in the Window menu (⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds)." }
+
+    Header { text: "Widgets" }
+    Group {
+        SRow {
+            label: "Clock"
+            Toggle { checked: page.widget("clock") === true; onToggled: on => Theme.setIn("widgets", "clock", on) }
+        }
+        SRow {
+            label: "Calendar"
+            Toggle { checked: page.widget("calendar") === true; onToggled: on => Theme.setIn("widgets", "calendar", on) }
+        }
+        SRow {
+            label: "Weather"
+            detail: "From wttr.in, every 30 minutes. Leave the place empty to use your approximate location."
+            Toggle { checked: page.widget("weather") === true; onToggled: on => Theme.setIn("widgets", "weather", on) }
+        }
+        SRow {
+            visible: page.widget("weather") === true
+            label: "Place"
+            Field { implicitWidth: 160; text: page.widget("place") ?? ""; placeholder: "Automatic"; onAccepted: t => Theme.setIn("widgets", "place", t.trim()) }
+            Segmented {
+                options: [["c", "°C"], ["f", "°F"]]
+                value: page.widget("units") ?? "c"
+                onPicked: v => Theme.setIn("widgets", "units", v)
+            }
+        }
+    }
+    Caption { text: "Widgets sit on the desktop, top right, under your windows." }
 
     Header { text: "Hot Corners" }
     Group {

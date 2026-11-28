@@ -5,6 +5,8 @@
 #   backup-root erase DEVICE     mkfs.btrfs DEVICE (an external disk), then use it
 #   backup-root auto on|off      hourly timer
 #   backup-root forget           stop backing up (backups on the disk are left alone)
+#   backup-root restore-home STAMP   make the calling user's home folder what it was in backup STAMP
+#                                (after a snapper snapshot of /home, so it can be undone)
 set -euo pipefail
 CONF=/etc/apex/backup.json
 STATE=/var/lib/apex/backup-status.json
@@ -86,6 +88,32 @@ EOF
 	fi
 }
 
+restore_home() {
+	local stamp=$1 uid=${PKEXEC_UID:-} home name uuid src snap mnt=/run/apex-backup/restore
+	[[ $stamp =~ ^[0-9]{8}T[0-9]{4}(_[0-9]+)?$ ]] || { echo "Not a backup: $stamp (see apex-backup list)" >&2; exit 2; }
+	[[ $uid =~ ^[0-9]+$ ]] && [ "$uid" -ge 1000 ] || { echo "Run this from your account: apex-backup restore-home STAMP" >&2; exit 1; }
+	home=$(getent passwd "$uid" | cut -d: -f6)
+	home=$(realpath -e "$home") && name=${home##*/} && [ "$home" = "/home/$name" ] ||
+		{ echo "Only home folders in /home are backed up." >&2; exit 1; }
+	command -v rsync >/dev/null || { echo "Restoring a home folder needs rsync (sudo apt install rsync)." >&2; exit 1; }
+	uuid=$(conf_get uuid)
+	[ -n "$uuid" ] && [ -e "/dev/disk/by-uuid/$uuid" ] || { echo "The backup disk isn't connected." >&2; exit 1; }
+	mkdir -p "$mnt"
+	mount -o ro "/dev/disk/by-uuid/$uuid" "$mnt"
+	trap 'umount "$mnt" 2>/dev/null' EXIT
+	src=$mnt/apex/$(hostname)/@home.$stamp/$name
+	[ -d "$src" ] && [ "$(realpath -e "$src")" = "$src" ] || { echo "Your home folder isn't in backup $stamp." >&2; exit 1; }
+	# Undo: the home folder as it is now stays in /home/.snapshots/N/snapshot.
+	snap=$(snapper -c home create -p -d "Before restoring $name's home from Time Machine ($stamp)") ||
+		{ echo "Couldn't take a snapshot of /home first; nothing was changed." >&2; exit 1; }
+	echo "Restoring $home from the backup of $stamp…"
+	# .cache is left alone: apps running now keep writing to it.
+	rsync -aHAX --delete --exclude=/.cache/ --info=progress2 "$src/" "$home/" ||
+		{ echo "Restoring stopped. Your home folder as it was is in /home/.snapshots/$snap/snapshot/$name." >&2; exit 1; }
+	echo "Done. Log out and back in (or restart) so apps pick up the restored files."
+	echo "Your home folder as it was is kept in /home/.snapshots/$snap/snapshot/$name."
+}
+
 case "${1:-}" in
 run) run ;;
 use) use "${2:?UUID}" ;;
@@ -105,5 +133,6 @@ auto)
 	*) echo "auto on|off" >&2; exit 2 ;;
 	esac ;;
 forget) systemctl disable --now apex-backup.timer; rm -f "$CONF" ;;
-*) echo "usage: backup-root run|use UUID|erase DEVICE|auto on|off|forget" >&2; exit 2 ;;
+restore-home) restore_home "${2:?STAMP}" ;;
+*) echo "usage: backup-root run|use UUID|erase DEVICE|auto on|off|forget|restore-home STAMP" >&2; exit 2 ;;
 esac
