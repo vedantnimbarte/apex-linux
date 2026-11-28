@@ -1,7 +1,7 @@
 -- Compositor for the full-screen installer at boot (see apex-live-session).
 local kb = dofile("/usr/share/apex/hypr/keyboard.lua")
 
-hl.monitor({ output = "", mode = dofile("/usr/share/apex/hypr/display.lua").mode, position = "auto", scale = "auto" })
+hl.monitor(dofile("/usr/share/apex/hypr/display.lua"))
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("QS_ICON_THEME", "Papirus-Dark")

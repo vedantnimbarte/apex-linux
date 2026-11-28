@@ -49,7 +49,7 @@ end
 local tileDefault = prefs.windows == "tiling"
 
 ------------------------------------------------------------------- monitors, env
-hl.monitor({ output = "", mode = dofile(SHARE .. "/hypr/display.lua").mode, position = "auto", scale = "auto" })
+hl.monitor(dofile(SHARE .. "/hypr/display.lua"))
 -- Displays arranged in System Settings (settings.json "monitors"): one rule per output.
 if type(prefs.monitors) == "table" then
 	for _, m in ipairs(prefs.monitors) do

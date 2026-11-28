@@ -1,7 +1,7 @@
 -- Compositor for the login screen (runs as _greetd under greetd).
 local kb = dofile("/usr/share/apex/hypr/keyboard.lua")
 
-hl.monitor({ output = "", mode = dofile("/usr/share/apex/hypr/display.lua").mode, position = "auto", scale = "auto" })
+hl.monitor(dofile("/usr/share/apex/hypr/display.lua"))
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("QS_ICON_THEME", "Papirus-Dark")
