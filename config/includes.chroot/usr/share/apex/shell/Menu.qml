@@ -25,15 +25,19 @@ PanelWindow {
         items = list
         source = src
         const p = src.mapToItem(null, 0, 0)
-        boxX = Math.max(4, Math.min(p.x, (screen?.width ?? 1920) - box.width - 4))
-        boxY = upward ? p.y + ownerOffsetY - passTop - box.height - 8
-                      : p.y + ownerOffsetY + src.height - passTop + 2
+        srcX = p.x; srcY = p.y; srcH = src.height
         visible = true
     }
     function close() { visible = false }
 
-    property real boxX: 0
-    property real boxY: 0
+    // Bindings, not values set in open(): the new items (box size) and this layer's height
+    // (ownerOffsetY) are only known after open() returns.
+    property real srcX: 0
+    property real srcY: 0
+    property real srcH: 0
+    readonly property real boxX: Math.max(4, Math.min(srcX, (screen?.width ?? 1920) - box.width - 4))
+    readonly property real boxY: upward ? srcY + ownerOffsetY - passTop - box.height - 8
+                                        : srcY + ownerOffsetY + srcH - passTop + 2
 
     visible: false
     anchors { top: true; bottom: true; left: true; right: true }
