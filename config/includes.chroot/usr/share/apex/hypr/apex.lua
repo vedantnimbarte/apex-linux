@@ -14,7 +14,7 @@ local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/apex/theme.lua, written by apex-theme; Apex Dark until then).
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
-               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)", glow = "rgba(0a84ff2e)" }
+               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)" }
 do
 	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/apex/theme.lua")
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
@@ -99,8 +99,8 @@ hl.config({
 	decoration = {
 		rounding = look.radius,
 		rounding_power = 2.4,
-		-- Apex signature: the focused window glows faintly in the theme's accent colour; others get a plain shadow.
-		shadow = { enabled = look.shadow, range = 24, render_power = 3, offset = "0 6", color = look.glow, color_inactive = "rgba(00000040)" },
+		-- Plain dark shadows, a little deeper under the focused window (no coloured glow).
+		shadow = { enabled = look.shadow, range = 24, render_power = 3, offset = "0 6", color = "rgba(00000066)", color_inactive = "rgba(00000040)" },
 		-- 2 passes: nearly identical look to 3 at ~2/3 the GPU cost (blur is the priciest effect).
 		blur = { enabled = look.blur, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
 	},

@@ -74,7 +74,7 @@ assert "#NautilusPathBar { border-radius: 999px" in read(".config/gtk-4.0/apex-t
 assert "Nautilus" not in read(".config/gtk-3.0/apex-theme.css")
 assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/apex-nord.palette")
 assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "apex-nord"] in calls
-assert 'glow = "rgba(88c0d02e)"' in read(".config/apex/theme.lua")
+assert "glow" not in read(".config/apex/theme.lua")      # focused windows get a plain shadow, no accent glow
 assert 'vim.g.colors_name = "apex"' in read(".config/apex/theme/nvim.lua")
 assert 'color_theme = "apex"' in read(".config/btop/btop.conf")
 vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))

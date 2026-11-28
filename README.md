@@ -17,7 +17,7 @@ notifications and the login screen, and two apps: System Settings and the App St
 
 ![The Apex desktop: Files, Text Editor and the Ptyxis terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
 
-Mac-inspired, with its own touch: soft glass panels with a hairline of light, a faint accent glow around the focused window, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files follows suit, with an accent-tinted
+Mac-inspired, with its own touch: soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files follows suit, with an accent-tinted
 sidebar, a pill-shaped path bar and soft accent selection, in every theme. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
 for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
 ⌘Tab switches apps.
