@@ -73,6 +73,52 @@ if [ "$ATOMIC" = 1 ]; then
 	echo "Atomic edition"
 fi
 
+# Hyprland with Apex's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
+# Debian's source package once per patch set and cached; live-build installs config/packages.chroot.
+# ponytail: amd64 only (arm64 under qemu-user would take hours) and pinned to HYPR_VERSION; a newer
+# backports Hyprland means rebasing the patch (or dropping it once upstream handles these).
+HYPR_VERSION=0.55.2+ds-1~bpo13+1
+if [ "$ARCH" = amd64 ]; then
+	HYPR=${APEX_HYPR_CACHE:-/var/tmp/apex-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch | sha256sum | cut -c1-12)
+	if ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
+		echo "Building Hyprland with Apex's patches (first build only, about 20 minutes)"
+		cat > /etc/apt/sources.list.d/apex-src.sources <<-'EOF'
+			Types: deb-src
+			URIs: https://deb.debian.org/debian
+			Suites: trixie trixie-backports
+			Components: main
+			Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+		EOF
+		apt-get update -q && apt-get install -y -q build-essential dpkg-dev
+		hsrc=$(dirname "$HYPR")/src
+		rm -rf "$hsrc" && mkdir -p "$hsrc"
+		(
+			cd "$hsrc"
+			apt-get source -q "hyprland=$HYPR_VERSION"
+			apt-get build-dep -y -q "hyprland=$HYPR_VERSION"
+			# Backports has since moved hyprutils/aquamarine on and 0.55.2 no longer compiles against
+			# their headers: use the -dev versions Debian built it with (snapshot.debian.org).
+			for dep in hyprutils/0.13.1-2~bpo13+1/libhyprutils-dev aquamarine/0.11.0-2~bpo13+1/libaquamarine-dev; do
+				IFS=/ read -r srcpkg ver bin <<<"$dep"
+				read -r url name < <(curl -fsS "https://snapshot.debian.org/mr/package/$srcpkg/$ver/binfiles/$bin/$ver?fileinfo=1" |
+					python3 -c 'import json,sys; d=json.load(sys.stdin); r=[r for r in d["result"] if r["architecture"]=="amd64"][0]; print("https://snapshot.debian.org/file/"+r["hash"], d["fileinfo"][r["hash"]][0]["name"])')
+				curl -fsSL -o "$name" "$url"
+				apt-get install -y -q --allow-downgrades "./$name"
+			done
+			cd hyprland-*/
+			for p in "$SRC"/patches/hyprland/*.patch; do patch -p1 < "$p"; done
+			# A version above Debian's, so apt keeps this build.
+			{ printf 'hyprland (%s+apex1) trixie-backports; urgency=medium\n\n  * Apex patches (patches/hyprland).\n\n -- Apex <apex@localhost>  %s\n\n' \
+				"$HYPR_VERSION" "$(date -R)"; cat debian/changelog; } > debian/changelog.new
+			mv debian/changelog.new debian/changelog
+			DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us
+		)
+		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$HYPR"/
+	fi
+	mkdir -p config/packages.chroot
+	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
+fi
+
 lb config "${LB_ARGS[@]}"
 lb build 2>&1 | tee build.log
 iso=$(ls -t "$WORK"/*.iso | head -1)

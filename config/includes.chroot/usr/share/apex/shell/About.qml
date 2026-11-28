@@ -31,6 +31,9 @@ Singleton {
         implicitHeight: col.implicitHeight + 48
         color: "#1f1f21"
 
+        // No title bar: drag anywhere on this small panel to move it.
+        DragHandler { target: null; onActiveChanged: if (active) parent.Window.window.startSystemMove() }
+
         ColumnLayout {
             id: col
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 }

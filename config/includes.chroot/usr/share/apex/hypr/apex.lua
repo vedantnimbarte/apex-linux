@@ -247,6 +247,27 @@ function apex.snap(where)
 	hl.dispatch(hl.dsp.window.move({ window = sel(w), x = math.floor(r[1]), y = math.floor(r[2]) }))
 end
 
+-- Whatever activates a floating window (Dock, Cmd+Tab, Mission Control, a notification) also brings
+-- it to the front, as on macOS. Hyprland only raises it on a click.
+hl.on("window.active", function(w)
+	if w and w.floating then hl.dispatch(hl.dsp.window.bring_to_top()) end
+end)
+
+-- Called by Apex's Hyprland patch when a window move ends (title-bar drag or Cmd+drag): dropped
+-- with the pointer on the left/right screen edge it fills that half, on the top edge it maximizes.
+function apex.drag_end()
+	local w = hl.get_active_window()
+	local c = hl.get_cursor_pos()
+	local m = hl.get_monitor_at_cursor()
+	if not (w and w.floating and c and m) then return end
+	local s = m.scale > 0 and m.scale or 1
+	local x, y = c.x - m.x, c.y - m.y
+	if x <= 2 then apex.snap("left")
+	elseif x >= m.width / s - 3 then apex.snap("right")
+	elseif y <= 2 then apex.snap("up")
+	end
+end
+
 function apex.minimize(addr)
 	local w = addr and hl.get_window(sel({ address = addr })) or hl.get_active_window()
 	if w then hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = "special:minimized", follow = false })) end
