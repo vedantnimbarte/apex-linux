@@ -55,7 +55,8 @@ Zed, and brings three wallpapers. Pick one in System Settings › Appearance, or
 ## Install
 
 You need a 64-bit PC with UEFI (Secure Boot can stay on), a USB stick of 4 GB or more, and at least 20 GB of
-free disk space. Apex can replace the whole disk, or install into free space next to Windows.
+free disk space, 4 GB of RAM, and a GPU with a kernel (DRM/KMS) driver, since the desktop is Wayland (Hyprland).
+Apex can replace the whole disk, or install into free space next to Windows.
 
 1. **Download the ISO** from the Releases page. <!-- TODO: link the release once the ISO is published -->
    The first release isn't published yet; until then, [build the ISO yourself](#build-it-yourself).
