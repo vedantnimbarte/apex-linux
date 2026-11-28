@@ -61,6 +61,9 @@ ShellRoot {
         color: Theme.window
         onVisibleChanged: if (!visible) Qt.quit()
 
+        TitleDrag {}                                 // sidebar top: under the window buttons and search
+        TitleDrag { z: 1; anchors.leftMargin: 210 }  // page header: over the scrolling page, which takes clicks
+
         RowLayout {
             anchors.fill: parent
             spacing: 0

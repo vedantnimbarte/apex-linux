@@ -17,7 +17,7 @@ notifications and the login screen, and two apps: System Settings and the App St
 
 ![The Apex desktop: Files, Text Editor and the Ptyxis terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
 
-Mac-inspired, with its own touch: soft glass panels with a hairline of light, a faint accent glow around the focused window, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files follows suit, with an accent-tinted
+Mac-inspired, with its own touch: soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files follows suit, with an accent-tinted
 sidebar, a pill-shaped path bar and soft accent selection, in every theme. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
 for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
 ⌘Tab switches apps.
@@ -158,9 +158,8 @@ Run the tests: `node tests/logic.test.js`, `python3 tests/test_install_engine.py
 ssh -p 2222 -i <key> apex@localhost  # dev builds
 ```
 
-The VM uses a relative mouse (click to capture, Ctrl+Alt+G to release). With QEMU's absolute
-tablet (`-Tablet`), Hyprland 0.55 omits `wl_pointer.frame` after motion, so Qt surfaces (the
-Apex shell) miss hover updates. Real mice and touchpads are not affected. The live password is `live`.
+The VM uses a relative mouse (click to capture, Ctrl+Alt+G to release); `-Tablet` gives an absolute
+pointer like Hyper-V's, which Apex's Hyprland patch makes work (see below). The live password is `live`.
 
 "Restart" at the end of an install pauses the VM: QEMU's WHPX accelerator can't reset the guest
 (`failed to get xsave state`). Close QEMU and start `.\test-vm.ps1 -Boot -Disk …` instead; real
@@ -180,9 +179,14 @@ hardware reboots normally.
 
 ## Known limits
 
-- **Title bars**: GTK apps (Files, Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons. Apps that
-  leave window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
-  none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet.
+- **Title bars**: GTK apps (Files, Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons, and are
+  dragged by their title bar (double-click maximizes, dropping on a screen edge fills that half). Apps that leave
+  window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
+  none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet:
+  move them with Cmd+drag.
+- **Patched Hyprland**: `build.sh` builds Debian's Hyprland 0.55.2 with `patches/hyprland` (title-bar
+  dragging and minimize, frames after absolute pointer motion for VMs such as Hyper-V); the first build takes
+  about 20 minutes more. amd64 only: the arm64 image keeps Debian's Hyprland, without these.
 
 - **Global menu bar**: Qt/KDE apps show their own menus (submenus appear inline, indented). GTK 4 and
   Electron apps don't export menus on Wayland, so they get the generic File/Edit/View, which send

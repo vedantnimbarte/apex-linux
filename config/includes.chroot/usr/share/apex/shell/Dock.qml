@@ -20,7 +20,9 @@ PanelWindow {
     readonly property int base: Theme.dockIcon
     readonly property int gap: 6
     // Pointer x relative to where the un-magnified row would start (stable while icons grow).
-    readonly property real mouseX: hover.hovered ? row.x + hover.point.position.x - (width - plainWidth) / 2 : -1
+    // Window coordinates, never row.x: the row re-centres as icons grow, and reading its x here
+    // made sizes -> row.x -> mouseX -> sizes loop forever in layout, freezing the whole shell.
+    readonly property real mouseX: hover.hovered ? hover.point.scenePosition.x - (width - plainWidth) / 2 : -1
 
     // One entry per app: pinned first (in order), then running apps that aren't pinned.
     readonly property var apps: {

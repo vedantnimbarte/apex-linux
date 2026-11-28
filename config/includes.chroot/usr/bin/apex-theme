@@ -168,9 +168,7 @@ def hypr_lua(t):
             f'\tid = "{t["id"]}",\n\tradius = {s["radius"]},\n\tgapsIn = {s["gapsIn"]},\n\tgapsOut = {s["gapsOut"]},\n'
             f'\tborder = {s["border"]},\n\tblur = {"true" if s["glass"] else "false"},\n'
             f'\tshadow = {"true" if s["shadow"] else "false"},\n'
-            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n'
-            # Apex signature: the focused window casts a faint glow in the accent colour.
-            f'\tglow = "{rgba(t["colors"]["accent"] + ("2e" if t["dark"] else "26"))}",\n}}\n')
+            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n}}\n')
 
 
 def kitty(t):
