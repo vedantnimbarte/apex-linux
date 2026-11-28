@@ -564,7 +564,9 @@ def apply():
         write(os.path.join(HOME, ".config", v, "apex-theme.css"), gtk_css(t, gtk3=v == "gtk-3.0"))
         gtk_import(os.path.join(HOME, ".config", v, "gtk.css"))
     for key, value in (("color-scheme", "prefer-dark" if t["dark"] else "prefer-light"),
-                       ("gtk-theme", "Adwaita-dark" if t["dark"] else "Adwaita"),
+                       # Accessibility > Increase contrast survives a theme change.
+                       ("gtk-theme", ("HighContrastInverse" if t["dark"] else "HighContrast") if prefs.get("increaseContrast")
+                        else "Adwaita-dark" if t["dark"] else "Adwaita"),
                        ("icon-theme", t["style"]["icons"]),
                        ("font-name", t["style"]["font"] + " 11"),
                        ("monospace-font-name", t["style"]["monoFont"] + " 11")):

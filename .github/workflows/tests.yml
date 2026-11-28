@@ -1,0 +1,47 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # Debian 13's Python
+
+      - name: Shell logic (node)
+        run: node tests/logic.test.js
+
+      - name: Python tests
+        run: |
+          set -e
+          for t in tests/test_*.py; do echo "== $t"; python3 "$t"; done
+
+      - name: Syntax of scripts in usr/bin and usr/lib/apex
+        run: |
+          fail=0
+          for f in config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/apex/*; do
+            [ -f "$f" ] || continue
+            case "$(head -1 "$f")" in
+            '#!'*bash*) bash -n "$f" || fail=1 ;;
+            '#!'*/sh*) sh -n "$f" || fail=1 ;;
+            '#!'*python*) python3 -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$f" || fail=1 ;;
+            esac
+          done
+          bash -n build.sh || fail=1
+          for f in tests/*.sh; do [ -f "$f" ] && { bash -n "$f" || fail=1; }; done
+          exit $fail
+
+      # Error severity only (real bugs, not style). Not blocking until the existing scripts are known clean.
+      - name: shellcheck (errors)
+        continue-on-error: true
+        run: |
+          grep -l '^#!.*\(bash\|/sh\)' config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/apex/* |
+            xargs shellcheck -S error build.sh tests/*.sh

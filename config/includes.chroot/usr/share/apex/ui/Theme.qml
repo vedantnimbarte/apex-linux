@@ -100,6 +100,21 @@ Singleton {
             property string agentCpu: ""
             property string agentNetwork: "all"
             property bool mcp: true
+            property string terminal: "ptyxis"
+            property var widgets: ({})       // desktop widgets (Desktop & Dock)
+            // Accessibility
+            property bool reduceMotion: false
+            property real textScale: 1
+            property bool increaseContrast: false
+            property bool screenReader: false
+            property real zoom: 1
+            property bool zoomKeys: false
+            property int cursorSize: 24
+            // Date & Time (read by the menu bar clock)
+            property bool clock24: false
+            property bool menuBarDate: true
+            // Notifications per app, learned as they arrive: {"firefox": {"name", "allow", "banners", "sound"}}
+            property var notifyApps: ({})
         }
     }
 }

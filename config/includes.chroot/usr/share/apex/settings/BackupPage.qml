@@ -13,6 +13,15 @@ Page {
     property var disks: []         // apex-backup disks --json
     property bool choosing: false
     property var confirmErase: null
+    // Restore…: pick a backup, browse its copy of the home folder, tick files and folders.
+    property bool restoring: false
+    property var backups: []       // apex-backup list --json
+    property var backup: null      // the one being browsed
+    property string folder: ""     // relative to home
+    property var items: []         // apex-backup files --json
+    property var picked: ({})      // relative path -> true
+    property bool confirmHome: false
+    property string message: ""
 
     Process {
         id: status
@@ -25,6 +34,36 @@ Page {
         command: ["apex-backup", "disks", "--json"]
         stdout: StdioCollector { onStreamFinished: { try { page.disks = JSON.parse(text) } catch (e) { page.disks = [] } } }
     }
+    Process {
+        id: listProbe
+        command: ["apex-backup", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { page.backups = JSON.parse(text).filter(b => b.home) } catch (e) { page.backups = [] } } }
+        stderr: StdioCollector { onStreamFinished: if (text.trim()) page.message = text.trim() }
+    }
+    Process {
+        id: filesProbe
+        stdout: StdioCollector { onStreamFinished: { try { page.items = JSON.parse(text) } catch (e) { page.items = [] } } }
+        stderr: StdioCollector { onStreamFinished: if (text.trim()) page.message = text.trim() }
+    }
+    Process {
+        id: restoreProc
+        stdout: StdioCollector { onStreamFinished: if (text.trim()) { page.message = text.trim(); page.picked = {} } }
+        stderr: StdioCollector { onStreamFinished: if (text.trim()) page.message = text.trim() }
+    }
+    function browseBackup(b, folder) {
+        page.backup = b; page.folder = folder; page.items = []; page.message = ""
+        filesProbe.command = ["apex-backup", "files", b.stamp, folder || ".", "--json"]
+        filesProbe.running = true
+    }
+    function pick(path, on) { const p = Object.assign({}, page.picked); if (on) p[path] = true; else delete p[path]; page.picked = p }
+    function when(t) {     // "Today 14:00", "Yesterday 09:00", "Mon 24 Nov 14:00"
+        const d = new Date(t * 1000), now = new Date()
+        const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000)
+        const time = Qt.formatDateTime(d, "HH:mm")
+        return days === 0 ? "Today " + time : days === 1 ? "Yesterday " + time
+             : Qt.formatDateTime(d, d.getFullYear() === now.getFullYear() ? "ddd d MMM " : "d MMM yyyy ") + time
+    }
+    function fsize(b) { return b < 1e3 ? b + " bytes" : b < 1e6 ? Math.round(b / 1e3) + " KB" : b < 1e9 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e9).toFixed(1) + " GB" }
     Timer { interval: 3000; running: true; repeat: true; onTriggered: { status.running = true; if (page.choosing) diskProbe.running = true } }
     function run(args) { Quickshell.execDetached(["apex-backup"].concat(args)); status.running = true }
     function size(b) { return b >= 1e12 ? (b / 1e12).toFixed(1) + " TB" : Math.round(b / 1e9) + " GB" }
@@ -54,10 +93,114 @@ Page {
             label: "Backups"
             detail: (page.st.count ?? 0) + " on the disk"
             Button { text: "Browse Backups"; enabled: page.st.present ?? false; onClicked: page.run(["browse"]) }
+            Button {
+                text: "Restore…"
+                enabled: page.st.present ?? false
+                onClicked: { page.restoring = true; page.backup = null; page.message = ""; listProbe.running = true }
+            }
             Button { text: "Back Up Now"; primary: true; enabled: (page.st.present ?? false) && !page.st.running; onClicked: page.run(["now"]) }
         }
     }
-    Caption { text: "To restore, browse the backups and copy files back — or reinstall Apex and restore your whole home folder." }
+    Caption { text: "Restore… puts files back from any backup, next to the originals as “name (restored)”, so nothing is overwritten. Restoring your whole home folder takes a snapshot first, so it can be undone." }
+
+    Header { visible: page.restoring; text: page.backup ? "Restore from " + page.when(page.backup.time) : "Restore from a Backup" }
+    Group {
+        visible: page.restoring && !page.backup
+        Repeater {
+            model: page.backups
+            delegate: SRow {
+                required property var modelData
+                label: page.when(modelData.time)
+                icon: "document-open-recent-symbolic"
+                detail: modelData.system ? "Home folder and system" : "Home folder"
+                onClicked: page.browseBackup(modelData, "")
+                Button { text: "Browse…"; onClicked: page.browseBackup(modelData, "") }
+            }
+        }
+        SRow { visible: page.backups.length === 0; label: listProbe.running ? "Looking for backups…" : "No backups on the disk yet" }
+        SRow { label: ""; Button { text: "Cancel"; onClicked: page.restoring = false } }
+    }
+    Group {
+        visible: page.restoring && page.backup !== null
+        SRow {
+            label: page.folder === "" ? "Home folder" : "Home › " + page.folder.split("/").join(" › ")
+            icon: "user-home-symbolic"
+            Button { text: "‹ Back"; enabled: page.folder !== ""; onClicked: page.browseBackup(page.backup, page.folder.split("/").slice(0, -1).join("/")) }
+            Button { text: "All Backups"; onClicked: { page.backup = null; page.picked = {} } }
+        }
+        Repeater {
+            // ponytail: first 500 entries of a folder; a real list view if people keep huge flat folders
+            model: page.items.slice(0, 500)
+            delegate: SRow {
+                id: entry
+                required property var modelData
+                readonly property string path: (page.folder ? page.folder + "/" : "") + modelData.name
+                label: modelData.name
+                icon: modelData.dir ? "folder-symbolic" : "text-x-generic-symbolic"
+                detail: modelData.dir ? "" : page.fsize(modelData.size)
+                onClicked: if (modelData.dir) page.browseBackup(page.backup, entry.path)
+                Rectangle {     // checkbox
+                    width: 18; height: 18; radius: 5
+                    color: page.picked[entry.path] ? Theme.accent : "transparent"
+                    border.color: page.picked[entry.path] ? Theme.accent : Theme.stroke
+                    Text { anchors.centerIn: parent; text: "✓"; visible: page.picked[entry.path] ?? false; color: Theme.onAccent; font.pixelSize: 12 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(entry.path, !page.picked[entry.path]) }
+                }
+            }
+        }
+        SRow { visible: page.items.length === 0; label: filesProbe.running ? "Opening…" : "This folder is empty" }
+        SRow {
+            label: Object.keys(page.picked).length ? Object.keys(page.picked).length + " selected" : ""
+            Button { text: "Restore Whole Home Folder…"; destructive: true; onClicked: page.confirmHome = true }
+            Button {
+                text: "Restore"
+                primary: true
+                enabled: Object.keys(page.picked).length > 0 && !restoreProc.running
+                onClicked: { page.message = ""; restoreProc.command = ["apex-backup", "restore-files", page.backup.stamp].concat(Object.keys(page.picked)); restoreProc.running = true }
+            }
+        }
+    }
+    Caption { visible: page.restoring && page.message !== ""; text: page.message }
+
+    Rectangle {
+        visible: page.confirmHome && page.backup !== null
+        Layout.fillWidth: true
+        implicitHeight: homeCol.implicitHeight + 28
+        radius: 10
+        color: Qt.rgba(1, 0.27, 0.23, 0.12)
+        border.color: Theme.red
+        ColumnLayout {
+            id: homeCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "Restore your whole home folder from " + (page.backup ? page.when(page.backup.time) : "") + "?"
+                color: Theme.text
+                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "Every file in your home folder goes back to how it was then; files made since are removed. A snapshot of your home folder is taken first, so you can get today's files back. Log out and back in afterwards."
+                color: Theme.textDim
+                font { family: Theme.font; pixelSize: 12 }
+            }
+            RowLayout {
+                Item { Layout.fillWidth: true }
+                Button { text: "Cancel"; onClicked: page.confirmHome = false }
+                Button {
+                    text: "Restore Home Folder"
+                    destructive: true
+                    onClicked: {
+                        Quickshell.execDetached(["apex-terminal", "--title", "Restore Home Folder", "--hold", "--", "apex-backup", "restore-home", page.backup.stamp])
+                        page.confirmHome = false
+                    }
+                }
+            }
+        }
+    }
 
     Header { visible: page.choosing; text: "Choose a Backup Disk" }
     Group {

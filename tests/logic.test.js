@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/apex/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -66,5 +66,37 @@ assert.ok(!L.inSchedule(600, "10:00", "10:00") && !L.inSchedule(600, "", "07:00"
 // appOrder: most recent first, one entry per app, never-focused windows last
 assert.deepStrictEqual(L.appOrder([{ cls: "a", addr: "1" }, { cls: "b", addr: "2" }, { cls: "a", addr: "3" }, { cls: "c", addr: "4" }], ["3", "2"]), ["a", "b", "c"])
 assert.deepStrictEqual(L.appOrder([{ cls: "", addr: "1" }], []), [])
+
+// parseEmoji: fully-qualified only, no skin tones or components; emojiFind: by name, no fuzzy matches
+const emojiTest = [
+    "# group: Smileys & Emotion",
+    "1F600                                                  ; fully-qualified     # \u{1F600} E1.0 grinning face",
+    "263A FE0F                                              ; fully-qualified     # ☺️ E0.6 smiling face",
+    "263A                                                   ; unqualified         # ☺ E0.6 smiling face",
+    "# group: People & Body",
+    "1F44B 1F3FB                                            ; fully-qualified     # \u{1F44B}\u{1F3FB} E1.0 waving hand: light skin tone",
+    "1F468 200D 1F4BB                                       ; fully-qualified     # \u{1F468}‍\u{1F4BB} E4.0 man technologist",
+    "# group: Component",
+    "1F3FB                                                  ; fully-qualified     # \u{1F3FB} E1.0 light skin tone",
+    "# group: Activities",
+    "26F8 FE0F                                              ; fully-qualified     # ⛸️ E0.7 ice skate",
+    "# group: Animals & Nature",
+    "1F408                                                  ; fully-qualified     # \u{1F408} E0.7 cat",
+].join("\n")
+const em = L.parseEmoji(emojiTest)
+assert.deepStrictEqual(em.map(x => x.n), ["grinning face", "smiling face", "man technologist", "ice skate", "cat"])
+assert.strictEqual(em[0].e, "\u{1F600}")
+assert.strictEqual(em[2].e, "\u{1F468}‍\u{1F4BB}", "ZWJ sequences stay one glyph")
+assert.strictEqual(em[0].g, "Smileys & Emotion")
+assert.deepStrictEqual(L.emojiFind(em, "cat").map(x => x.n), ["cat"])
+assert.deepStrictEqual(L.emojiFind(em, "fac").map(x => x.n), ["smiling face", "grinning face"], "word matches, shorter names first")
+assert.strictEqual(L.emojiFind(em, "").length, em.length)
+
+// monthGrid: November 2026 starts on a Sunday; blanks pad to whole weeks
+const nov = L.monthGrid(2026, 10, 1)
+assert.strictEqual(nov.length % 7, 0)
+assert.deepStrictEqual(nov.slice(0, 7), [0, 0, 0, 0, 0, 0, 1], "Monday-first week")
+assert.deepStrictEqual(L.monthGrid(2026, 10, 0).slice(0, 2), [1, 2], "Sunday-first week")
+assert.strictEqual(L.monthGrid(2028, 1, 1).filter(Boolean).length, 29, "leap year")
 
 console.log("logic.js: all checks passed")

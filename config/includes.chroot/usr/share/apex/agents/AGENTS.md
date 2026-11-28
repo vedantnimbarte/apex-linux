@@ -30,6 +30,12 @@ files; never edit files under /usr/share/apex (they're replaced on update).
 - `dictationModel` (`base`, `small`, …), `dictationLanguage` (`auto`, `en`, …)
 - `mcp` (bool, default true): agents get the `apex` MCP server; `agentMemory` (`80%`, `""` = no limit), `agentCpu` (`50%` of all cores);
   `agentNetwork` for `--sandbox` sessions: `all` | `allowlist` (`~/.config/apex/agent-allow.txt`) | `none`
+- Accessibility: `reduceMotion` (bool: Hyprland animations off), `zoom` (1 = off … 4: screen zoom around the pointer), `zoomKeys` (bool: zoom shortcuts on),
+  `cursorSize` (24–96), `textScale` (1, 1.15, 1.3, 1.5; also GTK's text-scaling-factor), `increaseContrast` (bool; GTK HighContrast), `screenReader` (bool: Orca)
+- `clock24` (bool, default false: 24-hour menu bar clock), `menuBarDate` (bool, default true: date in the menu bar)
+- `notifyApps`: `{"firefox-esr": {"name": "Firefox", "icon": "…", "allow": true, "banners": true, "sound": true}}` (apps are added as they notify)
+- `terminal`: `ptyxis` | `kitty` (apex-terminal); `widgets`: desktop widgets (read by shell/Widgets.qml)
+- Root side of System Settings: `pkexec /usr/lib/apex/settings-root` (charge limit, locale, users, autologin, ufw; see its header). Time zone and NTP: `timedatectl`; VPN: `nmcli`; proxy: `gsettings org.gnome.system.proxy`; default apps: `xdg-mime` / `xdg-settings`
 
 ## Your MCP tools (apex-mcp)
 If the `apex` MCP server is connected, prefer its tools over editing files: `list_windows`, `focus_window`,

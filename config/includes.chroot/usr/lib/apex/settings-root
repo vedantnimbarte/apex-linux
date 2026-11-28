@@ -1,0 +1,203 @@
+#!/bin/bash
+# Root half of System Settings (run by pkexec, polkit action org.apex.settings).
+#   settings-root charge-limit PERCENT       stop charging at PERCENT (50-100; 100 = no limit), kept across restarts
+#   settings-root charge-apply               re-apply the saved limit (apex-charge-limit.service, at boot)
+#   settings-root locale LANG [FORMATS]      system language and region formats (generated if missing)
+#   settings-root user-add NAME FULLNAME admin|standard    the password comes on stdin (one line)
+#   settings-root user-admin NAME on|off
+#   settings-root user-delete NAME keep|erase              keep or erase the home folder
+#   settings-root autologin NAME|off         greetd automatic login
+#   settings-root fw-status                  ufw state, rules and app profiles (no password: 50-apex-settings.rules)
+#   settings-root fw-enable on|off
+#   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
+#   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
+#   settings-root fw-delete NUMBER           rule number from fw-status
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
+die() { echo "$*" >&2; exit 1; }
+
+caller=""
+if [ -n "${PKEXEC_UID:-}" ]; then caller=$(id -nu "$PKEXEC_UID"); else caller=${SUDO_USER:-}; fi
+LIMIT=/etc/apex/charge-limit
+GREETD=/etc/greetd/config.toml
+BLOCK="Apex: block all incoming"
+
+# ---------------------------------------------------------------- battery
+charge_apply() {
+	local n f s
+	[ -f "$LIMIT" ] || return 0
+	n=$(cat "$LIMIT")
+	[[ $n =~ ^(5[0-9]|[6-9][0-9]|100)$ ]] || return 0
+	for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do
+		[ -e "$f" ] || continue
+		# Firmware with a start threshold wants start < end: move it out of the way first.
+		s=${f%end_threshold}start_threshold
+		if [ -w "$s" ]; then
+			if [ "$n" = 100 ]; then echo 0 > "$s" 2>/dev/null || true
+			elif [ "$(cat "$s")" -ge "$n" ]; then echo $((n - 5)) > "$s" 2>/dev/null || true
+			fi
+		fi
+		echo "$n" > "$f"
+	done
+}
+
+charge_limit() {
+	[[ $1 =~ ^(5[0-9]|[6-9][0-9]|100)$ ]] || die "The charge limit must be between 50 and 100."
+	compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' >/dev/null || die "This battery has no charge limit."
+	mkdir -p /etc/apex
+	echo "$1" > "$LIMIT"
+	charge_apply
+	if [ "$1" = 100 ]; then
+		rm -f "$LIMIT"
+		systemctl disable apex-charge-limit.service 2>/dev/null || true
+	else
+		systemctl enable apex-charge-limit.service 2>/dev/null || true
+	fi
+}
+
+# ---------------------------------------------------------------- language
+locale_ok() { # name from /usr/share/i18n/SUPPORTED, e.g. en_US.UTF-8, sr_RS@latin, C.UTF-8
+	[[ $1 =~ ^(C|[a-z]{2,3}(_[A-Z]{2})?)(\.UTF-8)?(@[a-z]+)?$ ]] && grep -qxF "$1 UTF-8" /usr/share/i18n/SUPPORTED
+}
+
+locale_gen() {
+	local want=${1/.UTF-8/.utf8}
+	locale -a 2>/dev/null | grep -qxF "$want" && return 0
+	grep -qxF "$1 UTF-8" /etc/locale.gen 2>/dev/null || echo "$1 UTF-8" >> /etc/locale.gen
+	locale-gen >/dev/null
+}
+
+set_locale() {
+	local lang=$1 fmt=${2:-$1}
+	locale_ok "$lang" || die "Unknown language: $lang"
+	locale_ok "$fmt" || die "Unknown region: $fmt"
+	locale_gen "$lang"
+	locale_gen "$fmt"
+	if [ "$fmt" = "$lang" ]; then
+		localectl set-locale "LANG=$lang"
+	else
+		localectl set-locale "LANG=$lang" "LC_TIME=$fmt" "LC_NUMERIC=$fmt" "LC_MONETARY=$fmt" "LC_PAPER=$fmt" "LC_MEASUREMENT=$fmt"
+	fi
+}
+
+# ---------------------------------------------------------------- users
+valid_name() { [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Account names use lowercase letters, digits, - and _ (up to 32)."; }
+human() { # NAME -> 0 for an existing person's account (uid 1000-59999)
+	local uid
+	uid=$(id -u "$1" 2>/dev/null) || return 1
+	[ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ]
+}
+is_admin() { id -nG "$1" | tr ' ' '\n' | grep -qx sudo; }
+admins() { getent group sudo | cut -d: -f4 | tr , '\n' | while read -r u; do [ -n "$u" ] && human "$u" && echo "$u"; done | wc -l; }
+
+user_add() {
+	local name=$1 full=$2 kind=$3 pw groups="" g
+	valid_name "$name"
+	getent passwd "$name" >/dev/null && die "There is already an account named $name."
+	getent group "$name" >/dev/null && die "There is already a group named $name."
+	[ ${#full} -le 64 ] || die "The full name is too long."
+	[[ $full =~ [[:cntrl:]:,=] ]] && die "The full name can't contain : , or =."
+	case "$kind" in admin | standard) ;; *) die "Account type must be admin or standard." ;; esac
+	IFS= read -r pw || true
+	[ -n "$pw" ] || die "A password is required."
+	[ ${#pw} -le 256 ] || die "That password is too long."
+	for g in audio video render input netdev plugdev bluetooth lpadmin scanner; do
+		if getent group "$g" >/dev/null; then groups+=${groups:+,}$g; fi
+	done
+	if [ "$kind" = admin ]; then groups+=${groups:+,}sudo; fi
+	useradd -m -s /bin/bash -c "${full:-$name}" ${groups:+-G "$groups"} "$name"
+	printf '%s:%s\n' "$name" "$pw" | chpasswd    # printf is a builtin: the password never shows in ps
+}
+
+user_admin() {
+	valid_name "$1"
+	human "$1" || die "No such account: $1"
+	case "${2:-}" in
+	on) gpasswd -a "$1" sudo >/dev/null ;;
+	off)
+		is_admin "$1" || return 0
+		[ "$(admins)" -gt 1 ] || die "$1 is the only administrator."
+		gpasswd -d "$1" sudo >/dev/null ;;
+	*) die "user-admin NAME on|off" ;;
+	esac
+}
+
+set_autologin() { # NAME|off
+	python3 - "$GREETD" "$1" <<'EOF'
+import re, sys
+path, user = sys.argv[1:3]
+# Replace any [initial_session] table: TOML rejects duplicates and greetd would not start.
+conf = re.sub(r"\n*^\[initial_session\]\n(?:[^\[].*\n?)*", "", open(path).read(), flags=re.M).rstrip("\n") + "\n"
+if user != "off":
+    conf += f'\n[initial_session]\ncommand = "systemd-cat -t apex-session apex-session"\nuser = "{user}"\n'
+open(path, "w").write(conf)
+EOF
+}
+
+autologin_user() { sed -n '/^\[initial_session\]/,/^\[/s/^user *= *"\(.*\)"/\1/p' "$GREETD" 2>/dev/null | head -1; }
+
+user_delete() {
+	valid_name "$1"
+	human "$1" || die "No such account: $1"
+	[ "$1" != "$caller" ] || die "You can't delete the account you're using."
+	if is_admin "$1" && [ "$(admins)" -le 1 ]; then die "$1 is the only administrator."; fi
+	case "${2:-}" in
+	keep) userdel "$1" ;;
+	erase) userdel -r "$1" 2>&1 | grep -v 'mail spool' >&2 || true; ! getent passwd "$1" >/dev/null || die "Couldn't delete $1 (still logged in?)." ;;
+	*) die "user-delete NAME keep|erase" ;;
+	esac
+	if [ "$(autologin_user)" = "$1" ]; then set_autologin off; fi
+}
+
+# ---------------------------------------------------------------- firewall
+need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
+port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
+
+fw_allow() {
+	local s=$1 app='^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$'
+	need_ufw
+	if [[ $s =~ ^([0-9]{1,5})(/(tcp|udp))?$ ]]; then
+		port_ok "${BASH_REMATCH[1]}"
+	elif [[ $s =~ ^([0-9]{1,5}):([0-9]{1,5})/(tcp|udp)$ ]]; then
+		port_ok "${BASH_REMATCH[1]}"; port_ok "${BASH_REMATCH[2]}"
+		[ $((10#${BASH_REMATCH[1]})) -lt $((10#${BASH_REMATCH[2]})) ] || die "The first port of a range must be the lower one."
+	elif [[ $s =~ $app ]] && ufw app list | sed -n 's/^  //p' | grep -qxF "$s"; then
+		:
+	else
+		die "Enter a port (8080 or 8080/tcp), a range (6000:6007/tcp) or an app from the list."
+	fi
+	ufw allow "$s"
+}
+
+case "${1:-}" in
+charge-limit) charge_limit "${2:-}" ;;
+charge-apply) charge_apply ;;
+locale) set_locale "${2:-}" "${3:-}" ;;
+user-add) user_add "${2:-}" "${3:-}" "${4:-}" ;;
+user-admin) user_admin "${2:-}" "${3:-}" ;;
+user-delete) user_delete "${2:-}" "${3:-}" ;;
+autologin)
+	if [ "${2:-}" != off ]; then valid_name "${2:-}"; human "$2" || die "No such account: $2"; fi
+	set_autologin "$2" ;;
+fw-status)
+	command -v ufw >/dev/null || { echo "missing"; exit 0; }
+	ufw status verbose
+	echo "@@rules"; ufw status numbered
+	echo "@@apps"; ufw app list ;;
+fw-enable)
+	need_ufw
+	case "${2:-}" in on) ufw --force enable ;; off) ufw disable ;; *) die "fw-enable on|off" ;; esac ;;
+fw-block-all)
+	need_ufw
+	case "${2:-}" in
+	on) ufw prepend deny in from any comment "$BLOCK" ;;
+	off) ufw delete deny in from any ;;
+	*) die "fw-block-all on|off" ;;
+	esac ;;
+fw-allow) fw_allow "${2:-}" ;;
+fw-delete)
+	need_ufw
+	[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER"
+	ufw --force delete "$2" ;;
+*) sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

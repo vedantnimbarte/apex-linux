@@ -71,5 +71,11 @@ Page {
             detail: "The system as it was before the last atomic update."
             Button { text: "Go Back…"; onClicked: Quickshell.execDetached(["apex-terminal", "--title", "Go Back", "--hold", "--", "pkexec", "/usr/bin/apex-atomic", "rollback"]) }
         }
+        SRow {
+            visible: (page.atomic.old ?? 0) > 0
+            label: "Free up space: delete older systems"
+            detail: page.atomic.old + (page.atomic.old === 1 ? " older system is" : " older systems are") + " kept from going back or restoring snapshots. The previous system stays."
+            Button { text: "Delete"; destructive: true; onClicked: Quickshell.execDetached(["pkexec", "/usr/bin/apex-atomic", "cleanup"]) }
+        }
     }
 }

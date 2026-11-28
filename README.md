@@ -75,16 +75,20 @@ free disk space. Apex can replace the whole disk, or install into free space nex
 | Area | Apex |
 |---|---|
 | Base | Debian 13 "trixie" + trixie-backports (Linux 7.x, Mesa 26, Hyprland 0.55, Quickshell 0.3, PipeWire 1.6) |
-| Windows | Float by default like macOS; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling |
+| Windows | Float by default like macOS; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling. **Layouts**: drag to an edge for a half (near a corner for a quarter), or ⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds, ⌥⌘E/T two thirds, ⌥⌘Return fill (also in the Window menu) |
 | Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app — or the app's **own menus** for Qt/KDE apps (D-Bus menus), tray, Wi-Fi, battery, Do Not Disturb, recording, Control Center, clock |
 | Dock | Pinned + running apps, magnification, minimized windows, right-click menu, Trash |
-| Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI** |
+| Launchpad | F4, the Dock or Spotlight: every app on one frosted screen; type to filter |
+| Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
+| Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `apex-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
 | Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). See `shortcuts.txt` |
 | Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
-| System Settings | Wi-Fi, Bluetooth, Phone, Appearance (themes, wallpaper), Desktop & Dock (hot corners), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Sound, Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Fingerprint & Password, Printers & Scanners, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
+| System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
-| Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
+| Activity Monitor | Processes by CPU, memory, energy, disk and network; quit or force quit; live graphs (`apex-monitor`) |
+| Disk Utility | Disks and volumes with usage; mount, eject, rename, check, S.M.A.R.T. health, erase external disks (never the system disk) (`apex-disks`) |
+| Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk; restore files, folders or the whole home folder), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
 | First start | Setup Assistant: time zone, Wi-Fi, account, theme, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
@@ -109,6 +113,9 @@ docs/screenshots/         README images (taken in the VM: test-vm.ps1 -Boot -Hea
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (apex-voice)
+tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility
+tests/smoke-vm.sh         boots an ISO headless in QEMU and checks the screen isn't blank (CI)
+.github/workflows/        tests on every push; ISO builds, smoke test and releases on v* tags
 config/                   live-build tree
   auto/config             lb config options
   package-lists/          packages in the image (*.chroot) and in the ISO pool (*.binary)
@@ -118,7 +125,9 @@ config/                   live-build tree
     usr/share/apex/shell/     Quickshell desktop shell
     usr/share/apex/settings/  System Settings app (Quickshell, app id apex-settings)
     usr/share/apex/store/     App Store app (Quickshell, app id apex-store)
-    usr/share/apex/ui/        controls shared by the two apps (linked into each by the chroot hook)
+    usr/share/apex/monitor/   Activity Monitor (app id apex-monitor)
+    usr/share/apex/disks/     Disk Utility (app id apex-disks)
+    usr/share/apex/ui/        controls shared by the apps (linked into each by the chroot hook)
     usr/share/apex/greeter/   login screen
     usr/share/apex/installer/ installer (shell.qml) and first-boot Setup Assistant (setup.qml)
     usr/lib/apex/install-engine   root side of the installer: probe disks, install from a JSON plan
@@ -145,7 +154,10 @@ sudo ./build.sh --arch arm64          # arm64 ISO -> /var/tmp/apex-build-arm64 (
 Rebuild the artwork after editing the SVGs: `bash assets/render.sh` (needs `librsvg2-bin python3-pil
 grub-common fonts-inter`). It also renders the boot menu theme (`assets/grub/theme.txt`) into
 `/boot/grub/themes/apex` for installed systems and `config/bootloaders/grub-pc/live-theme` for the ISO.
-Run the tests: `node tests/logic.test.js`, `python3 tests/test_install_engine.py`, `python3 tests/test_voice.py`.
+Run the tests: `node tests/logic.test.js` and `for t in tests/test_*.py; do python3 "$t"; done`. GitHub Actions
+runs them on every push (`.github/workflows/tests.yml`); pushing a `v*` tag builds the amd64 and arm64 ISOs,
+boots the amd64 one in QEMU as a smoke test (`tests/smoke-vm.sh`) and publishes a release with SHA256SUMS
+(`.github/workflows/iso.yml`).
 
 ## Test in a VM (Windows)
 
@@ -186,7 +198,9 @@ hardware reboots normally.
   move them with Cmd+drag.
 - **Patched Hyprland**: `build.sh` builds Debian's Hyprland 0.55.2 with `patches/hyprland` (title-bar
   dragging and minimize, frames after absolute pointer motion for VMs such as Hyper-V); the first build takes
-  about 20 minutes more. amd64 only: the arm64 image keeps Debian's Hyprland, without these.
+  about 20 minutes more. Native builds only: an arm64 ISO built on an arm64 machine (as the release workflow
+  does) gets the patches too, but cross-building arm64 under qemu-user (`--arch arm64` on amd64) keeps Debian's
+  Hyprland, without these.
 
 - **Global menu bar**: Qt/KDE apps show their own menus (submenus appear inline, indented). GTK 4 and
   Electron apps don't export menus on Wayland, so they get the generic File/Edit/View, which send
@@ -196,6 +210,11 @@ hardware reboots normally.
 - **arm64** builds target generic UEFI (ACPI) machines and VMs. Snapdragon X laptops need device-tree
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
-  Deleting old systems (`@prev`, `@.before-rollback-*`) is manual (`sudo btrfs subvolume delete`).
-- **Time Machine** needs a disk formatted for it (Btrfs; System Settings can erase one). Restoring is
-  by copying files back from the browsed backup.
+  Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
+  started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space
+  (`sudo apex-atomic cleanup [--keep N]`).
+- **Time Machine** needs a disk formatted for it (Btrfs; System Settings can erase one). Restore files and
+  folders from any backup in System Settings › Time Machine › Restore… (or `apex-backup restore-files`), or your
+  whole home folder (a snapshot of /home is taken first, so it can be undone; log out afterwards).
+- **Accessibility**: no Sticky Keys or Slow Keys (Hyprland 0.55 has none). Larger text and increased contrast
+  apply to GTK apps, not yet to the shell itself. Orca under Hyprland is untested.

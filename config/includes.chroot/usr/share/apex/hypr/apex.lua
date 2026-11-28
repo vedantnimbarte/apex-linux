@@ -65,7 +65,7 @@ if type(prefs.monitors) == "table" then
 end
 
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
-hl.env("XCURSOR_SIZE", "24")
+hl.env("XCURSOR_SIZE", tostring(math.floor(tonumber(prefs.cursorSize) or 24)))   -- Accessibility > Pointer size
 hl.env("QS_ICON_THEME", "Papirus-Dark")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("GDK_BACKEND", "wayland,x11,*")
@@ -104,7 +104,7 @@ hl.config({
 		-- 2 passes: nearly identical look to 3 at ~2/3 the GPU cost (blur is the priciest effect).
 		blur = { enabled = look.blur, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
 	},
-	animations = { enabled = true },
+	animations = { enabled = prefs.reduceMotion ~= true },   -- Accessibility > Reduce motion
 	input = {
 		kb_layout = kb.layout,
 		kb_variant = kb.variant,
@@ -129,7 +129,8 @@ hl.config({
 		key_press_enables_dpms = true,
 		animate_manual_resizes = false,
 	},
-	cursor = { hide_on_key_press = true },
+	-- Accessibility > Zoom: settings.json "zoom" (1 = off) magnifies around the pointer.
+	cursor = { hide_on_key_press = true, zoom_factor = math.max(1, tonumber(prefs.zoom) or 1) },
 	render = { direct_scanout = 2 }, -- fullscreen games skip compositing
 	xwayland = { force_zero_scaling = true },
 	ecosystem = { no_update_news = true, no_donation_nag = true },
@@ -180,7 +181,7 @@ hl.window_rule({
 })
 
 -- Shell surfaces (Quickshell namespaces) get the frosted-glass blur.
-hl.layer_rule({ name = "apex-glass", match = { namespace = "^apex-(bar|dock|panel|spotlight|mission|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
+hl.layer_rule({ name = "apex-glass", match = { namespace = "^apex-(bar|dock|panel|spotlight|mission|launchpad|widgets|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
 hl.layer_rule({ name = "apex-wallpaper", match = { namespace = "^apex-wallpaper$" }, no_anim = true })
 hl.layer_rule({ name = "apex-slurp", match = { namespace = "^selection$" }, no_anim = true })
 hl.layer_rule({ name = "apex-corner", match = { namespace = "^apex-corner$" }, no_anim = true })
@@ -233,15 +234,23 @@ function apex.snap(where)
 	local mw, mh = m.width / s, m.height / s
 	local top, h = m.y + BAR + GAP, mh - BAR - DOCK - 2 * GAP
 	local left, full = m.x + GAP, mw - 2 * GAP
-	local half = (full - GAP) / 2
-	local r
-	if where == "left" then
-		r = { left, top, half, h }
-	elseif where == "right" then
-		r = { left + half + GAP, top, half, h }
-	else -- "down": centred, comfortable size
-		r = { m.x + mw * 0.15, m.y + mh * 0.12, mw * 0.7, mh * 0.72 }
-	end
+	local half, hh = (full - GAP) / 2, (h - GAP) / 2
+	local third = (full - 2 * GAP) / 3
+	local r = ({
+		left = { left, top, half, h },
+		right = { left + half + GAP, top, half, h },
+		fill = { left, top, full, h },
+		-- quarters (⌥⌘U/I/J/K) and thirds (⌥⌘D/F/G, two thirds ⌥⌘E/T), like Rectangle on a Mac
+		tl = { left, top, half, hh },
+		tr = { left + half + GAP, top, half, hh },
+		bl = { left, top + hh + GAP, half, hh },
+		br = { left + half + GAP, top + hh + GAP, half, hh },
+		l3 = { left, top, third, h },
+		c3 = { left + third + GAP, top, third, h },
+		r3 = { left + 2 * (third + GAP), top, third, h },
+		l23 = { left, top, 2 * third + GAP, h },
+		r23 = { left + third + GAP, top, 2 * third + GAP, h },
+	})[where] or { m.x + mw * 0.15, m.y + mh * 0.12, mw * 0.7, mh * 0.72 } -- "down": centred, comfortable size
 	if w.fullscreen ~= 0 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "maximized", action = "unset" })) end
 	hl.dispatch(hl.dsp.window.resize({ window = sel(w), x = math.floor(r[3]), y = math.floor(r[4]) }))
 	hl.dispatch(hl.dsp.window.move({ window = sel(w), x = math.floor(r[1]), y = math.floor(r[2]) }))
@@ -254,16 +263,18 @@ hl.on("window.active", function(w)
 end)
 
 -- Called by Apex's Hyprland patch when a window move ends (title-bar drag or Cmd+drag): dropped
--- with the pointer on the left/right screen edge it fills that half, on the top edge it maximizes.
+-- with the pointer on the left/right screen edge it fills that half (near a corner: that quarter),
+-- on the top edge it maximizes.
 function apex.drag_end()
 	local w = hl.get_active_window()
 	local c = hl.get_cursor_pos()
 	local m = hl.get_monitor_at_cursor()
 	if not (w and w.floating and c and m) then return end
 	local s = m.scale > 0 and m.scale or 1
-	local x, y = c.x - m.x, c.y - m.y
-	if x <= 2 then apex.snap("left")
-	elseif x >= m.width / s - 3 then apex.snap("right")
+	local x, y, mh = c.x - m.x, c.y - m.y, m.height / s
+	local v = y < mh * 0.2 and "t" or y > mh * 0.8 and "b" or nil
+	if x <= 2 then apex.snap(v and v .. "l" or "left")
+	elseif x >= m.width / s - 3 then apex.snap(v and v .. "r" or "right")
 	elseif y <= 2 then apex.snap("up")
 	end
 end
@@ -436,6 +447,10 @@ bind(CMD .. " + ALT + Left", function() apex.snap("left") end)
 bind(CMD .. " + ALT + Right", function() apex.snap("right") end)
 bind(CMD .. " + ALT + Up", function() apex.snap("up") end)
 bind(CMD .. " + ALT + Down", function() apex.snap("down") end)
+-- Window layouts: quarters ⌥⌘U/I/J/K, thirds ⌥⌘D/F/G, two thirds ⌥⌘E/T, fill the screen ⌥⌘Return.
+for k, where in pairs({ U = "tl", I = "tr", J = "bl", K = "br", D = "l3", F = "c3", G = "r3", E = "l23", T = "r23", Return = "fill" }) do
+	bind(CMD .. " + ALT + " .. k, function() apex.snap(where) end)
+end
 bind(CMD .. " + ALT + SHIFT + Left", hl.dsp.focus({ direction = "left" }))
 bind(CMD .. " + ALT + SHIFT + Right", hl.dsp.focus({ direction = "right" }))
 bind(CMD .. " + ALT + SHIFT + Up", hl.dsp.focus({ direction = "up" }))
@@ -448,6 +463,24 @@ bind(CMD .. " + CTRL + ALT + Space", hl.dsp.exec_cmd("apex-theme wallpaper next"
 bind("CTRL + Up", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("F3", hl.dsp.exec_cmd(IPC .. "mission toggle"))
 bind("XF86LaunchA", hl.dsp.exec_cmd(IPC .. "mission toggle"))
+bind("F4", hl.dsp.exec_cmd(IPC .. "launchpad toggle"))
+bind("XF86LaunchB", hl.dsp.exec_cmd(IPC .. "launchpad toggle"))
+bind(CMD .. " + CTRL + Space", hl.dsp.exec_cmd(IPC .. "spotlight emoji"))       -- emoji & symbols
+bind(CMD .. " + ALT + V", hl.dsp.exec_cmd(IPC .. "spotlight clipboard"))        -- clipboard history
+bind(CMD .. " + CTRL + C", hl.dsp.exec_cmd("apex-colorpick"))                  -- pick a colour on screen
+-- Accessibility > Zoom keyboard shortcuts: ⌥⌘= / ⌥⌘- zoom in and out, ⌥⌘8 turns zoom on or off.
+apex.zoomf = nil
+function apex.zoom(step)
+	local z = apex.zoomf or math.max(1, tonumber(prefs.zoom) or 1)
+	if step == 0 then z = z > 1 and 1 or 2 else z = math.min(4, math.max(1, z + step)) end
+	apex.zoomf = z
+	hl.config({ cursor = { zoom_factor = z } })
+end
+if prefs.zoomKeys == true then
+	bind(CMD .. " + ALT + equal", function() apex.zoom(0.5) end, { repeating = true })
+	bind(CMD .. " + ALT + minus", function() apex.zoom(-0.5) end, { repeating = true })
+	bind(CMD .. " + ALT + 8", function() apex.zoom(0) end)
+end
 
 -- Desktops (Spaces): Ctrl+arrows and Ctrl+number, like macOS.
 bind("CTRL + Left", hl.dsp.focus({ workspace = "e-1" }))
@@ -500,6 +533,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
 	-- App menus for the menu bar: must be up before apps start, so Qt apps export their menus.
 	hl.exec_cmd("apex-appmenu daemon")
+	-- Clipboard history (⌥⌘V): text copied from now on, skipping password managers.
+	hl.exec_cmd("wl-paste --type text --watch apex-clip store")
 	-- Theme colours for GTK, kitty, editors (and the shell/Hyprland files above), before apps start.
 	hl.exec_cmd("apex-theme apply")
 	-- nice -5 (allowed by /etc/security/limits.d/90-apex.conf): the shell stays smooth under load.

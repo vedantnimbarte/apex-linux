@@ -8,12 +8,14 @@
 #   apex-atomic install PKG...           prepare package installs                     (root)
 #   apex-atomic rollback                 go back to @prev at the next restart         (root)
 #   apex-atomic enable [--readonly|--writable] | disable    turn atomic mode on/off   (root)
+#   apex-atomic cleanup [--keep N]       delete older systems, keeping the newest N (default 1: @prev) (root)
 # Read-only mode also mounts /usr read-only, so nothing changes apps or system files while Apex runs.
 set -uo pipefail
 CONF=/etc/apex/updates
 TOP=/run/apex-atomic
 NEXT=$TOP/@next
 MARK=var/lib/apex/transaction-start
+OLD=/var/lib/apex/atomic-old-systems   # how many cleanup would delete, for Settings (updated at boot)
 export DEBIAN_FRONTEND=noninteractive
 
 mode() { cat "$CONF" 2>/dev/null || echo standard; }
@@ -26,18 +28,20 @@ mount_top() {
 }
 
 status() {
-	local staged=false prev=false m enabled=false ro=false
+	local staged=false prev=false m enabled=false ro=false old
 	m=$(mode)
 	case "$m" in atomic*) enabled=true ;; esac
 	case "$m" in *readonly*) ro=true ;; esac
 	[ -f /var/lib/apex/atomic-staged ] && staged=true
 	[ -f /var/lib/apex/atomic-has-prev ] && prev=true
+	old=$(cat "$OLD" 2>/dev/null); [[ $old =~ ^[0-9]+$ ]] || old=0
 	if [ "${1:-}" = --json ]; then
-		echo "{\"enabled\": $enabled, \"readonly\": $ro, \"staged\": $staged, \"previous\": $prev}"
+		echo "{\"enabled\": $enabled, \"readonly\": $ro, \"staged\": $staged, \"previous\": $prev, \"old\": $old}"
 	else
 		echo "Updates: $( $enabled && echo atomic || echo standard)$( $ro && echo ', read-only system')"
 		$staged && echo "An update is ready: restart to use it."
 		$prev && echo "The previous system is kept (apex-atomic rollback)."
+		[ "$old" -gt 0 ] && echo "$old older systems can be deleted (apex-atomic cleanup)."
 	fi
 	return 0
 }
@@ -105,10 +109,10 @@ switch() {
 # Early at boot of the new system: carry over config changed in the old one after the update started
 # (Wi-Fi passwords, users, printers…), unless the update changed the same file.
 merge() {
-	[ -f "/$MARK" ] || exit 0
+	[ -f "/$MARK" ] || return 0
 	mount_top
 	local old=$TOP/@prev f
-	[ -f "$old/$MARK" ] || { rm -f "/$MARK"; exit 0; }
+	[ -f "$old/$MARK" ] || { rm -f "/$MARK"; return 0; }
 	(cd "$old" && find etc var/lib -xdev -newer "$MARK" \
 		\( -path var/lib/dpkg -o -path var/lib/apt -o -path var/lib/apex -o -path var/lib/systemd/timers -o -path var/lib/docker -o -path var/lib/flatpak \) -prune \
 		-o \( -type f -o -type l \) -print 2>/dev/null) |
@@ -117,6 +121,55 @@ merge() {
 		(cd "$old" && cp -a --parents "$f" /)
 	done
 	rm -f "/$MARK" /var/lib/apex/atomic-staged
+	# The new system started: keep @prev (Go Back), delete systems older than that.
+	cleanup 1
+}
+
+# Older systems on the disk, newest first: @prev, then the ones rollbacks set aside
+# (@rolled-back-STAMP from apex-atomic, @.before-rollback-STAMP from Settings > Snapshots).
+old_systems() {
+	[ -d "$TOP/@prev" ] && echo @prev
+	(cd "$TOP" && ls -d @rolled-back-* @.before-rollback-* 2>/dev/null) | sed -E 's/^@(rolled-back|\.before-rollback)-(.*)$/\2 &/' | sort -r | cut -d' ' -f2
+}
+
+# The old systems cleanup deletes when keeping the newest KEEP. Never @ or @next (not listed), the
+# running system (after a rollback, until the restart), or @prev while an update waits for a restart.
+deletable() { # KEEP
+	local n=0 s running
+	running=$(btrfs inspect-internal rootid / 2>/dev/null) || return 0   # not on a Btrfs subvolume: none
+	while read -r s; do
+		n=$((n + 1))
+		[ "$n" -le "$1" ] && continue
+		[ "$s" = @prev ] && [ -f /var/lib/apex/atomic-staged ] && continue
+		[ "$(btrfs inspect-internal rootid "$TOP/$s" 2>/dev/null)" = "$running" ] && continue
+		echo "$s"
+	done < <(old_systems)
+}
+
+cleanup() { # KEEP
+	local s
+	mount_top
+	exec 9>/run/apex-atomic.lock
+	flock -n 9 || { echo "An update is being prepared; try again later." >&2; return 1; }
+	for s in $(deletable "$1"); do
+		# -R: nested subvolumes inside (e.g. Docker's); older btrfs-progs don't have it.
+		if btrfs subvolume delete -R "$TOP/$s" >/dev/null 2>&1 || btrfs subvolume delete "$TOP/$s" >/dev/null; then
+			echo "Deleted the older system $s."
+			[ "$s" = @prev ] && rm -f /var/lib/apex/atomic-has-prev
+		fi
+	done
+	deletable 1 | wc -l > "$OLD"
+	flock -u 9
+}
+
+# At every start (apex-atomic-merge.service): carry settings over after an update, count old systems.
+boot() {
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -n "$(dev)" ] || return 0   # live session, or a snapshot
+	mkdir -p /var/lib/apex
+	merge
+	mount_top
+	deletable 1 | wc -l > "$OLD"
+	umount "$TOP"
 }
 
 readonly_fstab() { # on|off
@@ -147,6 +200,12 @@ disable)
 	need_root "$@"; echo standard > "$CONF"; readonly_fstab off; systemctl daemon-reload
 	echo "Atomic updates off: updates install directly again (with a snapshot first)." ;;
 merge) need_root "$@"; merge ;;
--h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+boot) need_root "$@"; boot ;;
+cleanup)
+	need_root "$@"
+	case "${2:-}" in "") keep=1 ;; --keep) keep=${3:-} ;; *) keep="" ;; esac
+	[[ $keep =~ ^[0-9]+$ ]] || { echo "usage: apex-atomic cleanup [--keep N]" >&2; exit 2; }
+	cleanup "$keep" ;;
+-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
 *) echo "unknown command: $1 (see apex-atomic --help)" >&2; exit 2 ;;
 esac
