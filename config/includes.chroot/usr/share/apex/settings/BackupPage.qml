@@ -7,7 +7,7 @@ import "ui"
 // Time Machine: hourly Btrfs backups of the system and home to an external disk (apex-backup).
 Page {
     id: page
-    title: "Time Machine"
+    title: "Backups"
 
     property var st: ({})          // apex-backup status --json
     property var disks: []         // apex-backup disks --json

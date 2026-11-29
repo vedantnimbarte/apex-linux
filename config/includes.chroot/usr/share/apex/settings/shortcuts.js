@@ -134,7 +134,7 @@ const KEY_CAPS = {
     xf86audioraisevolume: "Volume Up", xf86audiolowervolume: "Volume Down", xf86audiomute: "Mute",
     xf86audiomicmute: "Mic Mute", xf86monbrightnessup: "Brightness Up", xf86monbrightnessdown: "Brightness Down",
     xf86audioplay: "Play", xf86audiopause: "Pause", xf86audionext: "Next Track", xf86audioprev: "Previous Track",
-    xf86audiostop: "Stop", xf86launcha: "Mission Control key", xf86launchb: "Launchpad key",
+    xf86audiostop: "Stop", xf86launcha: "Overview key", xf86launchb: "Apps key",
 }
 // One combo -> keycap labels in Mac order: "SUPER + SHIFT + 3" -> ["⇧", "⌘", "3"].
 function caps(combo) {

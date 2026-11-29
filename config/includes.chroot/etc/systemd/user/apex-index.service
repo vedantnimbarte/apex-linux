@@ -1,5 +1,5 @@
 [Unit]
-Description=Apex: index documents for Spotlight search by meaning
+Description=Apex: index documents for search by meaning
 
 [Service]
 Type=oneshot

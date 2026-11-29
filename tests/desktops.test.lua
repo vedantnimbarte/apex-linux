@@ -116,6 +116,8 @@ eq(active, 1, "back where you were")
 eq(desktops(), "1,3", "its desktop is gone")
 eq(apex.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
 eq(apex.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
+apex.go_desktop(2)
+eq(active, 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
 
 -- A window alone on its desktop stays there: that already is its own desktop.
 setup({ game = 1, chat = 2 }, 1)

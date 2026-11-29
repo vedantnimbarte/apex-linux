@@ -87,7 +87,7 @@ Popover {
             Tile {
                 Layout.fillWidth: true
                 icon: Quickshell.iconPath("night-light-symbolic", "weather-clear-night-symbolic")
-                title: "Night Shift"
+                title: "Night Light"
                 subtitle: NightShift.active ? "On" : Theme.nightShift.enabled ? "Scheduled" : "Off"
                 on: Theme.nightShift.enabled === true
                 onToggled: NightShift.toggle()

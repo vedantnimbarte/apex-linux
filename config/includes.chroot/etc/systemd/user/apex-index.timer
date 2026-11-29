@@ -1,5 +1,5 @@
 [Unit]
-Description=Apex: keep the Spotlight meaning index up to date
+Description=Apex: keep the search-by-meaning index up to date
 
 [Timer]
 OnStartupSec=5min

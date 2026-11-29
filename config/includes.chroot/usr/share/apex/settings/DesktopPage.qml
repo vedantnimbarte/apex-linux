@@ -7,7 +7,7 @@ Page {
     id: page
     title: "Desktop & Dock"
 
-    readonly property var cornerActions: [["", "—"], ["mission", "Mission Control"], ["spotlight", "Spotlight"],
+    readonly property var cornerActions: [["", "—"], ["mission", "Overview"], ["spotlight", "Search"],
                                           ["notifications", "Notification Center"], ["store", "App Store"],
                                           ["lock", "Lock Screen"], ["desktop", "Show Desktop"]]
     function corner(k) { return (Theme.prefs.hotCorners ?? {})[k] ?? "" }
@@ -17,7 +17,7 @@ Page {
     Group {
         SRow {
             label: "New desktops"
-            detail: "Floating windows like macOS, or tiled side by side. ⌃⌘T switches the current desktop."
+            detail: "Floating windows you arrange yourself, or tiled side by side. ⌃⌘T switches the current desktop."
             Segmented {
                 options: [["floating", "Floating"], ["tiling", "Tiling"]]
                 value: Theme.prefs.windows

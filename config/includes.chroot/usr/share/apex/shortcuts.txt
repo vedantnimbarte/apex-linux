@@ -70,15 +70,15 @@ move-window | SUPER + mouse:272 | Move a window | hold the keys and drag anywher
 resize-window | SUPER + mouse:273 | Resize a window | hold the keys and right-drag
 
 [Desktops]
-mission-control | CTRL + Up, F3, XF86LaunchA | Mission Control | or swipe up with three fingers
-launchpad | F4, XF86LaunchB | Launchpad
+mission-control | CTRL + Up, F3, XF86LaunchA | Overview | or swipe up with three fingers
+launchpad | F4, XF86LaunchB | Apps
 desktop-prev | CTRL + Left | Previous desktop | or swipe with three fingers
 desktop-next | CTRL + Right | Next desktop | or swipe with three fingers
 desktop-go | CTRL + # | Go to desktop 1…9
 desktop-move | CTRL + SHIFT + # | Move window to desktop 1…9
 
 [System]
-spotlight | SUPER + Space | Spotlight
+spotlight | SUPER + Space | Search
 files | SUPER + ALT + Space | Files
 emoji | SUPER + CTRL + Space | Emoji & symbols
 clipboard | SUPER + ALT + V | Clipboard history | Return pastes the item

@@ -473,6 +473,11 @@ end
 
 apex.desktop_at = desktop_at
 
+-- Go to desktop number `n` by position: ⌃1…⌃9 and the voice command "desktop 3".
+function apex.go_desktop(n)
+	hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(n)) }))
+end
+
 -- A new desktop after the last one (Mission Control's +, the desktop menu).
 function apex.new_desktop()
 	local ids = desktop_ids()
@@ -574,7 +579,7 @@ local ACTIONS = {
 	launchpad = sh(IPC .. "launchpad toggle"),
 	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "e-1" }),
 	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "e+1" }),
-	["desktop-go"] = function(i) hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(i)) })) end,
+	["desktop-go"] = function(i) apex.go_desktop(i) end,
 	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = tostring(desktop_at(i)) })) end,
 
 	spotlight = sh(IPC .. "spotlight toggle"),

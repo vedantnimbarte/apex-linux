@@ -1,6 +1,6 @@
 # Apex
 
-**A Mac-style desktop on Debian 13**: menu bar, Dock, Spotlight, Mission Control and one-click themes,
+**A polished, mouse-first desktop on Debian 13**: menu bar, Dock, Search, Overview and one-click themes,
 built on Hyprland and fast on modest hardware.
 
 ![Apex switching between the Apex Dark, Tokyo Night, Gruvbox, Nord, Rosé Pine and Apex Light themes](docs/screenshots/themes.gif)
@@ -8,42 +8,42 @@ built on Hyprland and fast on modest hardware.
 **[Download and install](#install)** · [Features](#features) · [Build it yourself](#build-it-yourself) · [Everything in detail](#everything-in-detail)
 
 Apex is in the spirit of Omarchy, but mouse-first and lean. Hyprland 0.55 (Lua config) draws the windows.
-A Quickshell (QML) shell provides the menu bar, Dock, Spotlight, Mission Control, Control Center,
+A Quickshell (QML) shell provides the menu bar, Dock, Search, Overview, Quick Settings,
 notifications and the login screen, and two apps: System Settings and the App Store.
 
 ## Features
 
-### A desktop that feels like a Mac
+### A calm, familiar desktop
 
-![The Apex desktop: Files, Text Editor and the Ptyxis terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
+![The Apex desktop: Files, Text Editor and the Terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
 
-Mac-inspired, with its own touch: soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files is Apex's own and works like the Finder, with a
-floating glass sidebar, a Columns view with previews, Quick Look on Space and copy progress in the window, in every theme. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
+Soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files is Apex's own file manager, with a
+floating glass sidebar, a Columns view with previews, Preview on Space and copy progress in the window, in every theme. Windows float where you put them, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
 for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
 ⌘Tab switches apps.
 
-### Spotlight
+### Search
 
-![Spotlight searching for "te": apps, system actions and settings](docs/screenshots/spotlight.png)
+![Search looking for "te": apps, system actions and settings](docs/screenshots/spotlight.png)
 
 Press ⌘Space to find apps, files in your home folder, settings and actions. It also does maths, installs apps
 from the catalog, searches the web, or asks AI (Claude with your key, or a local model through Ollama).
 
-### Mission Control
+### Overview
 
-![Mission Control: every window side by side, with the desktops strip at the top](docs/screenshots/mission-control.png)
+![Overview: every window side by side, with the desktops strip at the top](docs/screenshots/mission-control.png)
 
 Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, add
 a desktop with +, or remove one with the × on its corner (its windows move to the desktop before it). Swipe left
-or right with three fingers to change desktops. As on a Mac, an app in full screen (the green button, ⌃⌘F, or a
+or right with three fingers to change desktops. An app in full screen (the green button, ⌃⌘F, or a
 video or game going full screen) gets a desktop of its own next to yours, and the menu bar shows which desktop
 you're on: click it for a list of desktops.
 
-### Control Center
+### Quick Settings
 
-![Control Center: Do Not Disturb, Night Shift, tiling, screen recording, sound and energy mode](docs/screenshots/control-center.png)
+![Quick Settings: Do Not Disturb, Night Light, tiling, screen recording, sound and energy mode](docs/screenshots/control-center.png)
 
-Wi-Fi, Bluetooth, Do Not Disturb, Night Shift, tiling, screen recording, sound, display brightness, energy mode
+Wi-Fi, Bluetooth, Do Not Disturb, Night Light, tiling, screen recording, sound, display brightness, energy mode
 and what's playing, all one click from the menu bar.
 
 ### Themes
@@ -79,27 +79,27 @@ Apex can replace the whole disk, or install into free space next to Windows.
 | Area | Apex |
 |---|---|
 | Base | Debian 13 "trixie" + trixie-backports (Linux 7.x, Mesa 26, Hyprland 0.55, Quickshell 0.3, PipeWire 1.6) |
-| Windows | Float by default like macOS; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling. **Layouts**: drag to an edge for a half (near a corner for a quarter), or ⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds, ⌥⌘E/T two thirds, ⌥⌘Return fill (also in the Window menu) |
-| Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app — or the app's **own menus** for Qt/KDE apps (D-Bus menus), tray, Wi-Fi, battery, Do Not Disturb, recording, Control Center, clock |
+| Windows | Float by default; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling. **Layouts**: drag to an edge for a half (near a corner for a quarter), or ⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds, ⌥⌘E/T two thirds, ⌥⌘Return fill (also in the Window menu) |
+| Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app — or the app's **own menus** for Qt/KDE apps (D-Bus menus), tray, Wi-Fi, battery, Do Not Disturb, recording, Quick Settings, clock |
 | Dock | Pinned + running apps, magnification, minimized windows, right-click menu, Trash |
-| Launchpad | F4, the Dock or Spotlight: every app on one frosted screen; type to filter |
+| Apps | F4, the Dock or Search: every app on one frosted screen; type to filter |
 | Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
-| Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `apex-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
-| Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
+| Search | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `apex-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
+| Overview | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
 | Desktops | Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position). Full-screen apps (green button, ⌃⌘F, videos, games) get a desktop of their own after the current one and go back when they leave full screen. The menu bar shows the desktop number (the app's icon on its own desktop); click for every desktop, New Desktop, Remove This Desktop |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). Every shortcut can be changed or turned off in System Settings > Keyboard (defaults: `shortcuts.txt`) |
-| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
-| System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
+| Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Search or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Search (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
+| System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Light), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Backups, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
 | Activity Monitor | Processes by CPU, memory, energy, disk and network; quit or force quit; live graphs (`apex-monitor`) |
-| Files | Apex's own file manager, laid out like the Finder: icons, list (sort by name, date, size, kind) or columns with a preview of the selected file; path bar and free space at the bottom; Go to Folder ⇧⌘G; search in the folder and below it; sidebar with your folders, disks (mount, eject) and the Trash (Put Back, Empty). Drag to move or copy, ⌘C/⌘X/⌘V (shared with other apps), inline rename (F2), Compress/Extract, Open With, Get Info, Quick Look (Space), Open in Terminal, Set as Desktop Picture. "Show in Folder" in Firefox and other apps opens Files with the file selected. Never overwrites: a taken name gets " 2" (`apex-files`) |
-| Welcome | A short tour at the first login: Spotlight, Mission Control, windows, the menu bar, themes, Files and the App Store, each with its keys and a Try It button; reopen it from Launchpad (`apex-welcome`) |
+| Files | Apex's own file manager: icons, list (sort by name, date, size, kind) or columns with a preview of the selected file; path bar and free space at the bottom; Go to Folder ⇧⌘G; search in the folder and below it; sidebar with your folders, disks (mount, eject) and the Trash (Put Back, Empty). Drag to move or copy, ⌘C/⌘X/⌘V (shared with other apps), inline rename (F2), Compress/Extract, Open With, Get Info, Preview (Space), Open in Terminal, Set as Desktop Picture. "Show in Folder" in Firefox and other apps opens Files with the file selected. Never overwrites: a taken name gets " 2" (`apex-files`) |
+| Welcome | A short tour at the first login: Search, Overview, windows, the menu bar, themes, Files and the App Store, each with its keys and a Try It button; reopen it from Apps (`apex-welcome`) |
 | Disk Utility | Disks and volumes with usage; mount, eject, rename, check, S.M.A.R.T. health, erase external disks (never the system disk) (`apex-disks`) |
-| Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk; restore files, folders or the whole home folder), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
+| Extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Preview** (Space in Files), **Backups** (hourly btrbk backups of system + home to an external disk; restore files, folders or the whole home folder), **Night Light** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
 | First start | Setup Assistant: time zone, Wi-Fi, account, theme, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
-| AI | Spotlight **Ask** (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); **voice commands** Cmd+Ctrl+V ("open Firefox", "dark mode", "volume 30", or any question); **search by meaning** in Spotlight (local embeddings, `apex-index`); AI menu in the menu bar (GPU/VRAM, loaded models, running agents with memory use and Stop, sessions with Undo) |
+| AI | **Ask** in Search (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); **voice commands** Cmd+Ctrl+V ("open Firefox", "dark mode", "volume 30", or any question); **search by meaning** in Search (local embeddings, `apex-index`); AI menu in the menu bar (GPU/VRAM, loaded models, running agents with memory use and Stop, sessions with Undo) |
 | Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible; network full, allowlist-only via a filtering proxy, or none), `--yolo`; each session runs in a systemd scope with memory/CPU limits; agents get **`apex-mcp`** (MCP tools for windows, settings, notifications, screenshots, clipboard, installs, snapshots) and read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) |
 | Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal and editor colours follow the theme; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
@@ -174,7 +174,7 @@ boots the amd64 one in QEMU as a smoke test (`tests/smoke-vm.sh`) and publishes 
 .\test-vm.ps1                        # live session
 .\test-vm.ps1 -Disk apex.qcow2       # with a 40 GB disk to try the installer
 .\test-vm.ps1 -Boot -Disk apex.qcow2 # boot the installed system
-.\test-vm.ps1 -Boot -Disk apex.qcow2 -Usb usb.qcow2  # + a USB disk (Time Machine)
+.\test-vm.ps1 -Boot -Disk apex.qcow2 -Usb usb.qcow2  # + a USB disk (backups)
 .\test-vm.ps1 -Boot -Disk apex.qcow2 -Headless -Size 1920x1080  # fixed 1080p screen (screenshots; grim over ssh)
 ssh -p 2222 -i <key> apex@localhost  # dev builds
 ```
@@ -201,8 +201,8 @@ hardware reboots normally.
 ## Known limits
 
 - **Title bars**: GTK apps (Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons, and are
-  dragged by their title bar (dropping on a screen edge fills that half). The green button is full screen, as on
-  a Mac; in GTK and Qt apps a double-click on the title bar is too (both send the same request), while Apex's
+  dragged by their title bar (dropping on a screen edge fills that half). The green button is full screen; in GTK
+  and Qt apps a double-click on the title bar is too (both send the same request), while Apex's
   own apps maximize on a double-click. Apps that leave
   window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
   none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet:
@@ -223,15 +223,15 @@ hardware reboots normally.
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
 - **Files** has no tabs and doesn't connect to network servers (SMB, SFTP) or phones yet: disks and USB sticks
   only. Videos and PDFs show a thumbnail once another app (Loupe, Firefox…) has made one; pictures always do.
-- **Desktops** are one row shared by all screens (a Mac has a row per screen), and a desktop moves along when a
+- **Desktops** are one row shared by all screens (not a row per screen), and a desktop moves along when a
   full-screen app takes the place after yours, so ⌃3 can then mean the desktop that was 2. Desktops are numbered
   by position, never by an internal number.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
   Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
   started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space
   (`sudo apex-atomic cleanup [--keep N]`).
-- **Time Machine** needs a disk formatted for it (Btrfs; System Settings can erase one). Restore files and
-  folders from any backup in System Settings › Time Machine › Restore… (or `apex-backup restore-files`), or your
+- **Backups** need a disk formatted for them (Btrfs; System Settings can erase one). Restore files and
+  folders from any backup in System Settings › Backups › Restore… (or `apex-backup restore-files`), or your
   whole home folder (a snapshot of /home is taken first, so it can be undone; log out afterwards).
 - **Accessibility**: no Sticky Keys or Slow Keys (Hyprland 0.55 has none). Larger text and increased contrast
   apply to GTK apps, not yet to the shell itself. Orca under Hyprland is untested.

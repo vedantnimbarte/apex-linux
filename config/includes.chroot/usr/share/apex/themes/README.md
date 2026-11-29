@@ -11,7 +11,7 @@ apex-theme remove dracula
 apex-theme wallpaper next       # the theme's next wallpaper (also ⌃⌥⌘Space)
 ```
 
-Switch in System Settings › Appearance, Spotlight ("theme", or ⌃⇧⌘Space), or by voice ("switch to the Nord theme").
+Switch in System Settings › Appearance, Search ("theme", or ⌃⇧⌘Space), or by voice ("switch to the Nord theme").
 
 ## theme.json
 
@@ -45,12 +45,12 @@ Switch in System Settings › Appearance, Spotlight ("theme", or ⌃⇧⌘Space)
   - `gtk`: `"colors"` (default) recolours GTK apps. `"adwaita"` keeps the stock Adwaita look.
 - **wallpapers** (optional): a list of pictures. Without it, every picture in `wallpapers/` is used, in name order.
   The first one becomes the desktop picture when you switch to the theme, unless you chose your own picture.
-  ⌃⌥⌘Space, Spotlight's "Next Wallpaper", "next wallpaper" by voice, or Settings › Appearance ›
+  ⌃⌥⌘Space, Search's "Next Wallpaper", "next wallpaper" by voice, or Settings › Appearance ›
   Change automatically move through them. Bundled photos and their licences: `CREDITS.md`.
 
 ## What a theme changes
 
-The shell (menu bar, Dock, Spotlight, Control Center, notifications) and Apex's own apps change live.
+The shell (menu bar, Dock, Search, Quick Settings, notifications) and Apex's own apps change live.
 Hyprland window borders, gaps, rounding and blur change too. So does the terminal (Ptyxis, or kitty), along with the coding
 agents running in it. GTK apps change when you next open them. Neovim also follows the theme (`~/.config/apex/theme/nvim.lua`).
 btop picks it up the next time it starts. So do VS Code and Zed when they are installed from the App Store.

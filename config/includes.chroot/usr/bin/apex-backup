@@ -35,7 +35,7 @@ try: s = json.load(open("/var/lib/apex/backup-status.json"))
 except Exception: s = {}
 st.update({"last": s.get("last"), "error": s.get("error"), "count": s.get("count", 0)})
 if as_json: print(json.dumps(st))
-elif not st["configured"]: print("No backup disk. Add one in System Settings > Time Machine, or: apex-backup disks")
+elif not st["configured"]: print("No backup disk. Add one in System Settings > Backups, or: apex-backup disks")
 else:
     import time
     last = time.strftime("%Y-%m-%d %H:%M", time.localtime(st["last"])) if st["last"] else "never"

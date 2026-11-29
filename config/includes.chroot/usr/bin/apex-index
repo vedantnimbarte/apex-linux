@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""apex-index: Spotlight search by meaning. Text documents in your home folder are indexed with a local
+"""apex-index: search by meaning. Text documents in your home folder are indexed with a local
 embedding model (Ollama), so "tax receipts from march" finds the right file. Nothing leaves the computer.
   apex-index update                  index new and changed files (hourly, by apex-index.timer)
   apex-index search QUERY [--json] [-n N]

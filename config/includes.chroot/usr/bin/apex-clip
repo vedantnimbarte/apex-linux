@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""apex-clip: clipboard history (⌥⌘V opens it in Spotlight).
+"""apex-clip: clipboard history (⌥⌘V opens it in Search).
   apex-clip store          save the text on stdin (run by `wl-paste --type text --watch apex-clip store`)
   apex-clip list [--json]  newest first
   apex-clip copy N         put entry N (from list) back on the clipboard

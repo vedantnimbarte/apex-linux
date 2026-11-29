@@ -12,9 +12,9 @@ Item {
 
     property int tip: 0
     readonly property var tips: [
-        "Press ⌘ Space for Spotlight: apps, files, calculations.",
-        "Swipe up with three fingers (or press F3) for Mission Control.",
-        "Windows float like on a Mac. ⌃⌘T tiles the current desktop.",
+        "Press ⌘ Space to search: apps, files, calculations.",
+        "Swipe up with three fingers (or press F3) for the Overview of your windows.",
+        "Windows float where you put them. ⌃⌘T tiles the current desktop.",
         "Every update is snapshotted first. Press Esc at startup to roll back.",
         "⌘C, ⌘V and ⌘Z work in every app, terminals included.",
     ]

@@ -1,5 +1,5 @@
 [Unit]
-Description=Apex Time Machine backup
+Description=Apex backup
 After=local-fs.target
 
 [Service]

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Welcome to Apex
-Comment=A quick tour: Spotlight, Mission Control, windows, themes and more
+Comment=A quick tour: Search, Overview, windows, themes and more
 Exec=apex-welcome
 Icon=help-about
 StartupWMClass=apex-welcome

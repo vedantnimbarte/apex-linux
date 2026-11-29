@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 """apex-voice: run a spoken command (⌃⌘V records it, then calls this with the words).
   apex-voice "open firefox"      apps: open/launch/start NAME, quit NAME
-  apex-voice "dark mode"         light/dark/auto mode, night shift on/off, do not disturb on/off
+  apex-voice "dark mode"         light/dark/auto mode, night light on/off, do not disturb on/off
   apex-voice "volume 40"         volume/brightness N | up | down, mute/unmute
-  apex-voice "desktop 2"         go to desktop N, mission control, tile this desktop, lock screen, take a screenshot
+  apex-voice "desktop 2"         go to desktop N, overview, tile this desktop, lock screen, take a screenshot
   apex-voice "search the web for …" / "search for …"
-Anything else is asked in Spotlight (Claude or the local model)."""
+Anything else is asked in Search (Claude or the local model)."""
 import configparser
 import glob
 import json
@@ -126,9 +126,9 @@ def handle(text):
         for th in themes():
             if want and want in re.sub(r"[^a-z0-9]", "", th["name"].lower().replace("é", "e")):
                 run("apex-theme", "set", th["id"]); return osd(th["name"] + " theme", "preferences-desktop-theme-symbolic")
-    if re.search(r"\bnight shift\b", t):
+    if re.search(r"\bnight (light|shift)\b", t):
         on = not re.search(r"\b(off|disable|stop)\b", t)
-        settings_merge("nightShift", "enabled", on); return osd("Night Shift " + ("on" if on else "off"))
+        settings_merge("nightShift", "enabled", on); return osd("Night Light " + ("on" if on else "off"))
     if re.search(r"\b(do not disturb|don't disturb|focus mode)\b", t):
         on = not re.search(r"\b(off|disable|stop)\b", t)
         run(*IPC, "notifications", "dnd", "true" if on else "false"); return osd("Do Not Disturb " + ("on" if on else "off"))
@@ -156,8 +156,8 @@ def handle(text):
     if m and re.match(r"(go|switch|move)?\s*(to)?\s*(the)?\s*(desktop|space|workspace)", t):
         n = number(m.group(1))
         if n:
-            run("hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {n} }})"); return
-    if re.search(r"\bmission control\b|\bshow (all )?windows\b", t):
+            run("hyprctl", "eval", f"apex.go_desktop({n})"); return      # by position, as ⌃1…⌃9
+    if re.search(r"\boverview\b|\bmission control\b|\bshow (all )?windows\b", t):
         run(*IPC, "mission", "toggle"); return
     if re.search(r"\btil(e|ing)\b", t):
         run("hyprctl", "eval", "apex.toggle_tiling()"); return

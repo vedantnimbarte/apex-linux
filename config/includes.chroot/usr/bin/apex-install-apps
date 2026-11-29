@@ -32,7 +32,7 @@ done
 rm -f "$Q"
 systemctl disable apex-apps.service
 if [ -n "$failed" ]; then
-	notify "Some apps weren't installed" "Couldn't install:${failed%,}. Try again from Spotlight (type “install”). Details: ~/.cache/apex/install.log"
+	notify "Some apps weren't installed" "Couldn't install:${failed%,}. Try again from Search (type “install”). Details: ~/.cache/apex/install.log"
 else
 	notify "Your apps are ready" "Everything you picked in setup is installed."
 fi

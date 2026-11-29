@@ -104,7 +104,7 @@ restore_home() {
 	src=$mnt/apex/$(hostname)/@home.$stamp/$name
 	[ -d "$src" ] && [ "$(realpath -e "$src")" = "$src" ] || { echo "Your home folder isn't in backup $stamp." >&2; exit 1; }
 	# Undo: the home folder as it is now stays in /home/.snapshots/N/snapshot.
-	snap=$(snapper -c home create -p -d "Before restoring $name's home from Time Machine ($stamp)") ||
+	snap=$(snapper -c home create -p -d "Before restoring $name's home from a backup ($stamp)") ||
 		{ echo "Couldn't take a snapshot of /home first; nothing was changed." >&2; exit 1; }
 	echo "Restoring $home from the backup of $stamp…"
 	# .cache is left alone: apps running now keep writing to it.

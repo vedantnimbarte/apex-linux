@@ -18,26 +18,26 @@ ShellRoot {
         { icon: "/usr/share/apex/branding/logo.svg", title: "Welcome to Apex",
           text: "A quick tour of what's different here. It takes a minute, and every page has a button to try it out.",
           keys: [] },
-        { icon: "system-search-symbolic", color: "#0a84ff", title: "Spotlight finds everything",
+        { icon: "system-search-symbolic", color: "#0a84ff", title: "Search finds everything",
           text: "Apps, files in your home folder, settings and actions. It also does maths, installs apps from the catalog, "
               + "searches the web and asks AI.",
-          keys: [["⌘", "Space"]], try: "Open Spotlight", run: () => root.sh(root.ipc + "spotlight toggle") },
+          keys: [["⌘", "Space"]], try: "Open Search", run: () => root.sh(root.ipc + "spotlight toggle") },
         { icon: "view-app-grid-symbolic", color: "#bf5af2", title: "See every window at once",
-          text: "Mission Control shows all your windows side by side. Drag one onto another desktop at the top, or add a desktop with +.",
-          keys: [["⌃", "↑"], ["F3"], ["Swipe up with three fingers"]], try: "Open Mission Control", run: () => root.sh(root.ipc + "mission toggle") },
-        { icon: "window-restore-symbolic", color: "#30d158", title: "Windows work like on a Mac",
+          text: "Overview shows all your windows side by side. Drag one onto another desktop at the top, or add a desktop with +.",
+          keys: [["⌃", "↑"], ["F3"], ["Swipe up with three fingers"]], try: "Open Overview", run: () => root.sh(root.ipc + "mission toggle") },
+        { icon: "window-restore-symbolic", color: "#30d158", title: "Windows, your way",
           text: "⌘Tab switches apps. Drag a window to a screen edge to fill half of it, or tile the whole desktop and let Apex arrange the windows.",
           keys: [["⌘", "Tab"], ["⌃", "⌘", "T"], ["⌘", "M"]], hint: "Switch apps · Tile this desktop · Minimize" },
         { icon: "open-menu-symbolic", color: "#ff9f0a", title: "The menu bar",
           text: "File, Edit, View and Window menus for every app, and ⌘C, ⌘V, ⌘Z everywhere. On the right: Wi-Fi, Bluetooth, sound "
-              + "and the Control Center, with Do Not Disturb, Night Shift, screen recording and energy mode.",
+              + "and Quick Settings, with Do Not Disturb, Night Light, screen recording and energy mode.",
           keys: [["⌘", "C"], ["⌘", "V"], ["⌘", "Q"]], hint: "Copy · Paste · Quit" },
         { icon: "preferences-desktop-theme-symbolic", color: "#ff375f", title: "Make it yours",
           text: "Eight themes colour the whole desktop, the terminal, GTK apps and your editors, and bring their own wallpapers. "
               + "Auto switches between light and dark with the time of day.",
           keys: [["⌃", "⇧", "⌘", "Space"]], try: "Choose a Theme", run: () => root.run(["apex-settings", "appearance"]) },
         { icon: "system-file-manager-symbolic", color: "#64d2ff", title: "Files",
-          text: "Your folders, disks and the Trash. Press Space for Quick Look, drag files to copy or move them, "
+          text: "Your folders, disks and the Trash. Press Space to preview a file, drag files to copy or move them, "
               + "and right-click for Compress, Open With and more.",
           keys: [["⌘", "⌥", "Space"]], try: "Open Files", run: () => root.run(["apex-files"]) },
         { icon: "system-software-install-symbolic", color: "#5e5ce6", title: "Get more apps",
@@ -45,7 +45,7 @@ ShellRoot {
           keys: [], try: "Open the App Store", run: () => root.run(["apex-store"]) },
         { icon: "input-keyboard-symbolic", color: "#8e8e93", title: "You're all set",
           text: "Every shortcut is listed in System Settings › Keyboard, where you can change them too. "
-              + "Open this tour again from Launchpad or Spotlight: search for “Welcome”.",
+              + "Open this tour again from Apps or Search: search for “Welcome”.",
           keys: [], try: "See All Shortcuts", run: () => root.run(["apex-settings", "keyboard"]) },
     ]
     property int page: 0

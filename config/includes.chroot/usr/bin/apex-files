@@ -323,8 +323,7 @@ class Job:
         # sockets, devices and pipes are skipped
 
     def transfer(self, paths, dest, move=None):
-        """Copy (or move) PATHS into the folder DEST. MOVE None: move within a disk, copy to another one (as on a
-        Mac). An item dropped on its own folder is copied as "name copy" (or left alone, when moving)."""
+        """Copy (or move) PATHS into the folder DEST. MOVE None: move within a disk, copy to another one. An item dropped on its own folder is copied as "name copy" (or left alone, when moving)."""
         try:
             dev = os.stat(dest).st_dev
         except OSError as e:
@@ -638,14 +637,14 @@ class Server:
                          for a in apps if a.get_id() and a.get_id() != "apex-files.desktop"]}
 
     def op_preview(self, rid, r):
-        """Quick Look: GNOME's previewer (sushi). Space again closes it."""
+        """Preview (Space): GNOME's previewer (sushi). Space again closes it."""
         uri = "'" + uri_of(r["path"]).replace("\\", "\\\\").replace("'", "\\'") + "'"     # GVariant text
         for iface, handle in (("org.gnome.NautilusPreviewer2", '""'), ("org.gnome.NautilusPreviewer", "0")):
             path = "/" + iface.replace(".", "/")
             if subprocess.run(["gdbus", "call", "--session", "--dest", iface, "--object-path", path, "--method",
                                iface + ".ShowFile", uri, handle, "true"], capture_output=True, timeout=10).returncode == 0:
                 return {}
-        return {"error": "Quick Look isn't available."}
+        return {"error": "Preview isn't available."}
 
     # -- changing
     def op_mkdir(self, rid, r):

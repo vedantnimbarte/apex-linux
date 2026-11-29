@@ -13,7 +13,7 @@ ColumnLayout {
     Choice {
         Layout.fillWidth: true
         icon: "preferences-system-windows"
-        title: "Floating, like a Mac"
+        title: "Floating"
         detail: "Windows overlap and keep their size. Tile any desktop later with ⌃⌘T."
         selected: SetupState.windows === "floating"
         onClicked: SetupState.windows = "floating"
@@ -39,8 +39,8 @@ ColumnLayout {
     Choice {
         Layout.fillWidth: true
         icon: "input-keyboard"
-        title: "Alt key — where ⌘ is on a Mac"
-        detail: "Swaps Alt and Windows, so ⌘C, ⌘V are next to the space bar like on a Mac keyboard."
+        title: "Alt key, next to the space bar"
+        detail: "Swaps Alt and Windows, so ⌘C and ⌘V are right next to the space bar."
         selected: SetupState.cmdKey === "alt"
         onClicked: SetupState.cmdKey = "alt"
     }
@@ -50,7 +50,7 @@ ColumnLayout {
         Layout.topMargin: 10
         icon: "input-touchpad"
         title: "Natural scrolling"
-        detail: "Content moves with your fingers, like on a phone or a Mac."
+        detail: "Content moves with your fingers, like on a phone."
         selected: SetupState.naturalScroll
         onClicked: SetupState.naturalScroll = !SetupState.naturalScroll
     }
