@@ -103,12 +103,16 @@ ShellRoot {
 
     // ------------------------------------------------------------ windows
     property var wins: []           // window ids
-    property var starts: ({})       // window id -> { path, select }
+    property var starts: ({})       // window id -> { path, select: [paths] }
     property int nextWin: 1
+    // P: a folder, a file (its folder opens with it selected), or files of one folder joined by newlines
+    // ("Show in Folder" from other apps), which open in one window, all selected.
     function openWindow(p) {
-        call("resolve", { path: p || home }, r => {
+        const items = (p || home).split("\n").filter(x => x)
+        call("resolve", { path: items[0] }, r => {
             const id = nextWin++
-            starts[id] = { path: r.path || home, select: r.select || "" }
+            const dir = r.path || home
+            starts[id] = { path: dir, select: !r.select ? [] : items.filter(x => parentOf(x) === dir) }
             wins = wins.concat([id])
         })
     }
@@ -126,7 +130,9 @@ ShellRoot {
     }
     Component.onCompleted: {
         refreshPlaces()
-        for (const p of (Quickshell.env("APEX_FILES_OPEN") || home).split("\n")) if (p) openWindow(p)
+        let targets = [home]               // APEX_FILES_OPEN: a JSON list of what `apex-files` was asked to open
+        try { targets = JSON.parse(Quickshell.env("APEX_FILES_OPEN") || "[]") } catch (e) {}
+        for (const t of targets.length ? targets : [home]) openWindow(t)
     }
 
     // ------------------------------------------------------------ shared helpers

@@ -17,6 +17,11 @@ assert f.valid_name("a/b") and f.valid_name("  ") and f.valid_name("..") and not
 assert f.to_path("file:///home/a%20b/x", "/") == "/home/a b/x" and f.to_path("trash:///foo") == f.TRASH
 assert f.inside("/a/b/c", "/a/b") and not f.inside("/a/bc", "/a/b")
 
+# "Show in Folder" (FileManager1): one window per folder, its items selected together; non-local URIs skipped.
+assert f.fm1_targets(["file:///home/a/x%201.txt", "file:///home/a/y", "file:///tmp/z", "https://e.com/f"]) == \
+    ["/home/a/x 1.txt\n/home/a/y", "/tmp/z"]
+assert f.fm1_targets(["file:///home/a", "file:///tmp"], folders=True) == ["/home/a", "/tmp"]
+
 
 def tree(root, spec):
     for name, body in spec.items():

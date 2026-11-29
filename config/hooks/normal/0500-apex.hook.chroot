@@ -74,6 +74,10 @@ ln -sfn ../ui /usr/share/apex/welcome/ui
 # Nautilus stays installed only because Quick Look (gnome-sushi) depends on it: Files is the file manager,
 # so move its launcher aside (dpkg-divert keeps it aside through upgrades).
 dpkg-divert --local --rename --divert /usr/share/apex/org.gnome.Nautilus.desktop.hidden --add /usr/share/applications/org.gnome.Nautilus.desktop
+# "Show in Folder" in other apps asks D-Bus for org.freedesktop.FileManager1, which Nautilus provides: Files
+# provides it instead (apex-files dbus), with Nautilus's service file moved aside the same way.
+dpkg-divert --local --rename --divert /usr/share/apex/org.freedesktop.FileManager1.service.nautilus --add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
+cp /usr/share/apex/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
 systemctl enable apex-update-check.timer apex-atomic-merge.service cups.service avahi-daemon.service
