@@ -22,8 +22,31 @@ function score(q, text) {
 function calc(s) {
     s = s.trim()
     if (!/^[\d\s.+\-*/%^()]+$/.test(s) || !/\d/.test(s) || !/\d\s*[+\-*/%^]|\)/.test(s)) return null
+    return evaluate(s, false)
+}
+
+// The Calculator app's maths (and calc's): + - × ÷ % ^ !, parentheses, sin cos tan asin acos atan (in degrees
+// when `deg`), ln log sqrt √ abs, pi π e. "2(3)" and "2π" multiply. Returns a number, or null when `s` isn't
+// a complete expression or the result isn't finite.
+function evaluate(s, deg) {
+    s = String(s).replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/π/g, "pi").replace(/√/g, "sqrt").trim()
+    if (!s) return null
+    const toRad = x => deg ? x * Math.PI / 180 : x
+    const fromRad = x => deg ? x * 180 / Math.PI : x
+    const fns = {
+        sin: x => Math.sin(toRad(x)), cos: x => Math.cos(toRad(x)), tan: x => Math.tan(toRad(x)),
+        asin: x => fromRad(Math.asin(x)), acos: x => fromRad(Math.acos(x)), atan: x => fromRad(Math.atan(x)),
+        ln: Math.log, log: Math.log10, sqrt: Math.sqrt, abs: Math.abs,
+    }
+    const consts = { pi: Math.PI, e: Math.E }
     let i = 0
     const skip = () => { while (s[i] === " ") i++ }
+    function fact(n) {
+        if (n < 0 || n !== Math.floor(n) || n > 170) throw new Error("factorial")
+        let r = 1
+        for (let k = 2; k <= n; k++) r *= k
+        return r
+    }
     function atom() {
         skip()
         if (s[i] === "(") {
@@ -33,15 +56,31 @@ function calc(s) {
             if (s[i++] !== ")") throw new Error("paren")
             return v
         }
-        if (s[i] === "-") { i++; return -atom() }
-        if (s[i] === "+") { i++; return atom() }
+        if (s[i] === "-") { i++; return -power() }
+        if (s[i] === "+") { i++; return power() }
+        const word = /^[a-z]+/.exec(s.slice(i))
+        if (word) {
+            i += word[0].length
+            if (word[0] in fns) return fns[word[0]](power())
+            if (word[0] in consts) return consts[word[0]]
+            throw new Error("name")
+        }
         const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i))
         if (!m) throw new Error("number")
         i += m[0].length
         return parseFloat(m[0])
     }
+    function postfix() {
+        let v = atom()
+        for (;;) {
+            skip()
+            if (s[i] === "!") { i++; v = fact(v); continue }
+            if (s[i] === "(" || /[a-z]/.test(s[i] ?? "")) { v *= atom(); continue }   // 2(3), 2pi
+            return v
+        }
+    }
     function power() {
-        const b = atom()
+        const b = postfix()
         skip()
         if (s[i] === "^") { i++; return Math.pow(b, power()) }
         return b
