@@ -1,66 +1,117 @@
-APEX KEYBOARD SHORTCUTS            (Cmd = the Super/Windows key)
+# APEX KEYBOARD SHORTCUTS: the defaults. Change them in System Settings > Keyboard; your changes are
+# kept in ~/.config/apex/settings.json ("shortcuts") and apex.lua binds whatever results.
+#
+# SUPER is Cmd (the Windows key, or Alt with Keyboard > "⌘ Command key"). Apps receive Cmd shortcuts
+# as Ctrl (Ctrl+Shift in terminals), so they work like a Mac. Every other Cmd+letter is passed on too.
+# Format: id | keys | name | note.  Several keys: separate with ",".  "#" in keys stands for 1…9.
 
-Apps send Cmd shortcuts as Ctrl (Ctrl+Shift in terminals), so they work like a Mac:
-  Cmd+C / V / X          Copy / Paste / Cut
-  Cmd+Z / Shift+Cmd+Z    Undo / Redo
-  Cmd+A / F / S / O / P  Select All / Find / Save / Open / Print
-  Cmd+N / T              New window / New tab
-  Cmd+W                  Close tab (or window)
-  Cmd+Q                  Quit the app (all its windows)
-  Cmd+1…9                Switch tab
-  Cmd+[ / ]              Back / Forward
-  Cmd+= / - / 0          Zoom in / out / actual size
-  Cmd+Left / Right       Start / end of line
-  Cmd+Up / Down          Start / end of document
-  Option+Left / Right    Previous / next word
-  Option+Backspace       Delete word
+[Apps & Text]
+copy | SUPER + C | Copy
+paste | SUPER + V | Paste
+cut | SUPER + X | Cut
+undo | SUPER + Z | Undo
+redo | SUPER + SHIFT + Z | Redo
+select-all | SUPER + A | Select all
+find | SUPER + F | Find
+save | SUPER + S | Save
+open | SUPER + O | Open
+print | SUPER + P | Print
+new-window | SUPER + N | New window
+new-tab | SUPER + T | New tab
+close | SUPER + W | Close tab | or the window, in apps without tabs
+quit | SUPER + Q | Quit the app | closes all its windows
+switch-tab | SUPER + # | Switch to tab 1…9
+back | SUPER + bracketleft | Back
+forward | SUPER + bracketright | Forward
+zoom-in | SUPER + equal | Zoom in
+zoom-out | SUPER + minus | Zoom out
+zoom-reset | SUPER + 0 | Actual size
+line-start | SUPER + Left | Start of line
+line-end | SUPER + Right | End of line
+select-line-start | SUPER + SHIFT + Left | Select to start of line
+select-line-end | SUPER + SHIFT + Right | Select to end of line
+doc-start | SUPER + Up | Start of document
+doc-end | SUPER + Down | End of document
+delete-line | SUPER + BackSpace | Delete to start of line
+word-prev | ALT + Left | Previous word
+word-next | ALT + Right | Next word
+select-word-prev | ALT + SHIFT + Left | Select previous word
+select-word-next | ALT + SHIFT + Right | Select next word
+delete-word | ALT + BackSpace | Delete word
 
-Windows
-  Cmd+Tab                App switcher: hold Cmd, Tab / Shift+Tab or arrows to pick, Q quits, H hides
-  Cmd+`                  Next window of this app
-  Cmd+M                  Minimize          Cmd+H   Hide app
-  Ctrl+Cmd+F             Full screen
-  Option+Cmd+Left/Right  Tile window to left / right half
-  Option+Cmd+Up          Zoom (maximize)   Option+Cmd+Down  Center   Option+Cmd+Return  Fill
-  Option+Cmd+U/I/J/K     Quarters: top left / top right / bottom left / bottom right
-  Option+Cmd+D/F/G       Thirds: left / center / right      Option+Cmd+E/T  Left / right two thirds
-  Drag to a screen edge  Fill that half (near a corner: that quarter; top edge: maximize)
-  Ctrl+Cmd+T             Tile this desktop (switch between floating and tiling)
-  Shift+Option+Cmd+Arrow Move focus (tiled desktops)
-  Cmd+drag               Move a window     Cmd+right-drag   Resize
-  Option+Cmd+Esc         Force quit
+[Windows]
+switcher | SUPER + Tab | App switcher | keep the first key held: Tab or arrows pick, Q quits, H hides
+switcher-back | SUPER + SHIFT + Tab | App switcher, backwards
+next-window | SUPER + grave | Next window of this app
+minimize | SUPER + M | Minimize
+hide | SUPER + H | Hide app
+fullscreen | SUPER + CTRL + F | Full screen
+force-quit | SUPER + ALT + Escape | Force quit
+tile-left | SUPER + ALT + Left | Left half | dragging a window to a screen edge does this too
+tile-right | SUPER + ALT + Right | Right half
+maximize | SUPER + ALT + Up | Zoom (maximize)
+center | SUPER + ALT + Down | Center
+fill | SUPER + ALT + Return | Fill
+tile-tl | SUPER + ALT + U | Top left quarter
+tile-tr | SUPER + ALT + I | Top right quarter
+tile-bl | SUPER + ALT + J | Bottom left quarter
+tile-br | SUPER + ALT + K | Bottom right quarter
+third-left | SUPER + ALT + D | Left third
+third-center | SUPER + ALT + F | Center third
+third-right | SUPER + ALT + G | Right third
+two-thirds-left | SUPER + ALT + E | Left two thirds
+two-thirds-right | SUPER + ALT + T | Right two thirds
+toggle-tiling | SUPER + CTRL + T | Tile this desktop | switch between floating and tiling
+focus-left | SUPER + ALT + SHIFT + Left | Focus window on the left | tiled desktops
+focus-right | SUPER + ALT + SHIFT + Right | Focus window on the right | tiled desktops
+focus-up | SUPER + ALT + SHIFT + Up | Focus window above | tiled desktops
+focus-down | SUPER + ALT + SHIFT + Down | Focus window below | tiled desktops
+move-window | SUPER + mouse:272 | Move a window | hold the keys and drag anywhere in the window
+resize-window | SUPER + mouse:273 | Resize a window | hold the keys and right-drag
 
-Desktops
-  Ctrl+Up / F3           Mission Control (or swipe up with three fingers)
-  F4                     Launchpad (all apps)
-  Ctrl+Left / Right      Previous / next desktop (or swipe with three fingers)
-  Ctrl+1…9               Go to desktop
-  Ctrl+Shift+1…9         Move window to desktop
+[Desktops]
+mission-control | CTRL + Up, F3, XF86LaunchA | Mission Control | or swipe up with three fingers
+launchpad | F4, XF86LaunchB | Launchpad
+desktop-prev | CTRL + Left | Previous desktop | or swipe with three fingers
+desktop-next | CTRL + Right | Next desktop | or swipe with three fingers
+desktop-go | CTRL + # | Go to desktop 1…9
+desktop-move | CTRL + SHIFT + # | Move window to desktop 1…9
 
-System
-  Cmd+Space              Spotlight
-  Option+Cmd+Space       Files
-  Ctrl+Cmd+Space         Emoji & symbols
-  Option+Cmd+V           Clipboard history (text you copied; Return pastes it)
-  Ctrl+Cmd+C             Pick a colour on screen (copies #rrggbb)
-  Ctrl+Shift+Cmd+Space   Themes (pick one in Spotlight)
-  Ctrl+Option+Cmd+Space  Next wallpaper of the theme
-  Cmd+Return             Terminal
-  Shift+Cmd+3 / 4        Screenshot: screen / area (saved to Pictures/Screenshots and the clipboard)
-  Shift+Cmd+5            Screenshot and screen recording toolbar (recordings go to Videos)
-  Ctrl+Cmd+Esc           Stop recording
-  Ctrl+Cmd+Q             Lock screen
-  Shift+Cmd+Q            Log out
+[System]
+spotlight | SUPER + Space | Spotlight
+files | SUPER + ALT + Space | Files
+emoji | SUPER + CTRL + Space | Emoji & symbols
+clipboard | SUPER + ALT + V | Clipboard history | Return pastes the item
+colorpick | SUPER + CTRL + C | Pick a colour on screen | copies #rrggbb
+themes | SUPER + CTRL + SHIFT + Space | Themes
+wallpaper-next | SUPER + CTRL + ALT + Space | Next wallpaper of the theme
+terminal | SUPER + Return | Terminal
+screenshot-screen | SUPER + SHIFT + 3 | Screenshot of the screen | saved to Pictures/Screenshots and the clipboard
+screenshot-area | SUPER + SHIFT + 4 | Screenshot of an area | saved to Pictures/Screenshots and the clipboard
+capture | SUPER + SHIFT + 5 | Screenshot and recording toolbar | recordings go to Videos
+record-stop | SUPER + CTRL + Escape | Stop recording
+lock | SUPER + CTRL + Q | Lock screen
+logout | SUPER + SHIFT + Q | Log out
 
-AI
-  Shift+Cmd+Space        Ask AI (about the selected text, if any: Explain, Rewrite, Fix, Summarize…)
-  Shift+Cmd+6            Ask AI about an area of the screen
-  Ctrl+Cmd+D             Dictation: press, speak, press again (typed into the focused app)
-  Ctrl+Cmd+V             Voice command: "open Firefox", "dark mode", "volume 30", "desktop 2"… or ask anything
-  Ctrl+Cmd+A             Coding agent in the focused terminal's folder
-  In a terminal: a (default agent), c (Claude Code), cx (Codex), gem (Gemini), oc (OpenCode),
-                 ask "question", apex-agent undo (revert the last agent session), apex-doctor
+[AI]
+ask | SUPER + SHIFT + Space | Ask AI | about the selected text, if any: Explain, Rewrite, Fix, Summarize…
+ask-screen | SUPER + SHIFT + 6 | Ask AI about an area of the screen
+dictation | SUPER + CTRL + D | Dictation | press, speak, press again; typed into the focused app
+voice | SUPER + CTRL + V | Voice command | "open Firefox", "dark mode", "volume 30"… or ask anything
+agent | SUPER + CTRL + A | Coding agent in the focused terminal's folder
 
-Settings: System Settings (Apex menu), or `apex-settings set KEY VALUE`. Your own Hyprland
-overrides: ~/.config/hypr/hyprland.lua (Apex defaults: /usr/share/apex/hypr/apex.lua).
-Dock apps: right-click an icon > Keep in Dock. Hot corners: System Settings > Desktop & Dock.
+[Accessibility]
+a11y-zoom-in | SUPER + ALT + equal | Zoom in | turn on in Accessibility > Zoom
+a11y-zoom-out | SUPER + ALT + minus | Zoom out | turn on in Accessibility > Zoom
+a11y-zoom-toggle | SUPER + ALT + 8 | Zoom on or off | turn on in Accessibility > Zoom
+
+[Media Keys]
+volume-up | XF86AudioRaiseVolume | Volume up
+volume-down | XF86AudioLowerVolume | Volume down
+mute | XF86AudioMute | Mute
+mic-mute | XF86AudioMicMute | Mute microphone
+brightness-up | XF86MonBrightnessUp | Brightness up
+brightness-down | XF86MonBrightnessDown | Brightness down
+play-pause | XF86AudioPlay, XF86AudioPause | Play / pause
+media-next | XF86AudioNext | Next track
+media-prev | XF86AudioPrev | Previous track

@@ -100,3 +100,55 @@ assert.deepStrictEqual(L.monthGrid(2026, 10, 0).slice(0, 2), [1, 2], "Sunday-fir
 assert.strictEqual(L.monthGrid(2028, 1, 1).filter(Boolean).length, 29, "leap year")
 
 console.log("logic.js: all checks passed")
+
+// ---------------------------------------------------------------- keyboard shortcuts (settings/shortcuts.js)
+const APEX = path.join(__dirname, "../config/includes.chroot/usr/share/apex")
+const K = new Function(fs.readFileSync(path.join(APEX, "settings/shortcuts.js"), "utf8").replace(/^\.pragma library.*$/m, "") +
+    "; return { parse, norm, split, expand, keysOf, isOff, changed, conflict, withKeys, withOff, withReset, fromQt, caps, isMouse }")()
+const cat = K.parse(fs.readFileSync(path.join(APEX, "shortcuts.txt"), "utf8"))
+assert.ok(cat.length > 80)
+assert.ok(cat.every(e => e.id && e.keys && e.name && e.cat), "every row has id, keys, name, category")
+assert.strictEqual(new Set(cat.map(e => e.id)).size, cat.length, "ids are unique")
+// no two defaults share a combo
+for (const e of cat) assert.strictEqual(K.conflict(cat, {}, e.id, e.keys.split(",")[0].trim()), null, e.id + " clashes")
+// every id has an action in apex.lua
+const lua = fs.readFileSync(path.join(APEX, "hypr/apex.lua"), "utf8")
+for (const e of cat) assert.ok(lua.includes(`["${e.id}"] = `) || new RegExp(`[\\s,]${e.id} = `).test(lua), "no action for " + e.id)
+
+assert.strictEqual(K.norm("ctrl + super + c"), K.norm("SUPER + CTRL + C"))
+assert.strictEqual(K.norm("SUPER + SHIFT + Z"), "SUPER + SHIFT + z")
+assert.deepStrictEqual(K.expand("CTRL + #").length, 9)
+assert.deepStrictEqual(K.caps("SUPER + SHIFT + 3"), ["⇧", "⌘", "3"])
+assert.deepStrictEqual(K.caps("SUPER + CTRL + ALT + Space"), ["⌃", "⌥", "⌘", "Space"])
+assert.deepStrictEqual(K.caps("ALT + Left"), ["⌥", "←"])
+assert.deepStrictEqual(K.caps("XF86AudioRaiseVolume"), ["Volume Up"])
+assert.deepStrictEqual(K.caps("XF86KbdLightOnOff"), ["Kbd Light On Off"])
+assert.ok(K.isMouse(cat.find(e => e.id === "move-window")))
+
+// recording: Qt key codes and modifiers -> Hyprland combos
+const META = 0x10000000, SHIFT = 0x02000000, CTRL = 0x04000000, ALT = 0x08000000
+assert.strictEqual(K.fromQt(0x4b, META), "SUPER + K")
+assert.strictEqual(K.fromQt(0x21, META | SHIFT), "SUPER + SHIFT + 1", "Shift+1 arrives as !")
+assert.strictEqual(K.fromQt(0x01000012, ALT | CTRL), "CTRL + ALT + Left")
+assert.strictEqual(K.fromQt(0x20, META), "SUPER + Space")
+assert.strictEqual(K.fromQt(0x01000031, 0), "F2")
+assert.strictEqual(K.fromQt(0x5b, META), "SUPER + bracketleft")
+assert.strictEqual(K.fromQt(0x01000022, META), "", "a modifier on its own")
+
+// user changes: stored as differences, conflicts found across "#" and multi-key rows
+let mine = K.withKeys(cat, {}, "copy", "SUPER + K")
+assert.deepStrictEqual(mine, { copy: { keys: "SUPER + K" } })
+assert.ok(K.changed(cat.find(e => e.id === "copy"), mine))
+assert.strictEqual(K.conflict(cat, mine, "paste", "SUPER + K").entry.id, "copy")
+assert.strictEqual(K.conflict(cat, mine, "paste", "SUPER + C"), null, "Copy moved off Cmd+C")
+assert.strictEqual(K.conflict(cat, {}, "spotlight", "CTRL + 4").entry.id, "desktop-go")
+assert.strictEqual(K.conflict(cat, {}, "spotlight", "F3").entry.id, "mission-control")
+assert.strictEqual(K.conflict(cat, {}, "files", "CTRL + #").entry.id, "desktop-go")
+assert.deepStrictEqual(K.withKeys(cat, mine, "copy", "super + c"), {}, "back to the default drops the entry")
+mine = K.withOff({}, "lock", true)
+assert.ok(K.isOff(cat.find(e => e.id === "lock"), mine))
+assert.strictEqual(K.conflict(cat, mine, "spotlight", "SUPER + CTRL + Q"), null, "a turned-off shortcut doesn't clash")
+assert.deepStrictEqual(K.withOff(mine, "lock", false), {})
+assert.deepStrictEqual(K.withReset({ copy: { keys: "", off: true } }, "copy"), {})
+
+console.log("shortcuts.js: all checks passed")

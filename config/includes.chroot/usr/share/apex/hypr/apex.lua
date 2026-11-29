@@ -4,7 +4,8 @@
 -- Window model: windows float like macOS. "Tile This Desktop" (Ctrl+Cmd+T, the
 -- Window menu, or Control Center) switches one desktop to tiling.
 -- Keys: Super acts as Cmd. Cmd+letter is sent to apps as Ctrl+letter (Ctrl+Shift
--- in terminals), so Cmd+C/V/Z/S/T/W behave as on a Mac. See shortcuts.txt.
+-- in terminals), so Cmd+C/V/Z/S/T/W behave as on a Mac. All shortcuts: ../shortcuts.txt
+-- (changed in System Settings > Keyboard).
 
 local SHARE = "/usr/share/apex"
 local IPC = "qs ipc -p " .. SHARE .. "/shell call "
@@ -366,7 +367,6 @@ local function switcher(cmd)
 	hl.exec_cmd(IPC .. "switcher " .. cmd)
 end
 apex.switcher = switcher
-local function or_switcher(cmd, fn) return function() if apex.switching then switcher(cmd) else fn() end end end
 
 -- Cmd shortcuts: send Ctrl+key to the app (Ctrl+Shift+key in terminals).
 local TERMINALS = { kitty = true, foot = true, Alacritty = true, ["com.mitchellh.ghostty"] = true, ["org.gnome.Console"] = true, ["org.gnome.Ptyxis"] = true }
@@ -395,80 +395,12 @@ function apex.close()
 end
 
 ------------------------------------------------------------------- key bindings
+-- Every shortcut is listed in shortcuts.txt (id | keys | name); System Settings > Keyboard changes them
+-- (settings.json "shortcuts": { id = { keys = "SUPER + K", off = true } }). ACTIONS says what each id does.
 local CMD = "SUPER"
 local function bind(keys, fn, opts) hl.bind(keys, fn, opts) end
 
--- Cmd+letter -> app shortcut.
-for _, k in ipairs({ "A", "B", "C", "D", "E", "F", "G", "I", "K", "L", "N", "O", "P", "R", "S", "T", "U", "V", "X", "Y", "Z" }) do
-	bind(CMD .. " + " .. k, function() apex.cmd(k) end)
-	bind(CMD .. " + SHIFT + " .. k, function() apex.cmd(k, true) end)
-end
-for i = 1, 9 do bind(CMD .. " + " .. i, function() apex.cmd(tostring(i)) end) end -- Cmd+1..9: tabs
-bind(CMD .. " + equal", function() apex.cmd("equal") end)
-bind(CMD .. " + minus", function() apex.cmd("minus") end)
-bind(CMD .. " + 0", function() apex.cmd("0") end)
-bind(CMD .. " + bracketleft", function() apex.key("ALT", "Left") end) -- back
-bind(CMD .. " + bracketright", function() apex.key("ALT", "Right") end) -- forward
-
--- Mac text navigation.
-bind(CMD .. " + Left", or_switcher("prev", function() apex.key("", "Home") end))
-bind(CMD .. " + Right", or_switcher("next", function() apex.key("", "End") end))
-bind(CMD .. " + Up", function() apex.key("CTRL", "Home") end)
-bind(CMD .. " + Down", function() apex.key("CTRL", "End") end)
-bind(CMD .. " + SHIFT + Left", function() apex.key("SHIFT", "Home") end)
-bind(CMD .. " + SHIFT + Right", function() apex.key("SHIFT", "End") end)
-bind(CMD .. " + BackSpace", function() apex.key("SHIFT", "Home") apex.key("", "BackSpace") end)
-bind("ALT + Left", function() apex.key("CTRL", "Left") end, { repeating = true })
-bind("ALT + Right", function() apex.key("CTRL", "Right") end, { repeating = true })
-bind("ALT + SHIFT + Left", function() apex.key("CTRL SHIFT", "Left") end, { repeating = true })
-bind("ALT + SHIFT + Right", function() apex.key("CTRL SHIFT", "Right") end, { repeating = true })
-bind("ALT + BackSpace", function() apex.key("CTRL", "BackSpace") end, { repeating = true })
-
--- Apps and windows.
-bind(CMD .. " + Q", or_switcher("quit", function() apex.quit_app() end))
-bind(CMD .. " + W", function() apex.close() end)
-bind(CMD .. " + M", function() apex.minimize() end)
-bind(CMD .. " + H", or_switcher("hide", function() apex.hide_app() end))
-bind(CMD .. " + Tab", function() switcher("next") end, { repeating = true })
-bind(CMD .. " + SHIFT + Tab", function() switcher("prev") end, { repeating = true })
-bind(CMD .. " + Escape", function() switcher("cancel") end)
--- transparent: Hyprland otherwise skips a release bind when another key (Tab) was pressed meanwhile.
-bind(CMD .. " + Super_L", function() switcher("commit") end, { release = true, transparent = true })
-bind(CMD .. " + Super_R", function() switcher("commit") end, { release = true, transparent = true })
-bind(CMD .. " + grave", function() apex.cycle_app() end)
-bind(CMD .. " + CTRL + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
-bind(CMD .. " + CTRL + T", function() apex.toggle_tiling() end)
-bind(CMD .. " + ALT + Escape", hl.dsp.window.kill())
-bind(CMD .. " + Return", hl.dsp.exec_cmd(TERMINAL))
-bind(CMD .. " + ALT + Space", hl.dsp.exec_cmd(FILES))
-
--- Window snapping (floating) / moving (tiled), and focus in tiled desktops.
-bind(CMD .. " + ALT + Left", function() apex.snap("left") end)
-bind(CMD .. " + ALT + Right", function() apex.snap("right") end)
-bind(CMD .. " + ALT + Up", function() apex.snap("up") end)
-bind(CMD .. " + ALT + Down", function() apex.snap("down") end)
--- Window layouts: quarters ⌥⌘U/I/J/K, thirds ⌥⌘D/F/G, two thirds ⌥⌘E/T, fill the screen ⌥⌘Return.
-for k, where in pairs({ U = "tl", I = "tr", J = "bl", K = "br", D = "l3", F = "c3", G = "r3", E = "l23", T = "r23", Return = "fill" }) do
-	bind(CMD .. " + ALT + " .. k, function() apex.snap(where) end)
-end
-bind(CMD .. " + ALT + SHIFT + Left", hl.dsp.focus({ direction = "left" }))
-bind(CMD .. " + ALT + SHIFT + Right", hl.dsp.focus({ direction = "right" }))
-bind(CMD .. " + ALT + SHIFT + Up", hl.dsp.focus({ direction = "up" }))
-bind(CMD .. " + ALT + SHIFT + Down", hl.dsp.focus({ direction = "down" }))
-
--- Shell.
-bind(CMD .. " + Space", hl.dsp.exec_cmd(IPC .. "spotlight toggle"))
-bind(CMD .. " + CTRL + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight search theme"))   -- theme picker
-bind(CMD .. " + CTRL + ALT + Space", hl.dsp.exec_cmd("apex-theme wallpaper next"))        -- theme's next wallpaper
-bind("CTRL + Up", hl.dsp.exec_cmd(IPC .. "mission toggle"))
-bind("F3", hl.dsp.exec_cmd(IPC .. "mission toggle"))
-bind("XF86LaunchA", hl.dsp.exec_cmd(IPC .. "mission toggle"))
-bind("F4", hl.dsp.exec_cmd(IPC .. "launchpad toggle"))
-bind("XF86LaunchB", hl.dsp.exec_cmd(IPC .. "launchpad toggle"))
-bind(CMD .. " + CTRL + Space", hl.dsp.exec_cmd(IPC .. "spotlight emoji"))       -- emoji & symbols
-bind(CMD .. " + ALT + V", hl.dsp.exec_cmd(IPC .. "spotlight clipboard"))        -- clipboard history
-bind(CMD .. " + CTRL + C", hl.dsp.exec_cmd("apex-colorpick"))                  -- pick a colour on screen
--- Accessibility > Zoom keyboard shortcuts: ⌥⌘= / ⌥⌘- zoom in and out, ⌥⌘8 turns zoom on or off.
+-- Accessibility > Zoom keyboard shortcuts (⌥⌘= / ⌥⌘- zoom in and out, ⌥⌘8 turns zoom on or off).
 apex.zoomf = nil
 function apex.zoom(step)
 	local z = apex.zoomf or math.max(1, tonumber(prefs.zoom) or 1)
@@ -476,53 +408,214 @@ function apex.zoom(step)
 	apex.zoomf = z
 	hl.config({ cursor = { zoom_factor = z } })
 end
-if prefs.zoomKeys == true then
-	bind(CMD .. " + ALT + equal", function() apex.zoom(0.5) end, { repeating = true })
-	bind(CMD .. " + ALT + minus", function() apex.zoom(-0.5) end, { repeating = true })
-	bind(CMD .. " + ALT + 8", function() apex.zoom(0) end)
+
+local function send(k, shift) return function() apex.cmd(k, shift) end end
+local function key(mods, k) return function() apex.key(mods, k) end end
+local function snap(where) return function() apex.snap(where) end end
+local function sh(cmd) return function() hl.exec_cmd(cmd) end end
+local function dsp(f, arg) return function() hl.dispatch(f(arg)) end end
+
+local ACTIONS = {
+	copy = send("C"), paste = send("V"), cut = send("X"), undo = send("Z"), redo = send("Z", true),
+	["select-all"] = send("A"), find = send("F"), save = send("S"), open = send("O"), print = send("P"),
+	["new-window"] = send("N"), ["new-tab"] = send("T"),
+	close = function() apex.close() end,
+	quit = function() apex.quit_app() end,
+	["switch-tab"] = function(i) apex.cmd(tostring(i)) end,
+	back = key("ALT", "Left"), forward = key("ALT", "Right"),
+	["zoom-in"] = send("equal"), ["zoom-out"] = send("minus"), ["zoom-reset"] = send("0"),
+	["line-start"] = key("", "Home"), ["line-end"] = key("", "End"),
+	["select-line-start"] = key("SHIFT", "Home"), ["select-line-end"] = key("SHIFT", "End"),
+	["doc-start"] = key("CTRL", "Home"), ["doc-end"] = key("CTRL", "End"),
+	["delete-line"] = function() apex.key("SHIFT", "Home") apex.key("", "BackSpace") end,
+	["word-prev"] = key("CTRL", "Left"), ["word-next"] = key("CTRL", "Right"),
+	["select-word-prev"] = key("CTRL SHIFT", "Left"), ["select-word-next"] = key("CTRL SHIFT", "Right"),
+	["delete-word"] = key("CTRL", "BackSpace"),
+
+	switcher = function() switcher("next") end,
+	["switcher-back"] = function() switcher("prev") end,
+	["next-window"] = function() apex.cycle_app() end,
+	minimize = function() apex.minimize() end,
+	hide = function() apex.hide_app() end,
+	fullscreen = dsp(hl.dsp.window.fullscreen, { mode = "fullscreen", action = "toggle" }),
+	["force-quit"] = dsp(hl.dsp.window.kill),
+	["tile-left"] = snap("left"), ["tile-right"] = snap("right"), maximize = snap("up"), center = snap("down"),
+	fill = snap("fill"), ["tile-tl"] = snap("tl"), ["tile-tr"] = snap("tr"), ["tile-bl"] = snap("bl"), ["tile-br"] = snap("br"),
+	["third-left"] = snap("l3"), ["third-center"] = snap("c3"), ["third-right"] = snap("r3"),
+	["two-thirds-left"] = snap("l23"), ["two-thirds-right"] = snap("r23"),
+	["toggle-tiling"] = function() apex.toggle_tiling() end,
+	["focus-left"] = dsp(hl.dsp.focus, { direction = "left" }), ["focus-right"] = dsp(hl.dsp.focus, { direction = "right" }),
+	["focus-up"] = dsp(hl.dsp.focus, { direction = "up" }), ["focus-down"] = dsp(hl.dsp.focus, { direction = "down" }),
+
+	["mission-control"] = sh(IPC .. "mission toggle"),
+	launchpad = sh(IPC .. "launchpad toggle"),
+	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "e-1" }),
+	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "e+1" }),
+	["desktop-go"] = function(i) hl.dispatch(hl.dsp.focus({ workspace = i })) end,
+	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = i })) end,
+
+	spotlight = sh(IPC .. "spotlight toggle"),
+	files = sh(FILES),
+	emoji = sh(IPC .. "spotlight emoji"),
+	clipboard = sh(IPC .. "spotlight clipboard"),
+	colorpick = sh("apex-colorpick"),
+	themes = sh(IPC .. "spotlight search theme"),
+	["wallpaper-next"] = sh("apex-theme wallpaper next"),
+	terminal = sh(TERMINAL),
+	["screenshot-screen"] = sh("apex-screenshot screen"),
+	["screenshot-area"] = sh("apex-screenshot area"),
+	capture = sh(IPC .. "capture toggle"),
+	["record-stop"] = sh("apex-record stop"),
+	lock = sh(LOCK),
+	logout = sh(IPC .. "session logout"),
+
+	ask = sh(IPC .. "spotlight ask"),
+	["ask-screen"] = sh("apex-screenshot ask"),
+	dictation = sh("apex-dictate"),
+	voice = sh("apex-dictate --command"),
+	agent = sh("apex-agent --here"),
+
+	["a11y-zoom-in"] = function() apex.zoom(0.5) end,
+	["a11y-zoom-out"] = function() apex.zoom(-0.5) end,
+	["a11y-zoom-toggle"] = function() apex.zoom(0) end,
+
+	-- the shell shows the volume/brightness HUD
+	["volume-up"] = sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
+	["volume-down"] = sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+	mute = sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+	["mic-mute"] = sh("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+	["brightness-up"] = sh("brightnessctl -e4 -n2 set 5%+ && " .. IPC .. "osd brightness"),
+	["brightness-down"] = sh("brightnessctl -e4 -n2 set 5%- && " .. IPC .. "osd brightness"),
+	["play-pause"] = sh("playerctl play-pause"),
+	["media-next"] = sh("playerctl next"),
+	["media-prev"] = sh("playerctl previous"),
+}
+-- Mouse bindings take the dispatcher itself.
+local MOUSE = { ["move-window"] = hl.dsp.window.drag, ["resize-window"] = hl.dsp.window.resize }
+local REPEAT, LOCKED = { repeating = true }, { locked = true, repeating = true }
+local OPTS = {
+	["word-prev"] = REPEAT, ["word-next"] = REPEAT, ["select-word-prev"] = REPEAT, ["select-word-next"] = REPEAT,
+	["delete-word"] = REPEAT, switcher = REPEAT, ["switcher-back"] = REPEAT,
+	["a11y-zoom-in"] = REPEAT, ["a11y-zoom-out"] = REPEAT,
+	["volume-up"] = LOCKED, ["volume-down"] = LOCKED, mute = LOCKED, ["mic-mute"] = LOCKED,
+	["brightness-up"] = LOCKED, ["brightness-down"] = LOCKED,
+	["play-pause"] = { locked = true }, ["media-next"] = { locked = true }, ["media-prev"] = { locked = true },
+}
+local ZOOM_KEYS = { ["a11y-zoom-in"] = true, ["a11y-zoom-out"] = true, ["a11y-zoom-toggle"] = true }
+
+-- "ctrl + super + c" and "SUPER + CTRL + C" are the same combo (same rule as settings/shortcuts.js).
+local MOD_ORDER = { SUPER = 1, CTRL = 2, ALT = 3, SHIFT = 4 }
+local function norm(combo)
+	local mods, k = {}, ""
+	for raw in combo:gmatch("[^+]+") do
+		local part = raw:match("^%s*(.-)%s*$")
+		local u = part:upper()
+		if u == "CONTROL" then u = "CTRL" end
+		if MOD_ORDER[u] then mods[#mods + 1] = u elseif part ~= "" then k = part:lower() end
+	end
+	table.sort(mods, function(a, b) return MOD_ORDER[a] < MOD_ORDER[b] end)
+	mods[#mods + 1] = k
+	return table.concat(mods, " + ")
 end
 
--- Desktops (Spaces): Ctrl+arrows and Ctrl+number, like macOS.
-bind("CTRL + Left", hl.dsp.focus({ workspace = "e-1" }))
-bind("CTRL + Right", hl.dsp.focus({ workspace = "e+1" }))
-for i = 1, 9 do
-	bind("CTRL + " .. i, hl.dsp.focus({ workspace = i }))
-	bind("CTRL + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
+local catalog = {}
+do
+	local f = io.open(SHARE .. "/shortcuts.txt")
+	if f then
+		for line in f:lines() do
+			if not line:match("^%s*#") and line:find("|", 1, true) then
+				local p = {}
+				for x in (line .. "|"):gmatch("(.-)|") do p[#p + 1] = x:match("^%s*(.-)%s*$") end
+				catalog[#catalog + 1] = { id = p[1], keys = p[2] }
+			end
+		end
+		f:close()
+	end
+end
+local mine = type(prefs.shortcuts) == "table" and prefs.shortcuts or {}
+local function keys_of(s)
+	local o = type(mine[s.id]) == "table" and mine[s.id] or {}
+	if o.off == true then return "" end
+	return type(o.keys) == "string" and o.keys or s.keys
 end
 
--- Session.
-bind(CMD .. " + CTRL + Q", hl.dsp.exec_cmd(LOCK))
-bind(CMD .. " + SHIFT + Q", hl.dsp.exec_cmd(IPC .. "session logout"))
+-- The app switcher's first key (SUPER for Cmd+Tab) is held while it's open: releasing it switches,
+-- and while it's held Q/H/arrows/Esc act on the switcher instead of their usual shortcut.
+local HELD = { SUPER = { "Super_L", "Super_R" }, ALT = { "Alt_L", "Alt_R" }, CTRL = { "Control_L", "Control_R" } }
+local SW = ""
+for _, s in ipairs(catalog) do
+	if s.id == "switcher" then SW = (keys_of(s):match("^%s*(%a+)%s*%+") or ""):upper() end
+end
+local IN_SWITCHER = { Q = "quit", H = "hide", Left = "prev", Right = "next", Escape = "cancel" }
+local SWITCH = {}
+if HELD[SW] then
+	for k, cmd in pairs(IN_SWITCHER) do SWITCH[norm(SW .. " + " .. k)] = cmd end
+end
 
--- Screenshots, saved to ~/Pictures/Screenshots and copied to the clipboard.
-bind(CMD .. " + SHIFT + 3", hl.dsp.exec_cmd("apex-screenshot screen"))
-bind(CMD .. " + SHIFT + 4", hl.dsp.exec_cmd("apex-screenshot area"))
-bind(CMD .. " + SHIFT + 5", hl.dsp.exec_cmd(IPC .. "capture toggle"))   -- screenshot & recording toolbar
-bind(CMD .. " + CTRL + Escape", hl.dsp.exec_cmd("apex-record stop"))
+-- While System Settings records a new shortcut (apex.recording = a deadline), keys Hyprland would
+-- grab are reported to it instead of acting; other keys reach the Settings window as usual.
+local REPORT = "qs ipc -p " .. SHARE .. "/settings call keys pressed "
+local function guarded(combo, fn)
+	local n = norm(combo)
+	return function()
+		if apex.recording and os.time() < apex.recording then
+			hl.exec_cmd(REPORT .. "'" .. combo .. "'")
+		elseif apex.switching and SWITCH[n] then
+			switcher(SWITCH[n])
+		else
+			fn()
+		end
+	end
+end
 
--- AI: Ask (about the selected text, if any), ask about a screenshot, dictation, coding agent here.
-bind(CMD .. " + SHIFT + Space", hl.dsp.exec_cmd(IPC .. "spotlight ask"))
-bind(CMD .. " + SHIFT + 6", hl.dsp.exec_cmd("apex-screenshot ask"))
-bind(CMD .. " + CTRL + D", hl.dsp.exec_cmd("apex-dictate"))
-bind(CMD .. " + CTRL + V", hl.dsp.exec_cmd("apex-dictate --command"))   -- voice command
-bind(CMD .. " + CTRL + A", hl.dsp.exec_cmd("apex-agent --here"))
+local taken = {}
+for _, s in ipairs(catalog) do
+	local act = ACTIONS[s.id] or MOUSE[s.id]
+	if act and not (ZOOM_KEYS[s.id] and prefs.zoomKeys ~= true) then
+		for raw in keys_of(s):gmatch("[^,]+") do
+			local combo = raw:match("^%s*(.-)%s*$")
+			local many = combo:find("#", 1, true)            -- "#" stands for 1…9
+			for i = 1, many and 9 or 1 do
+				local c = many and (combo:gsub("#", tostring(i))) or combo
+				if c ~= "" and not taken[norm(c)] then
+					taken[norm(c)] = true
+					if MOUSE[s.id] then
+						bind(c, MOUSE[s.id](), { mouse = true })
+					else
+						bind(c, guarded(c, function() act(i) end), OPTS[s.id])
+					end
+				end
+			end
+		end
+	end
+end
 
--- Mouse: Cmd+drag moves, Cmd+right-drag resizes.
-bind(CMD .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-bind(CMD .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+-- Switcher keys no shortcut uses, and switching on release of the held key.
+-- transparent: Hyprland otherwise skips a release bind when another key (Tab) was pressed meanwhile.
+if HELD[SW] then
+	for k, cmd in pairs(IN_SWITCHER) do
+		local c = SW .. " + " .. k
+		if not taken[norm(c)] then
+			taken[norm(c)] = true
+			bind(c, guarded(c, function() if apex.switching then switcher(cmd) end end))
+		end
+	end
+	for _, k in ipairs(HELD[SW]) do
+		bind(SW .. " + " .. k, function() switcher("commit") end, { release = true, transparent = true })
+	end
+end
 
--- Media keys (the shell shows the volume/brightness HUD).
-local locked = { locked = true, repeating = true }
-bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), locked)
-bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), locked)
-bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)
-bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked)
-bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+ && " .. IPC .. "osd brightness"), locked)
-bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%- && " .. IPC .. "osd brightness"), locked)
-bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
-bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+-- Every other Cmd+letter goes to the app as Ctrl+letter (Shift+Cmd+letter as Ctrl+Shift+letter).
+-- Letters with a shortcut of their own (Copy…) aren't passed on once that shortcut is moved.
+for _, k in ipairs({ "A", "B", "C", "D", "E", "F", "G", "I", "K", "L", "N", "O", "P", "R", "S", "T", "U", "V", "X", "Y", "Z" }) do
+	for _, shift in ipairs({ false, true }) do
+		local c = CMD .. (shift and " + SHIFT + " or " + ") .. k
+		if not taken[norm(c)] and (shift or not ("ACFNOPSTVXZ"):find(k, 1, true)) then
+			taken[norm(c)] = true
+			bind(c, guarded(c, function() apex.cmd(k, shift) end))
+		end
+	end
+end
 
 -- Trackpad: three fingers sideways switch desktops, up opens Mission Control.
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
