@@ -154,7 +154,8 @@ gamemode
 firefox-esr
 kitty
 ptyxis
-# nautilus: replaced by Apex Files (apex-files)
+# nautilus: replaced by Apex Files (apex-files). Still installed, as Quick Look (gnome-sushi) needs it, but
+# hidden from launchers by the chroot hook (dpkg-divert of its .desktop file).
 gvfs
 gnome-text-editor
 loupe
