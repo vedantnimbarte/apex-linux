@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Opal
+Comment=Install Opal to this computer
+Exec=opal-install
+Icon=system-software-install
+Terminal=false
+Categories=System;
+Keywords=install;installer;setup;

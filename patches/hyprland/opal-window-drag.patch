@@ -1,0 +1,175 @@
+Description: Opal: title-bar dragging and absolute-pointer frames
+ 1. xdg_toplevel.move/resize (GTK header bars, Qt startSystemMove) start the same drag as a
+    mod+mouse bind, ended by releasing the buttons. 0.55.2 ignores these requests, so no
+    client-side title bar could move its window.
+ 2. onMouseWarp sends wl_pointer.frame like onMouseMoved. Without it GTK and Qt don't act on
+    absolute motion (VM mice: Hyper-V, QEMU tablet) until the next button event.
+ 3. A finished move calls opal.drag_end() in the Lua config (edge snapping).
+ 4. Dragging a maximized window restores it with the grabbed point still under the pointer
+    (0.55.2 centres it on the pointer).
+ 5. Title-bar minimize buttons work: Hyprland advertises minimize and reports an app's
+    xdg_toplevel.set_minimized as the "minimized" event the Opal shell already handles.
+ 6. Build fix: start-hyprland and hyprpm accept glaze 8 (trixie-backports dropped glaze 7).
+Author: Opal
+Forwarded: no
+--- a/src/managers/input/InputManager.hpp
++++ b/src/managers/input/InputManager.hpp
+@@ -92,6 +92,7 @@
+     void               onMouseButton(IPointer::SButtonEvent, SP<IPointer>);
+     void               onMouseWheel(IPointer::SAxisEvent, SP<IPointer> pointer = nullptr);
+     void               onPointerFrame();
++    void               beginClientDrag(PHLWINDOW w, eMouseBindMode mode); // Opal: xdg_toplevel.move/resize
+     void               onKeyboardKey(const IKeyboard::SKeyEvent&, SP<IKeyboard>);
+     void               onKeyboardMod(SP<IKeyboard>);
+ 
+@@ -267,6 +268,9 @@
+     // for releasing mouse buttons
+     std::list<uint32_t> m_currentlyHeldButtons;
+ 
++    // Opal: a drag started by a client's move/resize request, ended by releasing the buttons
++    bool m_clientDrag = false;
++
+     // idle inhibitors
+     struct SIdleInhibitor {
+         SP<CIdleInhibitor>  inhibitor;
+--- a/src/managers/input/InputManager.cpp
++++ b/src/managers/input/InputManager.cpp
+@@ -165,6 +165,20 @@
+ 
+     m_lastInputTouch  = false;
+     m_lastInputTablet = false;
++
++    // Opal: like onMouseMoved. Without a frame, GTK and Qt don't act on absolute motion (VM mice)
++    // until the next button event: no hover, and title-bar drags start only after release.
++    g_pSeatManager->sendPointerFrame();
++}
++
++// Opal: xdg_toplevel.move/resize from a client-side title bar (GTK header bars, Qt startSystemMove).
++// Same drag as a mod+mouse bind, held until the buttons are released.
++void CInputManager::beginClientDrag(PHLWINDOW w, eMouseBindMode mode) {
++    if (!w || m_currentlyHeldButtons.empty() || g_layoutManager->dragController()->target())
++        return;
++
++    g_layoutManager->beginDragTarget(w->layoutTarget(), mode);
++    m_clientDrag = g_layoutManager->dragController()->target() != nullptr;
+ }
+ 
+ void CInputManager::simulateMouseMovement() {
+@@ -729,6 +743,11 @@
+         if (std::ranges::find_if(m_currentlyHeldButtons, [&](const auto& other) { return other == e.button; }) == m_currentlyHeldButtons.end())
+             return;
+         std::erase_if(m_currentlyHeldButtons, [&](const auto& other) { return other == e.button; });
++
++        if (m_clientDrag && m_currentlyHeldButtons.empty()) {
++            m_clientDrag = false;
++            CKeybindManager::changeMouseBindMode(MBIND_INVALID);
++        }
+     }
+ 
+     switch (m_clickBehavior) {
+--- a/src/protocols/XDGShell.cpp
++++ b/src/protocols/XDGShell.cpp
+@@ -3,6 +3,8 @@
+ #include <algorithm>
+ #include "../Compositor.hpp"
+ #include "../managers/SeatManager.hpp"
++#include "../managers/input/InputManager.hpp"
++#include "../managers/EventManager.hpp"
+ #include "../managers/ANRManager.hpp"
+ #include "../managers/eventLoop/EventLoopManager.hpp"
+ #include "../helpers/Monitor.hpp"
+@@ -154,6 +156,8 @@
+         *p     = XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN;
+         p      = sc<uint32_t*>(wl_array_add(&arr, sizeof(uint32_t)));
+         *p     = XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE;
++        p      = sc<uint32_t*>(wl_array_add(&arr, sizeof(uint32_t))); // Opal: see setSetMinimized
++        *p     = XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE;
+         m_resource->sendWmCapabilities(&arr);
+         wl_array_release(&arr);
+     }
+@@ -218,12 +222,21 @@
+         m_state.requestsMinimize = true;
+         m_events.stateChanged.emit();
+         m_state.requestsMinimize.reset();
++
++        // Opal: nothing acts on an app's own minimize request (its title-bar button). Report it like
++        // a taskbar's (ForeignToplevelWlr); the Opal shell then moves the window to the Dock.
++        if (const auto PWINDOW = m_window.lock())
++            g_pEventManager->postEvent(SHyprIPCEvent{.event = "minimized", .data = std::format("{:x},1", rc<uintptr_t>(PWINDOW.get()))});
+     });
+ 
+     m_resource->setSetParent([this](CXdgToplevel* r, wl_resource* parentR) {
+         auto newp = parentR ? CXDGToplevelResource::fromResource(parentR) : nullptr;
+         setNewParent(newp);
+     });
++
++    // Opal: client-side title bars and resize edges ask the compositor to move/resize the window.
++    m_resource->setMove([this](CXdgToplevel* r, wl_resource* seat, uint32_t serial) { g_pInputManager->beginClientDrag(m_window.lock(), MBIND_MOVE); });
++    m_resource->setResize([this](CXdgToplevel* r, wl_resource* seat, uint32_t serial, auto edges) { g_pInputManager->beginClientDrag(m_window.lock(), MBIND_RESIZE); });
+ }
+ 
+ void CXDGToplevelResource::setNewParent(SP<CXDGToplevelResource> newParent) {
+--- a/src/layout/supplementary/DragController.cpp
++++ b/src/layout/supplementary/DragController.cpp
+@@ -7,6 +7,8 @@
+ #include "../../desktop/state/FocusState.hpp"
+ #include "../../desktop/view/Group.hpp"
+ #include "../../render/Renderer.hpp"
++#include "../../config/ConfigManager.hpp"
++#include "../../config/lua/ConfigManager.hpp"
+ 
+ using namespace Layout;
+ using namespace Layout::Supplementary;
+@@ -59,8 +61,14 @@
+     m_draggingWindowOriginalFloatSize = DRAGGINGTARGET->lastFloatingSize();
+ 
+     if (WAS_FULLSCREEN && DRAGGINGTARGET->floating() && m_dragThresholdReached) {
++        // Opal: keep the grabbed point under the pointer (the title bar stays in hand), like macOS
++        // and Windows, instead of centring the restored window on it. m_beginDrag* still hold the
++        // maximized box from dragBegin.
+         const auto MOUSECOORDS = g_pInputManager->getMouseCoordsInternal();
+-        DRAGGINGTARGET->setPositionGlobal(CBox{MOUSECOORDS - DRAGGINGTARGET->position().size() / 2.F, DRAGGINGTARGET->position().size()});
++        const auto SIZE        = DRAGGINGTARGET->position().size();
++        const auto FRACX = m_beginDragSizeXY.x > 0 ? std::clamp((m_beginDragXY.x - m_beginDragPositionXY.x) / m_beginDragSizeXY.x, 0.0, 1.0) : 0.5;
++        const auto OFFY  = std::clamp(m_beginDragXY.y - m_beginDragPositionXY.y, 0.0, SIZE.y / 2.0);
++        DRAGGINGTARGET->setPositionGlobal(CBox{MOUSECOORDS - Vector2D{SIZE.x * FRACX, OFFY}, SIZE});
+     } else if (!DRAGGINGTARGET->floating() && m_dragMode == MBIND_MOVE) {
+         Vector2D MINSIZE = DRAGGINGTARGET->minSize().value_or(Vector2D{MIN_WINDOW_SIZE, MIN_WINDOW_SIZE});
+         DRAGGINGTARGET->rememberFloatingSize((DRAGGINGTARGET->position().size() * 0.8489).clamp(MINSIZE, Vector2D{}).floor());
+@@ -217,8 +225,14 @@
+ 
+     Desktop::focusState()->fullWindowFocus(draggingTarget->window(), Desktop::FOCUS_REASON_DESKTOP_STATE_CHANGE);
+ 
++    const bool WAS_MOVE = m_dragMode == MBIND_MOVE;
+     m_wasDraggingWindow = false;
+     m_dragMode          = MBIND_INVALID;
++
++    // Opal: let the Lua config react to a finished move (snap a window dropped on a screen edge).
++    if (WAS_MOVE && Config::mgr()->type() == Config::CONFIG_LUA)
++        if (auto lua = dynamicPointerCast<Config::Lua::CConfigManager>(WP<Config::IConfigManager>(Config::mgr())))
++            (void)lua->eval("if opal and opal.drag_end then opal.drag_end() end");
+ }
+ 
+ void CDragStateController::mouseMove(const Vector2D& mousePos) {
+--- a/start/CMakeLists.txt
++++ b/start/CMakeLists.txt
+@@ -11,7 +11,7 @@
+ 
+ pkg_check_modules(starthyprland_deps REQUIRED IMPORTED_TARGET hyprutils>=0.10.3)
+ 
+-find_package(glaze 7...<8 QUIET)
++find_package(glaze QUIET)
+ if (NOT glaze_FOUND)
+     set(GLAZE_VERSION v7.2.0)
+     message(STATUS "start: glaze dependency not found, retrieving ${GLAZE_VERSION} with FetchContent")
+--- a/hyprpm/CMakeLists.txt
++++ b/hyprpm/CMakeLists.txt
+@@ -11,7 +11,7 @@
+ 
+ pkg_check_modules(hyprpm_deps REQUIRED IMPORTED_TARGET tomlplusplus hyprutils>=0.7.0)
+ 
+-find_package(glaze 7...<8 QUIET)
++find_package(glaze QUIET)
+ if (NOT glaze_FOUND)
+     set(GLAZE_VERSION v7.2.0)
+     message(STATUS "hyprpm: glaze dependency not found, retrieving ${GLAZE_VERSION} with FetchContent")

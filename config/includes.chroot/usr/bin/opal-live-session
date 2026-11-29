@@ -1,0 +1,7 @@
+#!/bin/sh
+# Live USB session (started by greetd): the full-screen installer first; "Try Opal" continues to
+# the desktop, where the dock's "Install Opal" can reopen the installer.
+if [ ! -e "$XDG_RUNTIME_DIR/opal-try" ]; then
+	Hyprland -c /usr/share/opal/installer/hyprland.lua >/dev/null 2>&1
+fi
+exec systemd-cat -t hyprland start-hyprland

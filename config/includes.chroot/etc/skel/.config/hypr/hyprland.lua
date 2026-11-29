@@ -1,6 +1,6 @@
--- Your Hyprland config. Apex's defaults load first; anything below overrides them.
--- Apex defaults: /usr/share/apex/hypr/apex.lua   Reference: https://wiki.hypr.land
-dofile("/usr/share/apex/hypr/apex.lua")
+-- Your Hyprland config. Opal's defaults load first; anything below overrides them.
+-- Opal defaults: /usr/share/opal/hypr/opal.lua   Reference: https://wiki.hypr.land
+dofile("/usr/share/opal/hypr/opal.lua")
 
 -- Examples:
 -- hl.monitor({ output = "DP-1", mode = "2560x1440@165", position = "0x0", scale = 1 })

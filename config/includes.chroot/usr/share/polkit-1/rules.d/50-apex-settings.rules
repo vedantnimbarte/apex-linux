@@ -1,7 +1,0 @@
-// Apex System Settings: an administrator can see the firewall state without typing a password.
-polkit.addRule(function (action, subject) {
-    if (action.id == "org.apex.settings" && subject.local && subject.active && subject.isInGroup("sudo") &&
-        action.lookup("command_line") == "/usr/lib/apex/settings-root fw-status")
-        return polkit.Result.YES;
-    return polkit.Result.NOT_HANDLED;
-});

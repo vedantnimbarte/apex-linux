@@ -1,0 +1,971 @@
+#!/usr/bin/python3
+"""opal-files: Files, Opal's file manager.
+  opal-files [PATH|URI...]   open a Files window at each PATH (a file opens its folder with the file selected);
+                             without PATH, the home folder. trash:/// opens the Trash.
+  opal-files serve           the app's helper: one JSON request per line on stdin, one JSON reply or event
+                             per line on stdout. Runs until stdin closes.
+  opal-files dbus            "Show in Folder" for other apps (org.freedesktop.FileManager1), started by D-Bus.
+Listing, the Trash, volumes and "Open With" go through GIO (gvfs); copying, moving and archives are plain Python,
+with progress. Nothing is ever overwritten: a name that's taken gets " 2", " 3"… ("Keep Both")."""
+import errno
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+from urllib.parse import unquote, urlparse
+
+APP = "/usr/share/opal/files"
+HOME = os.path.expanduser("~")
+TRASH = "trash:///"
+CHUNK = 1 << 20
+ARCHIVES = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
+
+Gio = GLib = None
+
+
+def gi():
+    """GIO, loaded on first use (the tests run without it)."""
+    global Gio, GLib
+    if Gio is None:
+        import gi as _gi
+        _gi.require_version("Gio", "2.0")
+        from gi.repository import Gio as _Gio, GLib as _GLib
+        Gio, GLib = _Gio, _GLib
+    return Gio
+
+
+# ---------------------------------------------------------------- names
+
+def natural(name):
+    """Sort key: "File 2" before "File 10", case-insensitive."""
+    return [int(p) if p.isdigit() else p.casefold() for p in re.split(r"(\d+)", name)]
+
+
+def split_ext(name):
+    """("photo", ".jpg"), ("backup", ".tar.gz"), (".bashrc", ""), ("folder", "")."""
+    low = name.lower()
+    for ext in (".tar.gz", ".tar.bz2", ".tar.xz"):
+        if low.endswith(ext) and len(name) > len(ext):
+            return name[:-len(ext)], name[-len(ext):]
+    stem, ext = os.path.splitext(name)
+    return (stem, ext) if stem else (name, "")
+
+
+def unique_name(folder, name, is_dir=False, suffix=""):
+    """A name in FOLDER that isn't taken: NAME, else "stem 2.ext", "stem 3.ext"…; SUFFIX (" copy") comes first."""
+    stem, ext = (name, "") if is_dir else split_ext(name)
+    stem += suffix
+    cand = stem + ext
+    n = 2
+    while os.path.lexists(os.path.join(folder, cand)):
+        cand = f"{stem} {n}{ext}"
+        n += 1
+    return cand
+
+
+def valid_name(name):
+    """Why NAME can't be a file name, or ""."""
+    if not name.strip():
+        return "A name can't be empty."
+    if "/" in name:
+        return "A name can't contain “/”."
+    if name in (".", ".."):
+        return "That name is reserved."
+    if len(name.encode()) > 255:
+        return "That name is too long."
+    return ""
+
+
+def inside(path, folder):
+    """True when PATH is FOLDER or somewhere in it."""
+    path, folder = os.path.realpath(path), os.path.realpath(folder)
+    return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
+def to_path(arg, cwd=None):
+    """A command-line argument (path, ~, file:// URI, trash:///) as a path or trash:///."""
+    if arg.startswith("trash:"):
+        return TRASH
+    if arg.startswith("file://"):
+        arg = unquote(urlparse(arg).path)
+    arg = os.path.expanduser(arg)
+    return os.path.normpath(os.path.join(cwd or os.getcwd(), arg))
+
+
+def oserror(e, name=""):
+    """An OSError as a sentence."""
+    what = f"“{name}”" if name else "it"
+    return {
+        errno.EACCES: f"You don't have permission to change {what}.",
+        errno.EPERM: f"You don't have permission to change {what}.",
+        errno.ENOSPC: "There isn't enough space on the disk.",
+        errno.EDQUOT: "There isn't enough space on the disk.",
+        errno.ENOENT: f"{what[0].upper() + what[1:]} doesn't exist any more.",
+        errno.EEXIST: f"{what[0].upper() + what[1:]} already exists.",
+        errno.EROFS: "The disk is read-only.",
+        errno.ENOTEMPTY: f"{what[0].upper() + what[1:]} isn't empty.",
+        errno.EXDEV: "It can't be moved to another disk this way.",
+    }.get(e.errno, e.strerror or str(e))
+
+
+# ---------------------------------------------------------------- listing
+
+_kinds = {}
+
+
+def kind(name, is_dir):
+    """(content type, description, icon names) for a file name, guessed from the name only (fast)."""
+    if is_dir:
+        return "inode/directory", "Folder", ["folder"]
+    try:
+        g = gi()
+    except Exception:            # no GIO: still list the folder
+        return "application/octet-stream", "Document", ["text-x-generic"]
+    ct, _ = g.content_type_guess(name, None)
+    if ct not in _kinds:
+        icon = g.content_type_get_icon(ct)
+        names = list(icon.get_names()) if hasattr(icon, "get_names") else []
+        _kinds[ct] = (g.content_type_get_description(ct) or "Document", names + ["text-x-generic"])
+    desc, icons = _kinds[ct]
+    return ct, desc, icons
+
+
+def uri_of(path):
+    try:
+        return gi().File.new_for_path(path).get_uri()
+    except Exception:
+        return "file://" + path
+
+
+def thumbnail(path):
+    """An existing freedesktop thumbnail of PATH (made by Files, Loupe, Firefox…), or ""."""
+    md5 = hashlib.md5(uri_of(path).encode()).hexdigest()
+    base = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "thumbnails")
+    for size in ("large", "normal"):
+        t = os.path.join(base, size, md5 + ".png")
+        if os.path.exists(t):
+            return t
+    return ""
+
+
+def entry(path, name=None, hidden_names=()):
+    name = name or os.path.basename(path) or path
+    try:
+        st = os.stat(path)
+    except OSError:
+        st = os.lstat(path)       # a broken link
+    is_dir = stat.S_ISDIR(st.st_mode)
+    ct, desc, icons = kind(name, is_dir)
+    e = {"name": name, "path": path, "dir": is_dir, "size": 0 if is_dir else st.st_size, "mtime": int(st.st_mtime),
+         "type": ct, "kind": desc, "icons": icons, "link": os.path.islink(path),
+         "hidden": name.startswith(".") or name.endswith("~") or name in hidden_names,
+         "image": ct.startswith("image/") and ct != "image/x-xcf", "thumb": ""}
+    if not is_dir and not e["image"] and ct.split("/")[0] in ("video", "application") and st.st_size:
+        e["thumb"] = thumbnail(path)
+    return e
+
+
+SORTS = {"name": lambda e: natural(e["name"]), "date": lambda e: e["mtime"], "size": lambda e: e["size"],
+         "kind": lambda e: (e["kind"].casefold(), natural(e["name"]))}
+
+
+def sort_entries(entries, by="name", desc=False):
+    """Folders first, then files; each by BY (name, date, size, kind)."""
+    key = SORTS.get(by, SORTS["name"])
+    dirs = sorted((e for e in entries if e["dir"]), key=key, reverse=desc)
+    files = sorted((e for e in entries if not e["dir"]), key=key, reverse=desc)
+    return dirs + files
+
+
+def list_dir(path, hidden=False, by="name", desc=False):
+    if path == TRASH:
+        entries = list_trash()
+    else:
+        try:
+            with open(os.path.join(path, ".hidden"), encoding="utf-8") as f:
+                hidden_names = set(f.read().split("\n"))
+        except OSError:
+            hidden_names = set()
+        entries = []
+        with os.scandir(path) as it:
+            for d in it:
+                try:
+                    entries.append(entry(d.path, d.name, hidden_names))
+                except OSError:
+                    pass
+        if not hidden:
+            entries = [e for e in entries if not e["hidden"]]
+    try:
+        s = os.statvfs(HOME if path == TRASH else path)
+        free = s.f_bavail * s.f_frsize
+    except OSError:
+        free = 0
+    return {"path": path, "entries": sort_entries(entries, by, desc), "free": free,
+            "writable": path != TRASH and os.access(path, os.W_OK), "git": git_state(path)}
+
+
+def git_state(path):
+    """{"branch", "changed"} when PATH is in a Git repository (shown at the bottom of the window), else None.
+    Not for the Trash or network places (slow), and given up after 2 seconds on a huge repository."""
+    if path == TRASH or "/gvfs/" in path or not shutil.which("git"):
+        return None
+    d = path
+    while not os.path.exists(os.path.join(d, ".git")):
+        if d == os.path.dirname(d):
+            return None
+        d = os.path.dirname(d)
+    try:
+        out = subprocess.run(["git", "-C", path, "--no-optional-locks", "status", "--porcelain=v1", "--branch"],
+                             capture_output=True, text=True, timeout=2).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if not out or not out[0].startswith("## "):
+        return None
+    head = out[0][3:]
+    branch = head.split("...")[0].replace("No commits yet on ", "")
+    if branch.startswith("HEAD"):
+        branch = "detached"
+    return {"branch": branch, "changed": len(out) - 1}
+
+
+def list_trash():
+    g = gi()
+    attrs = "standard::name,standard::display-name,standard::type,standard::size,standard::content-type," \
+            "standard::target-uri,trash::orig-path,trash::deletion-date"
+    out = []
+    for info in g.File.new_for_uri(TRASH).enumerate_children(attrs, g.FileQueryInfoFlags.NONE, None):
+        is_dir = info.get_file_type() == g.FileType.DIRECTORY
+        name = info.get_display_name()
+        ct, desc, icons = kind(name, is_dir)
+        deleted = info.get_deletion_date()
+        out.append({"name": name, "path": TRASH + info.get_name(), "dir": is_dir, "size": 0 if is_dir else info.get_size(),
+                    "mtime": int(deleted.to_unix()) if deleted else 0, "type": ct, "kind": desc, "icons": icons,
+                    "link": False, "hidden": False, "image": False, "thumb": "",
+                    "orig": info.get_attribute_byte_string("trash::orig-path") or "",
+                    "real": unquote(urlparse(info.get_attribute_string("standard::target-uri") or "").path)})
+    return out
+
+
+def search(folder, query, gen, limit=500, seconds=4):
+    """Files and folders under FOLDER whose name contains QUERY (not in hidden folders). Stops when a newer
+    search starts (gen() changes), after LIMIT results or after SECONDS."""
+    q = query.casefold()
+    mine, out, end = gen(), [], time.monotonic() + seconds
+    for top, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for n in dirs + files:
+            if q in n.casefold() and not n.startswith("."):
+                try:
+                    out.append(entry(os.path.join(top, n), n))
+                except OSError:
+                    pass
+        if len(out) >= limit or time.monotonic() > end or gen() != mine:
+            break
+    return sort_entries(out[:limit])
+
+
+def tree_size(path):
+    """(bytes in regular files, items) under PATH, or of PATH itself; links aren't followed."""
+    if not os.path.isdir(path) or os.path.islink(path):
+        return (os.lstat(path).st_size if os.path.isfile(path) and not os.path.islink(path) else 0), 1
+    total = count = 0
+    for top, dirs, files in os.walk(path):
+        count += len(dirs) + len(files)
+        for n in files:
+            try:
+                st = os.lstat(os.path.join(top, n))
+                total += st.st_size if stat.S_ISREG(st.st_mode) else 0
+            except OSError:
+                pass
+    return total, count
+
+
+# ---------------------------------------------------------------- copying, moving, archives
+
+class Cancelled(Exception):
+    pass
+
+
+class Job:
+    """A copy, move, compress or extract running in a thread, reporting progress through emit()."""
+
+    def __init__(self, jid, op, emit=lambda m: None):
+        self.id, self.op, self.emit = jid, op, emit
+        self.done = self.total = 0
+        self.name = ""
+        self.cancelled = False
+        self.last = 0.0
+        self.made = []
+
+    def tick(self, n=0, name=None, force=False):
+        if self.cancelled:
+            raise Cancelled()
+        self.done += n
+        if name is not None:
+            self.name = name
+        now = time.monotonic()
+        if force or now - self.last > 0.15:
+            self.last = now
+            self.emit({"event": "job", "job": self.id, "op": self.op, "done": self.done, "total": self.total, "name": self.name})
+
+    # -- files
+    def copy_file(self, src, dst):
+        with open(src, "rb") as f, open(dst, "xb") as g:
+            try:
+                while True:
+                    b = f.read(CHUNK)
+                    if not b:
+                        break
+                    g.write(b)
+                    self.tick(len(b))
+            except BaseException:
+                g.close()
+                os.unlink(dst)          # no half-copied files left behind
+                raise
+        shutil.copystat(src, dst)
+
+    def copy_tree(self, src, dst):
+        """Copy SRC (a file, link or folder) to the new name DST."""
+        self.tick(0, os.path.basename(src))
+        if os.path.islink(src):
+            os.symlink(os.readlink(src), dst)
+        elif os.path.isdir(src):
+            os.mkdir(dst)
+            for d in os.scandir(src):
+                self.copy_tree(d.path, os.path.join(dst, d.name))
+            shutil.copystat(src, dst)
+        elif os.path.isfile(src):
+            self.copy_file(src, dst)
+        # sockets, devices and pipes are skipped
+
+    def transfer(self, paths, dest, move=None):
+        """Copy (or move) PATHS into the folder DEST. MOVE None: move within a disk, copy to another one. An item dropped on its own folder is copied as "name copy" (or left alone, when moving)."""
+        try:
+            dev = os.stat(dest).st_dev
+        except OSError as e:
+            raise RuntimeError(oserror(e, os.path.basename(dest)))
+        plan = []
+        for p in paths:
+            name = os.path.basename(p.rstrip("/"))
+            if os.path.isdir(p) and not os.path.islink(p) and inside(dest, p):
+                raise RuntimeError(f"“{name}” can't be put inside itself.")
+            mv = move if move is not None else os.lstat(p).st_dev == dev
+            same = os.path.realpath(os.path.dirname(p.rstrip("/"))) == os.path.realpath(dest)
+            if mv and same:
+                continue
+            plan.append((p, name, mv, same))
+        self.op = "move" if plan and all(mv for _, _, mv, _ in plan) else "copy"
+        for p, name, mv, same in plan:
+            if not (mv and os.lstat(p).st_dev == dev):
+                self.total += tree_size(p)[0]
+        self.tick(force=True)
+        for p, name, mv, same in plan:
+            target = os.path.join(dest, unique_name(dest, name, os.path.isdir(p), " copy" if same else ""))
+            if mv:
+                try:
+                    os.rename(p, target)
+                    self.tick(0, name)
+                    self.made.append(target)
+                    continue
+                except OSError as e:
+                    if e.errno != errno.EXDEV:
+                        raise RuntimeError(oserror(e, name))
+            # A copy, or a move to another disk: copy, then (moving) remove the original. A copy that fails
+            # or is cancelled is removed again; the original is only removed once its copy is complete.
+            try:
+                self.copy_tree(p, target)
+            except BaseException as e:
+                if os.path.isdir(target) and not os.path.islink(target):
+                    shutil.rmtree(target, ignore_errors=True)
+                raise RuntimeError(oserror(e, name)) if isinstance(e, OSError) else e
+            if mv:
+                remove(p)
+            self.made.append(target)
+
+    def compress(self, paths):
+        """PATHS into a .zip next to them: "name.zip" for one item, "Archive.zip" for several."""
+        folder = os.path.dirname(paths[0].rstrip("/"))
+        base = os.path.basename(paths[0].rstrip("/")) if len(paths) == 1 else "Archive"
+        target = os.path.join(folder, unique_name(folder, base + ".zip"))
+        files = []
+        for p in paths:
+            top = os.path.dirname(p.rstrip("/"))
+            if os.path.isdir(p) and not os.path.islink(p):
+                for t, dirs, names in os.walk(p):
+                    files.append((t, os.path.relpath(t, top)))
+                    files += [(os.path.join(t, n), os.path.relpath(os.path.join(t, n), top)) for n in names]
+            else:
+                files.append((p, os.path.basename(p)))
+        self.total = sum(os.lstat(f).st_size for f, _ in files if os.path.isfile(f))
+        self.tick(force=True)
+        try:
+            with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as z:
+                for f, arc in files:
+                    self.tick(0, os.path.basename(f))
+                    if os.path.isdir(f):
+                        z.write(f, arc)
+                    elif os.path.isfile(f):
+                        info = zipfile.ZipInfo.from_file(f, arc)
+                        info.compress_type = zipfile.ZIP_DEFLATED
+                        with open(f, "rb") as src, z.open(info, "w", force_zip64=info.file_size > 1 << 31) as dst:
+                            while b := src.read(CHUNK):
+                                dst.write(b)
+                                self.tick(len(b))
+        except BaseException:
+            if os.path.exists(target):
+                os.unlink(target)
+            raise
+        self.made.append(target)
+
+    def extract(self, path):
+        """Unpack PATH next to it. An archive holding one folder (or file) gives just that; otherwise a folder
+        named after the archive holds everything."""
+        folder = os.path.dirname(path)
+        stem = split_ext(os.path.basename(path))[0]
+        self.total = os.path.getsize(path)
+        self.tick(0, os.path.basename(path), force=True)
+        tmp = tempfile.mkdtemp(prefix=".opal-extract-", dir=folder)
+        try:
+            # tar: the "data" filter refuses members outside the folder; zip members are always kept inside it.
+            safe = {} if path.lower().endswith(".zip") else {"filter": "data"}
+            shutil.unpack_archive(path, tmp, **safe)
+            items = os.listdir(tmp)
+            if len(items) == 1:
+                src, name = os.path.join(tmp, items[0]), items[0]
+            else:
+                src, name = tmp, stem
+            target = os.path.join(folder, unique_name(folder, name, os.path.isdir(src)))
+            os.rename(src, target)
+            self.made.append(target)
+        except (shutil.ReadError, ValueError) as e:
+            raise RuntimeError(f"“{os.path.basename(path)}” isn't an archive Files can open ({e}).")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.tick(self.total, force=True)
+
+
+# ---------------------------------------------------------------- trash
+
+def put_back(real, orig):
+    """Move a trashed item (its file in Trash/files) back to ORIG, or ORIG with " 2"… when that's taken. The
+    matching Trash/info/NAME.trashinfo goes away."""
+    folder = os.path.dirname(orig)
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, unique_name(folder, os.path.basename(orig), os.path.isdir(real)))
+    shutil.move(real, target)
+    files = os.path.dirname(real)
+    info = os.path.join(os.path.dirname(files), "info", os.path.basename(real) + ".trashinfo")
+    if os.path.basename(files) == "files" and os.path.exists(info):
+        os.unlink(info)
+    return target
+
+
+def remove(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    else:
+        os.unlink(path)
+
+
+# ---------------------------------------------------------------- places (sidebar)
+
+def favourites():
+    gi()
+    out = [{"name": "Home", "path": HOME, "icon": "user-home-symbolic"}]
+    for d, icon in [("DESKTOP", "user-desktop-symbolic"), ("DOCUMENTS", "folder-documents-symbolic"),
+                    ("DOWNLOAD", "folder-download-symbolic"), ("PICTURES", "folder-pictures-symbolic"),
+                    ("MUSIC", "folder-music-symbolic"), ("VIDEOS", "folder-videos-symbolic")]:
+        p = GLib.get_user_special_dir(getattr(GLib.UserDirectory, "DIRECTORY_" + d))
+        if p and p != HOME and os.path.isdir(p):
+            out.append({"name": os.path.basename(p), "path": p, "icon": icon})
+    return out
+
+
+def icon_name(icon, fallback):
+    names = icon.get_names() if icon is not None and hasattr(icon, "get_names") else []
+    return names[0] if names else fallback
+
+
+def volumes(monitor):
+    """Disks and other mounts to show: mounted or mountable, from udisks via gvfs."""
+    out = []
+    for v in monitor.get_volumes():
+        m = v.get_mount()
+        root = m.get_root().get_path() if m else None
+        if root in ("/", "/home", "/boot", "/boot/efi") or (root or "").startswith("/run/live"):
+            continue
+        out.append({"name": v.get_name(), "icon": icon_name(v.get_symbolic_icon(), "drive-harddisk-symbolic"),
+                    "path": root or "", "id": v.get_uuid() or v.get_identifier("unix-device") or v.get_name(),
+                    "eject": bool(m and (m.can_eject() or m.can_unmount()))})
+    for m in monitor.get_mounts():
+        if m.get_volume() is None and not m.is_shadowed():
+            root = m.get_root().get_path()
+            if root:
+                out.append({"name": m.get_name(), "icon": icon_name(m.get_symbolic_icon(), "folder-remote-symbolic"),
+                            "path": root, "id": "mount:" + root, "eject": m.can_unmount()})
+    return out
+
+
+def trash_count():
+    g = gi()
+    try:
+        return g.File.new_for_uri(TRASH).query_info("trash::item-count", g.FileQueryInfoFlags.NONE, None) \
+            .get_attribute_uint32("trash::item-count")
+    except Exception:
+        return 0
+
+
+# ---------------------------------------------------------------- the server
+
+class Server:
+    def __init__(self):
+        g = gi()
+        self.lock = threading.Lock()
+        self.jobs = {}
+        self.monitors = {}
+        self.search_gen = 0
+        self.buf = b""
+        self.vm = g.VolumeMonitor.get()
+        for sig in ("volume-added", "volume-removed", "volume-changed", "mount-added", "mount-removed", "mount-changed"):
+            self.vm.connect(sig, lambda *a: self.emit({"event": "places"}))
+        try:                     # the Trash is gvfs's; without it Files still works, minus the Trash
+            self.trash_mon = g.File.new_for_uri(TRASH).monitor_directory(g.FileMonitorFlags.NONE, None)
+            self.trash_mon.connect("changed", lambda *a: self.emit({"event": "changed", "path": TRASH}))
+        except GLib.Error:
+            self.trash_mon = None
+
+    def emit(self, msg):
+        line = json.dumps(msg, ensure_ascii=False) + "\n"
+        with self.lock:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+
+    def reply(self, rid, **kw):
+        self.emit(dict(id=rid, **kw))
+
+    def background(self, rid, fn):
+        """Run FN in a thread; its result (a dict) or error becomes the reply."""
+        def go():
+            try:
+                self.reply(rid, **fn())
+            except OSError as e:
+                self.reply(rid, error=oserror(e, os.path.basename(getattr(e, "filename", "") or "")))
+            except Exception as e:
+                self.reply(rid, error=str(e))
+        threading.Thread(target=go, daemon=True).start()
+
+    def on_input(self, fd, cond):
+        data = os.read(fd, 65536)
+        if not data:
+            self.loop.quit()
+            return False
+        self.buf += data
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            if line.strip():
+                try:
+                    req = json.loads(line)
+                except ValueError:
+                    continue
+                self.handle(req)
+        return True
+
+    def handle(self, r):
+        rid, op = r.get("id"), r.get("op")
+        try:
+            fn = getattr(self, "op_" + str(op), None)
+            if fn is None:
+                return self.reply(rid, error=f"unknown op {op}")
+            res = fn(rid, r)
+            if res is not None:
+                self.reply(rid, **res)
+        except OSError as e:
+            self.reply(rid, error=oserror(e, os.path.basename(getattr(e, "filename", "") or "")))
+        except Exception as e:
+            self.reply(rid, error=str(e))
+
+    # -- reading
+    def op_resolve(self, rid, r):
+        """Where a window for PATH opens: the folder itself, or a file's folder with the file selected."""
+        p = r["path"]
+        if p == TRASH or os.path.isdir(p):
+            return {"path": p, "select": ""}
+        if os.path.lexists(p):
+            return {"path": os.path.dirname(p), "select": p}
+        return {"path": HOME, "select": ""}
+
+    def op_list(self, rid, r):
+        def go():
+            name = os.path.basename(r["path"]) or r["path"]
+            try:
+                return list_dir(r["path"], r.get("hidden", False), r.get("sort", "name"), r.get("desc", False))
+            except (FileNotFoundError, NotADirectoryError):
+                return {"error": f"“{name}” doesn't exist any more.", "missing": True}
+            except PermissionError:
+                return {"error": f"You don't have permission to see what's in “{name}”."}
+        self.background(rid, go)
+
+    def op_search(self, rid, r):
+        self.search_gen += 1
+        self.background(rid, lambda: {"entries": search(r["path"], r["query"], lambda: self.search_gen)})
+
+    def op_size(self, rid, r):
+        self.background(rid, lambda: dict(zip(("size", "items"), tree_size(r["path"]))))
+
+    def op_places(self, rid, r):
+        return {"favourites": favourites(), "volumes": volumes(self.vm), "trash": trash_count()}
+
+    def op_connect(self, rid, r):
+        """Connect to Server: mount URI (smb://, sftp://, ftp://, dav(s)://…) with GIO and reply with its folder
+        (gvfs-fuse gives it a path, so Files browses it like any other). When the server wants a password, or
+        asks a question (an unknown SSH host key), the reply says so ("need") and the window asks the person,
+        then calls again with "user"/"password"/"domain" or "anonymous", or the chosen "answer"."""
+        g = gi()
+        f = g.File.new_for_uri(r["uri"])
+        op = g.MountOperation()
+        state = {"asked": 0, "question": None}
+
+        def ask_password(o, message, user, domain, flags):
+            state["asked"] += 1
+            given = r.get("password") is not None or r.get("anonymous")
+            if not given or state["asked"] > 1:      # nothing to answer with, or it was refused: ask the person
+                state["need"] = {"need": "password", "message": message, "user": user or r.get("user") or "",
+                                 "anonymous": bool(flags & g.AskPasswordFlags.ANONYMOUS_SUPPORTED),
+                                 "domain": bool(flags & g.AskPasswordFlags.NEED_DOMAIN), "refused": given}
+                return o.reply(g.MountOperationResult.ABORTED)
+            if r.get("anonymous"):
+                o.set_anonymous(True)
+            else:
+                o.set_username(r.get("user") or user or "")
+                o.set_domain(r.get("domain") or domain or "")
+                o.set_password(r["password"])
+            o.set_password_save(g.PasswordSave.NEVER)
+            o.reply(g.MountOperationResult.HANDLED)
+
+        def ask_question(o, message, choices):
+            if r.get("answer") is not None and 0 <= int(r["answer"]) < len(choices):
+                o.set_choice(int(r["answer"]))
+                return o.reply(g.MountOperationResult.HANDLED)
+            state["need"] = {"need": "question", "message": message, "choices": list(choices)}
+            o.reply(g.MountOperationResult.ABORTED)
+
+        def done(src, res):
+            try:
+                src.mount_enclosing_volume_finish(res)
+            except GLib.Error as e:
+                if "need" in state:
+                    return self.reply(rid, **state["need"])
+                if not e.matches(g.io_error_quark(), g.IOErrorEnum.ALREADY_MOUNTED):
+                    return self.reply(rid, error=e.message)
+            path = f.get_path()
+            self.reply(rid, path=path or "", error="" if path else "Mounted, but it has no folder path (gvfs-fuse isn't running).")
+
+        op.connect("ask-password", ask_password)
+        op.connect("ask-question", ask_question)
+        f.mount_enclosing_volume(g.MountMountFlags.NONE, op, None, done)
+
+    def op_watch(self, rid, r):
+        """Report changes in folder PATH for window WIN (one folder per window)."""
+        g = gi()
+        win, path = str(r["win"]), r.get("path", "")
+        old = self.monitors.pop(win, None)
+        if old:
+            old.cancel()
+        if path and path != TRASH:
+            m = g.File.new_for_path(path).monitor_directory(g.FileMonitorFlags.WATCH_MOVES, None)
+            m.set_rate_limit(300)
+            m.connect("changed", lambda *a, p=path: self.emit({"event": "changed", "path": p}))
+            self.monitors[win] = m
+        return {}
+
+    # -- opening
+    def op_open(self, rid, r):
+        g = gi()
+        f = g.File.new_for_path(r["path"])
+        if r.get("app"):
+            app = g.DesktopAppInfo.new(r["app"])
+            if not app:
+                return {"error": "That app isn't installed any more."}
+            app.launch([f], None)
+        else:
+            g.AppInfo.launch_default_for_uri(f.get_uri(), None)
+        return {}
+
+    def op_apps(self, rid, r):
+        g = gi()
+        ct = kind(os.path.basename(r["path"]), False)[0]
+        default = g.AppInfo.get_default_for_type(ct, False)
+        apps = ([default] if default else []) + [a for a in g.AppInfo.get_all_for_type(ct)
+                                                  if not default or a.get_id() != default.get_id()]
+        return {"apps": [{"id": a.get_id(), "name": a.get_display_name(),
+                          "icon": a.get_icon().to_string() if a.get_icon() else "application-x-executable"}
+                         for a in apps if a.get_id() and a.get_id() != "opal-files.desktop"]}
+
+    def op_preview(self, rid, r):
+        """Preview (Space): GNOME's previewer (sushi). Space again closes it."""
+        uri = "'" + uri_of(r["path"]).replace("\\", "\\\\").replace("'", "\\'") + "'"     # GVariant text
+        for iface, handle in (("org.gnome.NautilusPreviewer2", '""'), ("org.gnome.NautilusPreviewer", "0")):
+            path = "/" + iface.replace(".", "/")
+            if subprocess.run(["gdbus", "call", "--session", "--dest", iface, "--object-path", path, "--method",
+                               iface + ".ShowFile", uri, handle, "true"], capture_output=True, timeout=10).returncode == 0:
+                return {}
+        return {"error": "Preview isn't available."}
+
+    # -- changing
+    def op_mkdir(self, rid, r):
+        p = os.path.join(r["path"], unique_name(r["path"], r.get("name") or "untitled folder", True))
+        os.mkdir(p)
+        return {"path": p}
+
+    def op_rename(self, rid, r):
+        old, name = r["path"], r["name"]
+        why = valid_name(name)
+        if why:
+            return {"error": why}
+        new = os.path.join(os.path.dirname(old), name)
+        if new == old:
+            return {"path": old}
+        if os.path.lexists(new) and os.path.normcase(new) != os.path.normcase(old):
+            return {"error": f"The name “{name}” is already taken. Choose a different one."}
+        try:
+            os.rename(old, new)
+        except OSError as e:
+            return {"error": oserror(e, os.path.basename(old))}
+        return {"path": new}
+
+    def op_trash(self, rid, r):
+        """Move PATHS to the Trash. Those that can't be (a disk without a Trash) come back in "unsupported"."""
+        g = gi()
+        failed, unsupported = [], []
+        for p in r["paths"]:
+            try:
+                g.File.new_for_path(p).trash(None)
+            except GLib.Error as e:
+                (unsupported if e.matches(g.io_error_quark(), g.IOErrorEnum.NOT_SUPPORTED) else failed).append(p)
+        return {"failed": failed, "unsupported": unsupported}
+
+    def op_delete(self, rid, r):
+        """Delete PATHS for good (Trash items: their real files)."""
+        def go():
+            errors = []
+            for p in r["paths"]:
+                try:
+                    if p.startswith(TRASH):
+                        gi().File.new_for_uri(p).delete(None)
+                    else:
+                        remove(p)
+                except (OSError, Exception) as e:
+                    errors.append(oserror(e, os.path.basename(p)) if isinstance(e, OSError) else str(e))
+            return {"error": errors[0]} if errors else {}
+        self.background(rid, go)
+
+    def op_restore(self, rid, r):
+        made, errors = [], []
+        for e in r["items"]:
+            try:
+                made.append(put_back(e["real"], e["orig"]))
+            except OSError as x:
+                errors.append(oserror(x, os.path.basename(e["orig"])))
+        return {"paths": made, "error": errors[0]} if errors else {"paths": made}
+
+    def op_empty(self, rid, r):
+        def go():
+            g = gi()
+            t = g.File.new_for_uri(TRASH)
+            for info in t.enumerate_children("standard::name", g.FileQueryInfoFlags.NONE, None):
+                t.get_child(info.get_name()).delete(None)
+            return {}
+        self.background(rid, go)
+
+    def start_job(self, rid, op, work):
+        job = Job(rid, op, self.emit)
+        self.jobs[rid] = job
+
+        def go():
+            err = ""
+            try:
+                work(job)
+            except Cancelled:
+                err = ""
+            except RuntimeError as e:
+                err = str(e)
+            except OSError as e:
+                err = oserror(e, os.path.basename(getattr(e, "filename", "") or ""))
+            except Exception as e:
+                err = str(e)
+            self.jobs.pop(rid, None)
+            self.emit({"event": "job", "job": rid, "op": job.op, "finished": True, "error": err,
+                       "cancelled": job.cancelled, "paths": job.made})
+        threading.Thread(target=go, daemon=True).start()
+        return {"job": rid}
+
+    def op_transfer(self, rid, r):
+        return self.start_job(rid, "copy", lambda j: j.transfer(r["paths"], r["dest"], r.get("move")))
+
+    def op_compress(self, rid, r):
+        return self.start_job(rid, "compress", lambda j: j.compress(r["paths"]))
+
+    def op_extract(self, rid, r):
+        return self.start_job(rid, "extract", lambda j: j.extract(r["path"]))
+
+    def op_cancel(self, rid, r):
+        job = self.jobs.get(r["job"])
+        if job:
+            job.cancelled = True
+        return {}
+
+    # -- clipboard (text/uri-list, so other apps can paste the files too)
+    def op_clipset(self, rid, r):
+        if r.get("text") is not None:
+            data, mime = r["text"], "text/plain"
+        else:
+            data, mime = "".join(uri_of(p) + "\r\n" for p in r["paths"]), "text/uri-list"
+        subprocess.run(["wl-copy", "--type", mime], input=data.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {}
+
+    def op_clipget(self, rid, r):
+        out = subprocess.run(["wl-paste", "--no-newline", "--type", "text/uri-list"], capture_output=True, timeout=5)
+        lines = out.stdout.decode(errors="replace").splitlines() if out.returncode == 0 else []
+        paths = [unquote(urlparse(u).path) for u in lines if u.startswith("file://")]
+        return {"paths": [p for p in paths if os.path.lexists(p)]}
+
+    # -- volumes
+    def find_volume(self, vid):
+        for v in self.vm.get_volumes():
+            if vid in (v.get_uuid(), v.get_identifier("unix-device"), v.get_name()):
+                return v
+        return None
+
+    def op_mount(self, rid, r):
+        g = gi()
+        v = self.find_volume(r["id"])
+        if not v:
+            return {"error": "That disk isn't connected any more."}
+
+        def done(vol, res):
+            try:
+                vol.mount_finish(res)
+                m = vol.get_mount()
+                self.reply(rid, path=m.get_root().get_path() if m else "")
+            except GLib.Error as e:
+                self.reply(rid, error=e.message + (" Unlock it in Disk Utility." if "encrypt" in e.message.lower() else ""))
+        v.mount(g.MountMountFlags.NONE, g.MountOperation(), None, done)
+        return None
+
+    def op_eject(self, rid, r):
+        g = gi()
+        mount = None
+        for m in self.vm.get_mounts():
+            if m.get_root().get_path() == r["path"]:
+                mount = m
+        if not mount:
+            return {}
+
+        def done(m, res):
+            try:
+                (m.eject_with_operation_finish if eject else m.unmount_with_operation_finish)(res)
+                self.reply(rid)
+            except GLib.Error as e:
+                self.reply(rid, error=e.message)
+        eject = mount.can_eject()
+        (mount.eject_with_operation if eject else mount.unmount_with_operation)(g.MountUnmountFlags.NONE, g.MountOperation(), None, done)
+        return None
+
+    def run(self):
+        gi()
+        self.loop = GLib.MainLoop()
+        GLib.io_add_watch(sys.stdin.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, self.on_input)
+        self.loop.run()
+
+
+# ---------------------------------------------------------------- command line
+
+def open_windows(targets, detach=False):
+    """A Files window for each target: a folder, or a file (its folder opens with it selected). A target can be
+    several files of one folder joined by newlines, which open in one window, all selected. Goes through the
+    running Files (IPC), or starts it: in place of this process, or beside it when DETACH."""
+    targets = targets or [HOME]
+    if subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", targets[0]], capture_output=True).returncode == 0:
+        for t in targets[1:]:
+            subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", t], capture_output=True)
+        return 0
+    env = dict(os.environ, OPAL_FILES_OPEN=json.dumps(targets))
+    if detach:
+        subprocess.Popen(["qs", "-p", APP], env=env, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    os.execvpe("qs", ["qs", "-p", APP], env)
+
+
+# ---------------------------------------------------------------- "Show in Folder" (org.freedesktop.FileManager1)
+
+FM1 = """<node><interface name="org.freedesktop.FileManager1">
+  <method name="ShowFolders"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+  <method name="ShowItems"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+  <method name="ShowItemProperties"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+</interface></node>"""
+
+
+def fm1_targets(uris, folders=False):
+    """The windows a FileManager1 call opens: each folder (ShowFolders), or one window per folder with its items
+    selected (ShowItems, ShowItemProperties). Only local files; other URIs are skipped."""
+    paths = [to_path(u, "/") for u in uris if u.startswith(("file://", "/"))]
+    if folders:
+        return paths
+    groups = {}
+    for p in paths:
+        groups.setdefault(os.path.dirname(p), []).append(p)
+    return ["\n".join(g) for g in groups.values()]
+
+
+def file_manager1(idle=30):
+    """Serve org.freedesktop.FileManager1 on the session bus: "Show in Folder" in Firefox, Chromium, Thunderbird,
+    download managers… D-Bus starts this on demand; it quits after IDLE seconds without a call."""
+    g = gi()
+    loop = GLib.MainLoop()
+    timer = [0]
+
+    def rest():
+        if timer[0]:
+            GLib.source_remove(timer[0])
+        timer[0] = GLib.timeout_add_seconds(idle, lambda: loop.quit() or False)
+
+    def call(conn, sender, path, iface, method, params, invocation):
+        uris = params.unpack()[0]
+        targets = fm1_targets(uris, folders=method == "ShowFolders")
+        if targets:
+            open_windows(targets, detach=True)
+        invocation.return_value(None)
+        rest()
+
+    node = g.DBusNodeInfo.new_for_xml(FM1)
+    g.bus_own_name(g.BusType.SESSION, "org.freedesktop.FileManager1", g.BusNameOwnerFlags.REPLACE,
+                   lambda conn, name: conn.register_object("/org/freedesktop/FileManager1", node.interfaces[0], call, None, None),
+                   None, lambda *a: loop.quit())
+    rest()
+    loop.run()
+    return 0
+
+
+def main(argv):
+    if argv[1:2] == ["serve"]:
+        Server().run()
+        return 0
+    if argv[1:2] == ["dbus"]:
+        return file_manager1()
+    if argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
+    return open_windows([to_path(a) for a in argv[1:] if not a.startswith("--")])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

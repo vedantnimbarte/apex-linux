@@ -1,7 +1,0 @@
-#!/bin/sh
-# apex-calculator: the Calculator (one window; a second call brings it forward).
-APP=/usr/share/apex/calculator
-if qs ipc -p "$APP" call calculator open >/dev/null 2>&1; then
-	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^apex-calculator$" })' >/dev/null
-fi
-exec qs -p "$APP"

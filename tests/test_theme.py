@@ -1,4 +1,4 @@
-"""Checks apex-theme: bundled themes load, apply writes every target, user choices are respected.
+"""Checks opal-theme: bundled themes load, apply writes every target, user choices are respected.
 Run: python3 tests/test_theme.py"""
 import json
 import os
@@ -7,13 +7,13 @@ from importlib.machinery import SourceFileLoader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "../config/includes.chroot")
-t = SourceFileLoader("apex_theme", os.path.join(ROOT, "usr/bin/apex-theme")).load_module()
+t = SourceFileLoader("opal_theme", os.path.join(ROOT, "usr/bin/opal-theme")).load_module()
 
 home = tempfile.mkdtemp()
 t.HOME = home
-t.SYSTEM = os.path.realpath(os.path.join(ROOT, "usr/share/apex/themes"))
-t.USER = os.path.join(home, ".local/share/apex/themes")
-t.CONF = os.path.join(home, ".config/apex")
+t.SYSTEM = os.path.realpath(os.path.join(ROOT, "usr/share/opal/themes"))
+t.USER = os.path.join(home, ".local/share/opal/themes")
+t.CONF = os.path.join(home, ".config/opal")
 t.SETTINGS = os.path.join(t.CONF, "settings.json")
 t.CURRENT = os.path.join(t.CONF, "theme.json")
 calls = []
@@ -35,12 +35,12 @@ def read(p):
 
 # Every bundled theme is valid and has a wallpaper.
 themes = t.all_themes()
-assert [x["id"] for x in themes][:2] == ["apex-dark", "apex-light"] and len(themes) == 8, [x["id"] for x in themes]
-assert all(x["wallpapers"] for x in themes if not x["id"].startswith("apex-")), "theme without wallpaper"
+assert [x["id"] for x in themes][:2] == ["opal-dark", "opal-light"] and len(themes) == 8, [x["id"] for x in themes]
+assert all(x["wallpapers"] for x in themes if not x["id"].startswith("opal-")), "theme without wallpaper"
 
 # Old settings (appearance) map to themes; auto follows the clock.
-assert t.chosen({"appearance": "light"}) == "apex-light" and t.chosen({}) == "apex-dark"
-assert t.resolve("auto") in ("apex-light", "apex-dark") and t.resolve("nope") == "apex-dark"
+assert t.chosen({"appearance": "light"}) == "opal-light" and t.chosen({}) == "opal-dark"
+assert t.resolve("auto") in ("opal-light", "opal-dark") and t.resolve("nope") == "opal-dark"
 
 # Bad values never reach config files.
 try:
@@ -53,47 +53,47 @@ assert v["style"]["font"] == "Inter" and v["style"]["radius"] == 32 and len(v["t
 
 # Apply: shell, Hyprland, kitty, GTK, Neovim, btop, VS Code and Zed.
 os.makedirs(os.path.join(home, ".config/gtk-4.0"))
-with open(os.path.join(home, ".config/gtk-4.0/gtk.css"), "w") as f:      # Apex's old stylesheet gets replaced
-    f.write("/* Apex: macOS-style traffic-light window buttons (GTK 4 / libadwaita). */\nwindowcontrols { }\n")
+with open(os.path.join(home, ".config/gtk-4.0/gtk.css"), "w") as f:      # Opal's old stylesheet gets replaced
+    f.write("/* Opal: macOS-style traffic-light window buttons (GTK 4 / libadwaita). */\nwindowcontrols { }\n")
 os.makedirs(os.path.join(home, ".var/app/com.visualstudio.code"))
 os.makedirs(os.path.join(home, ".var/app/dev.zed.Zed/config/zed"))
 with open(os.path.join(home, ".var/app/dev.zed.Zed/config/zed/settings.json"), "w") as f:
     f.write('// Zed settings\n{\n  "ui_font_size": 16, // big\n  "url": "https://x//y",\n}\n')
 settings({"theme": "nord", "wallpaper": "default"})
 t.apply()
-cur = json.loads(read(".config/apex/theme.json"))
+cur = json.loads(read(".config/opal/theme.json"))
 assert cur["id"] == "nord" and cur["colors"]["accent"] == "#88c0d0"
-assert "radius = 10" in read(".config/apex/theme.lua") and "rgba(88c0d099)" in read(".config/apex/theme.lua")
-assert "background #2e3440" in read(".config/kitty/apex-colors.conf")
-assert "@define-color accent_bg_color #88c0d0;" in read(".config/gtk-4.0/apex-theme.css")
-assert read(".config/gtk-3.0/gtk.css").startswith('@import url("apex-theme.css");')
+assert "radius = 10" in read(".config/opal/theme.lua") and "rgba(88c0d099)" in read(".config/opal/theme.lua")
+assert "background #2e3440" in read(".config/kitty/opal-colors.conf")
+assert "@define-color accent_bg_color #88c0d0;" in read(".config/gtk-4.0/opal-theme.css")
+assert read(".config/gtk-3.0/gtk.css").startswith('@import url("opal-theme.css");')
 assert "traffic-light" not in read(".config/gtk-4.0/gtk.css") and read(".config/gtk-4.0/gtk.css").startswith("@import")
-assert "windowcontrols:hover > button.close > image { background-color: #bf616a" in read(".config/gtk-4.0/apex-theme.css")
-assert "button.titlebutton.close" in read(".config/gtk-3.0/apex-theme.css")
-assert "#NautilusPathBar { border-radius: 999px" in read(".config/gtk-4.0/apex-theme.css")      # Files restyle
-assert "Nautilus" not in read(".config/gtk-3.0/apex-theme.css")
-assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/apex-nord.palette")
-assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "apex-nord"] in calls
-assert "glow" not in read(".config/apex/theme.lua")      # focused windows get a plain shadow, no accent glow
-assert 'vim.g.colors_name = "apex"' in read(".config/apex/theme/nvim.lua")
-assert 'color_theme = "apex"' in read(".config/btop/btop.conf")
+assert "windowcontrols:hover > button.close > image { background-color: #bf616a" in read(".config/gtk-4.0/opal-theme.css")
+assert "button.titlebutton.close" in read(".config/gtk-3.0/opal-theme.css")
+assert "#NautilusPathBar { border-radius: 999px" in read(".config/gtk-4.0/opal-theme.css")      # Files restyle
+assert "Nautilus" not in read(".config/gtk-3.0/opal-theme.css")
+assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/opal-nord.palette")
+assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "opal-nord"] in calls
+assert "glow" not in read(".config/opal/theme.lua")      # focused windows get a plain shadow, no accent glow
+assert 'vim.g.colors_name = "opal"' in read(".config/opal/theme/nvim.lua")
+assert 'color_theme = "opal"' in read(".config/btop/btop.conf")
 vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))
-assert vs["workbench.colorCustomizations"]["editor.background"] == "#2e3440" and vs["apex.theme"] == "nord"
+assert vs["workbench.colorCustomizations"]["editor.background"] == "#2e3440" and vs["opal.theme"] == "nord"
 zs = read(".var/app/dev.zed.Zed/config/zed/settings.json")
-assert '"theme": "Apex"' in zs and "// big" in zs and t.jsonc(zs)["url"] == "https://x//y"
-assert any(c[:3] == ["apex-settings", "set", "wallpaper"] and "/nord/" in c[3] for c in calls), calls
+assert '"theme": "Opal"' in zs and "// big" in zs and t.jsonc(zs)["url"] == "https://x//y"
+assert any(c[:3] == ["opal-settings", "set", "wallpaper"] and "/nord/" in c[3] for c in calls), calls
 
-# Switching back to Apex Dark: stock VS Code look, wallpaper follows; your own picture would stay.
+# Switching back to Opal Dark: stock VS Code look, wallpaper follows; your own picture would stay.
 calls.clear()
-settings({"theme": "apex-dark", "wallpaper": os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")})
+settings({"theme": "opal-dark", "wallpaper": os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")})
 t.apply()
 vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))
 assert "workbench.colorCustomizations" not in vs and vs["workbench.colorTheme"] == "Default Dark Modern"
-assert any(c[:3] == ["apex-settings", "set", "wallpaper"] and c[3].endswith("/default.jpg") for c in calls), calls
+assert any(c[:3] == ["opal-settings", "set", "wallpaper"] and c[3].endswith("/default.jpg") for c in calls), calls
 calls.clear()
 settings({"theme": "gruvbox", "wallpaper": "/home/me/Pictures/cat.jpg"})
 t.apply()
-assert not any(c[:3] == ["apex-settings", "set", "wallpaper"] for c in calls), calls
+assert not any(c[:3] == ["opal-settings", "set", "wallpaper"] for c in calls), calls
 
 # Apps with their own colour choices are left alone.
 with open(os.path.join(home, ".var/app/com.visualstudio.code/config/Code/User/settings.json"), "w") as f:
@@ -102,18 +102,18 @@ settings({"theme": "tokyo-night"})
 t.apply()
 assert json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json")) == {"workbench.colorTheme": "Dracula"}
 # Every theme has 3 wallpapers; "next" cycles through them and wraps; your own picture is never replaced.
-assert all(len(x["wallpapers"]) == 3 for x in t.all_themes() if not x["id"].startswith("apex-")), "photo count"
+assert all(len(x["wallpapers"]) == 3 for x in t.all_themes() if not x["id"].startswith("opal-")), "photo count"
 walls = t.load("nord")["wallpapers"]
 for cur, want in ((walls[0], walls[1]), (walls[2], walls[0]), ("default", walls[0])):
     calls.clear()
     settings({"theme": "nord", "wallpaper": cur})
     assert t.next_wallpaper(quiet=True) == want, (cur, want)
-    assert ["apex-settings", "set", "wallpaper", want] in calls
+    assert ["opal-settings", "set", "wallpaper", want] in calls
 settings({"theme": "nord", "wallpaper": walls[0]})
 assert t.next_wallpaper(-1, quiet=True) == walls[2]
 calls.clear()
 settings({"theme": "nord", "wallpaper": "/home/me/Pictures/cat.jpg"})
-assert t.next_wallpaper(quiet=True) is None and not any(c[:3] == ["apex-settings", "set", "wallpaper"] for c in calls)
+assert t.next_wallpaper(quiet=True) is None and not any(c[:3] == ["opal-settings", "set", "wallpaper"] for c in calls)
 
 # The lock screen link points at the wallpaper (and can be moved).
 pic = os.path.join(t.SYSTEM, "nord/wallpapers/1.jpg")
@@ -132,7 +132,7 @@ open(os.path.join(repo, "wallpapers", "a.png"), "wb").write(b"png")
 open(os.path.join(repo, "install.sh"), "w").write("rm -rf ~")
 real_run = t.subprocess.run
 t.subprocess.run = lambda cmd, **kw: (shutil.copytree(repo, cmd[-1]), types.SimpleNamespace(returncode=0, stderr=""))[1]
-d = t.install("https://github.com/someone/apex-theme-dracula")
+d = t.install("https://github.com/someone/opal-theme-dracula")
 t.subprocess.run = real_run
 assert d["id"] == "dracula" and d["user"] and [os.path.basename(w) for w in d["wallpapers"]] == ["a.png"], d
 assert sorted(os.listdir(os.path.join(t.USER, "dracula"))) == ["theme.json", "wallpapers"]

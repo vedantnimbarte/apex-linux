@@ -1,9 +1,9 @@
-# Run: python3 tests/test_gpu.py   (apex-gpu: which machines are hybrid, and what "run" sets, on fake /sys trees)
+# Run: python3 tests/test_gpu.py   (opal-gpu: which machines are hybrid, and what "run" sets, on fake /sys trees)
 import os
 import subprocess
 import tempfile
 
-GPU = os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/apex-gpu")
+GPU = os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/opal-gpu")
 
 
 def machine(cards):
@@ -19,7 +19,7 @@ def machine(cards):
 
 
 def gpu(root, *args):
-    return subprocess.run(["bash", GPU, *args], env=dict(os.environ, APEX_SYS=root), capture_output=True, text=True)
+    return subprocess.run(["bash", GPU, *args], env=dict(os.environ, OPAL_SYS=root), capture_output=True, text=True)
 
 
 def env_of(root):
@@ -46,4 +46,4 @@ desktop = machine([("0x10de", 1), ("0x8086", 0)])
 assert gpu(desktop, "hybrid").returncode != 0, "screen on the graphics card: the integrated GPU isn't 'dedicated'"
 
 assert gpu(one, "run").returncode == 2
-print("apex-gpu: all checks passed")
+print("opal-gpu: all checks passed")

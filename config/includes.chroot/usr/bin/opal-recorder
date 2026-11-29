@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""opal-recorder: Sound Recorder.
+
+  opal-recorder               open it (one window; a second call brings it forward)
+  opal-recorder record FILE   record the microphone to FILE (Opus) until SIGINT or SIGTERM, printing the
+                              loudness (0…1) 20 times a second for the level meter
+
+pw-record only writes WAV, so its raw audio goes through opusenc (about 0.5 MB a minute)."""
+import array
+import math
+import os
+import signal
+import subprocess
+import sys
+
+APP = "/usr/share/opal/recorder"
+RATE = 48000
+CHUNK = RATE // 20 * 2          # 50 ms of mono 16-bit audio
+
+
+def level(chunk):
+    """RMS loudness of 16-bit samples, scaled so speech fills most of the meter."""
+    a = array.array("h", chunk[: len(chunk) // 2 * 2])
+    return min(1.0, math.sqrt(sum(x * x for x in a) / max(1, len(a))) / 8000 * 3)
+
+
+def record(path):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    mic = subprocess.Popen(["pw-record", "--channels", "1", "--rate", str(RATE), "--format", "s16",
+                            "--media-role", "Communication", "-"], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(["opusenc", "--quiet", "--raw", "--raw-rate", str(RATE), "--raw-chan", "1",
+                            "--bitrate", "64", "-", path], stdin=subprocess.PIPE)
+    # Stop: end the microphone; the loop then sees the end of its audio and lets opusenc finish the file.
+    stop = lambda *_: mic.send_signal(signal.SIGINT)
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+    while True:
+        chunk = mic.stdout.read(CHUNK)
+        if not chunk:
+            break
+        enc.stdin.write(chunk)
+        print("%.3f" % level(chunk), flush=True)
+    enc.stdin.close()
+    mic.wait()
+    return enc.wait()
+
+
+def main(args):
+    if not args:
+        if subprocess.run(["qs", "ipc", "-p", APP, "call", "recorder", "open"], capture_output=True).returncode == 0:
+            os.execvp("hyprctl", ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "class:^opal-recorder$" })'])
+        os.execvp("qs", ["qs", "-p", APP])
+    elif args[0] == "record" and len(args) == 2:
+        sys.exit(record(args[1]))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

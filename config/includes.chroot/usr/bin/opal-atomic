@@ -1,0 +1,211 @@
+#!/bin/bash
+# opal-atomic: atomic system updates on Btrfs.
+# An update (or install) is applied to a copy of the running system (subvolume @next); when it
+# succeeds, @next becomes @ and the running system is kept as @prev. The new system starts at the
+# next restart; until then nothing changes. Settings changed in between are carried over at boot.
+#   opal-atomic status [--json]          mode, and whether an update is waiting for a restart
+#   opal-atomic update                   prepare a full upgrade                       (root)
+#   opal-atomic install PKG...           prepare package installs                     (root)
+#   opal-atomic rollback                 go back to @prev at the next restart         (root)
+#   opal-atomic enable [--readonly|--writable] | disable    turn atomic mode on/off   (root)
+#   opal-atomic cleanup [--keep N]       delete older systems, keeping the newest N (default 1: @prev) (root)
+# Read-only mode also mounts /usr read-only, so nothing changes apps or system files while Opal runs.
+set -uo pipefail
+CONF=/etc/opal/updates
+TOP=/run/opal-atomic
+NEXT=$TOP/@next
+MARK=var/lib/opal/transaction-start
+OLD=/var/lib/opal/atomic-old-systems   # how many cleanup would delete, for Settings (updated at boot)
+export DEBIAN_FRONTEND=noninteractive
+
+mode() { cat "$CONF" 2>/dev/null || echo standard; }
+need_root() { [ "$(id -u)" = 0 ] || exec pkexec "$0" "$@"; }
+dev() { findmnt -no SOURCE /.snapshots 2>/dev/null | sed 's/\[.*//'; }
+
+mount_top() {
+	mkdir -p "$TOP"
+	mountpoint -q "$TOP" || mount -o subvolid=5 "$(dev)" "$TOP" || { echo "opal-atomic: can't open the system disk (Btrfs only)" >&2; exit 1; }
+}
+
+status() {
+	local staged=false prev=false m enabled=false ro=false old
+	m=$(mode)
+	case "$m" in atomic*) enabled=true ;; esac
+	case "$m" in *readonly*) ro=true ;; esac
+	[ -f /var/lib/opal/atomic-staged ] && staged=true
+	[ -f /var/lib/opal/atomic-has-prev ] && prev=true
+	old=$(cat "$OLD" 2>/dev/null); [[ $old =~ ^[0-9]+$ ]] || old=0
+	if [ "${1:-}" = --json ]; then
+		echo "{\"enabled\": $enabled, \"readonly\": $ro, \"staged\": $staged, \"previous\": $prev, \"old\": $old}"
+	else
+		echo "Updates: $( $enabled && echo atomic || echo standard)$( $ro && echo ', read-only system')"
+		$staged && echo "An update is ready: restart to use it."
+		$prev && echo "The previous system is kept (opal-atomic rollback)."
+		[ "$old" -gt 0 ] && echo "$old older systems can be deleted (opal-atomic cleanup)."
+	fi
+	return 0
+}
+
+# Chroot into @next with what apt, dpkg triggers and GRUB need.
+CHROOT_MOUNTS=()
+chroot_mount() {
+	local m
+	# Not /run: with /run/systemd visible, systemctl in package scripts would act on the live system.
+	for m in /dev /dev/pts /proc /sys /sys/firmware/efi/efivars /var/cache /var/log /boot /boot/efi; do
+		mountpoint -q "$m" || continue
+		mkdir -p "$NEXT$m"
+		mount --bind "$m" "$NEXT$m" && CHROOT_MOUNTS=("$NEXT$m" "${CHROOT_MOUNTS[@]}")
+	done
+}
+chroot_umount() { local m; for m in "${CHROOT_MOUNTS[@]}"; do umount -l "$m" 2>/dev/null; done; CHROOT_MOUNTS=(); }
+
+prepare() { # apt arguments...
+	mount_top
+	exec 9>/run/opal-atomic.lock
+	flock -n 9 || { echo "Another update is being prepared." >&2; exit 1; }
+	# A safety snapshot of the running system, bootable from the GRUB menu.
+	snapper -c root create -c number -d "Before atomic update" >/dev/null 2>&1 || true
+	if [ ! -d "$NEXT" ]; then
+		btrfs subvolume snapshot "$TOP/@" "$NEXT" >/dev/null || exit 1
+		mkdir -p "$NEXT/var/lib/opal" /var/lib/opal
+		touch "$NEXT/$MARK" "/$MARK"
+	fi
+	trap 'chroot_umount; rm -f "$NEXT/usr/sbin/policy-rc.d"' EXIT
+	chroot_mount
+	printf '#!/bin/sh\nexit 101\n' > "$NEXT/usr/sbin/policy-rc.d"; chmod 755 "$NEXT/usr/sbin/policy-rc.d"   # no service restarts
+	# snapper's apt hook can't reach snapperd from the chroot; the safety snapshot above covers it.
+	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper" "$NEXT/etc/apt/apt.conf.d/80snapper.off"
+	# Writable /usr inside the copy even in read-only mode (the bind is only in the live system's fstab).
+	local ok=0
+	chroot "$NEXT" apt-get -q update && chroot "$NEXT" apt-get -y -q "$@" && ok=1
+	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper.off" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper.off" "$NEXT/etc/apt/apt.conf.d/80snapper"
+	if [ "$ok" = 1 ] && grep -q 'subvol=/\?@next' "$NEXT/boot/grub/grub.cfg" 2>/dev/null; then
+		# update-grub ran inside @next; after the switch it is @ again.
+		sed -i 's#@next#@#g' "$NEXT/boot/grub/grub.cfg"
+	fi
+	rm -f "$NEXT/usr/sbin/policy-rc.d"
+	chroot_umount
+	trap - EXIT
+	if [ "$ok" != 1 ]; then
+		echo "The update failed; nothing changed. (The prepared copy was discarded.)" >&2
+		btrfs subvolume delete "$NEXT" >/dev/null
+		exit 1
+	fi
+	switch
+}
+
+# Make @next the system from the next boot: @ -> @prev, @next -> @.
+switch() {
+	[ -d "$TOP/@prev" ] && btrfs subvolume delete "$TOP/@prev" >/dev/null
+	mv "$TOP/@" "$TOP/@prev" && mv "$NEXT" "$TOP/@" || { echo "Couldn't switch systems." >&2; exit 1; }
+	touch /var/lib/opal/atomic-staged /var/lib/opal/atomic-has-prev "$TOP/@/var/lib/opal/atomic-has-prev"
+	echo "Update ready. Restart to start using it."
+	local uid=${PKEXEC_UID:-${SUDO_UID:-}}
+	[ -n "$uid" ] && sudo -u "#$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+		notify-send -a "Software Update" -i system-software-update "Update ready" "Restart to start using it." 2>/dev/null
+	return 0
+}
+
+# Early at boot of the new system: carry over config changed in the old one after the update started
+# (Wi-Fi passwords, users, printers…), unless the update changed the same file.
+merge() {
+	[ -f "/$MARK" ] || return 0
+	mount_top
+	local old=$TOP/@prev f
+	[ -f "$old/$MARK" ] || { rm -f "/$MARK"; return 0; }
+	(cd "$old" && find etc var/lib -xdev -newer "$MARK" \
+		\( -path var/lib/dpkg -o -path var/lib/apt -o -path var/lib/opal -o -path var/lib/systemd/timers -o -path var/lib/docker -o -path var/lib/flatpak \) -prune \
+		-o \( -type f -o -type l \) -print 2>/dev/null) |
+	while IFS= read -r f; do
+		[ -e "/$f" ] && [ "/$f" -nt "/$MARK" ] && continue      # the update changed it too: keep the new one
+		(cd "$old" && cp -a --parents "$f" /)
+	done
+	rm -f "/$MARK" /var/lib/opal/atomic-staged
+	# The new system started: keep @prev (Go Back), delete systems older than that.
+	cleanup 1
+}
+
+# Older systems on the disk, newest first: @prev, then the ones rollbacks set aside
+# (@rolled-back-STAMP from opal-atomic, @.before-rollback-STAMP from Settings > Snapshots).
+old_systems() {
+	[ -d "$TOP/@prev" ] && echo @prev
+	(cd "$TOP" && ls -d @rolled-back-* @.before-rollback-* 2>/dev/null) | sed -E 's/^@(rolled-back|\.before-rollback)-(.*)$/\2 &/' | sort -r | cut -d' ' -f2
+}
+
+# The old systems cleanup deletes when keeping the newest KEEP. Never @ or @next (not listed), the
+# running system (after a rollback, until the restart), or @prev while an update waits for a restart.
+deletable() { # KEEP
+	local n=0 s running
+	running=$(btrfs inspect-internal rootid / 2>/dev/null) || return 0   # not on a Btrfs subvolume: none
+	while read -r s; do
+		n=$((n + 1))
+		[ "$n" -le "$1" ] && continue
+		[ "$s" = @prev ] && [ -f /var/lib/opal/atomic-staged ] && continue
+		[ "$(btrfs inspect-internal rootid "$TOP/$s" 2>/dev/null)" = "$running" ] && continue
+		echo "$s"
+	done < <(old_systems)
+}
+
+cleanup() { # KEEP
+	local s
+	mount_top
+	exec 9>/run/opal-atomic.lock
+	flock -n 9 || { echo "An update is being prepared; try again later." >&2; return 1; }
+	for s in $(deletable "$1"); do
+		# -R: nested subvolumes inside (e.g. Docker's); older btrfs-progs don't have it.
+		if btrfs subvolume delete -R "$TOP/$s" >/dev/null 2>&1 || btrfs subvolume delete "$TOP/$s" >/dev/null; then
+			echo "Deleted the older system $s."
+			[ "$s" = @prev ] && rm -f /var/lib/opal/atomic-has-prev
+		fi
+	done
+	deletable 1 | wc -l > "$OLD"
+	flock -u 9
+}
+
+# At every start (opal-atomic-merge.service): carry settings over after an update, count old systems.
+boot() {
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -n "$(dev)" ] || return 0   # live session, or a snapshot
+	mkdir -p /var/lib/opal
+	merge
+	mount_top
+	deletable 1 | wc -l > "$OLD"
+	umount "$TOP"
+}
+
+readonly_fstab() { # on|off
+	sed -i '/# opal-atomic readonly$/d' /etc/fstab
+	[ "$1" = on ] && echo "/usr  /usr  none  bind,ro  0 0  # opal-atomic readonly" >> /etc/fstab
+	return 0
+}
+
+case "${1:-status}" in
+status) status "${2:-}" ;;
+update) need_root "$@"; prepare full-upgrade ;;
+install) need_root "$@"; shift; [ $# -gt 0 ] || { echo "usage: opal-atomic install PKG..." >&2; exit 2; }; prepare install "$@" ;;
+rollback)
+	need_root "$@"; mount_top
+	[ -d "$TOP/@prev" ] || { echo "There is no previous system." >&2; exit 1; }
+	mv "$TOP/@" "$TOP/@rolled-back-$(date +%Y%m%d-%H%M%S)" && mv "$TOP/@prev" "$TOP/@"
+	rm -f /var/lib/opal/atomic-has-prev /var/lib/opal/atomic-staged
+	echo "Restart to go back to the previous system." ;;
+enable)
+	need_root "$@"; mkdir -p /etc/opal
+	ro=""
+	case "${2:-}" in --readonly) ro=" readonly" ;; --writable) ro="" ;; "") case "$(mode)" in *readonly*) ro=" readonly" ;; esac ;; esac
+	echo "atomic$ro" > "$CONF"
+	readonly_fstab "$([ -n "$ro" ] && echo on || echo off)"
+	systemctl daemon-reload
+	echo "Atomic updates on$([ -n "$ro" ] && echo ' (read-only system from the next restart)')." ;;
+disable)
+	need_root "$@"; echo standard > "$CONF"; readonly_fstab off; systemctl daemon-reload
+	echo "Atomic updates off: updates install directly again (with a snapshot first)." ;;
+merge) need_root "$@"; merge ;;
+boot) need_root "$@"; boot ;;
+cleanup)
+	need_root "$@"
+	case "${2:-}" in "") keep=1 ;; --keep) keep=${3:-} ;; *) keep="" ;; esac
+	[[ $keep =~ ^[0-9]+$ ]] || { echo "usage: opal-atomic cleanup [--keep N]" >&2; exit 2; }
+	cleanup "$keep" ;;
+-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+*) echo "unknown command: $1 (see opal-atomic --help)" >&2; exit 2 ;;
+esac

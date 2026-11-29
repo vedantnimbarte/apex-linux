@@ -1,12 +1,12 @@
-"""Checks apex-backup's restore logic: backup timestamps, path checks, where restored files go.
+"""Checks opal-backup's restore logic: backup timestamps, path checks, where restored files go.
 Run: python3 tests/test_backup.py"""
 import os
 import re
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-src = open(os.path.join(HERE, "../config/includes.chroot/usr/bin/apex-backup"), encoding="utf-8").read()
-b = {"__name__": "apex_backup"}
+src = open(os.path.join(HERE, "../config/includes.chroot/usr/bin/opal-backup"), encoding="utf-8").read()
+b = {"__name__": "opal_backup"}
 exec(re.search(r"RESTORE_PY <<'EOF'\n(.*?)\nEOF\n", src, re.S).group(1), b)
 
 

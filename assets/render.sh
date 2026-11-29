@@ -3,7 +3,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out="$here/../config/includes.chroot"
-share="$out/usr/share/apex"
+share="$out/usr/share/opal"
 mkdir -p "$share/branding" "$share/wallpapers" "$out/etc/skel"
 
 cp "$here/logo.svg" "$here/logo-symbolic.svg" "$share/branding/"
@@ -49,7 +49,7 @@ for spec in Regular:14 Regular:16 Regular:18 Medium:18; do
 		-o "$grub/inter-$w-$size.pf2" "$fonts/Inter-$w.otf" 2>/dev/null
 done
 cp "$here/grub/theme.txt" "$grub/"
-for dest in "$out/boot/grub/themes/apex" "$here/../config/bootloaders/grub-pc/live-theme"; do
+for dest in "$out/boot/grub/themes/opal" "$here/../config/bootloaders/grub-pc/live-theme"; do
 	rm -rf "$dest"; mkdir -p "$dest"; cp "$grub"/* "$dest/"
 done
 rm -rf "$grub" "$tmp"

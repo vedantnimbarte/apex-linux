@@ -1,0 +1,182 @@
+#!/usr/bin/python3
+"""opal-clock: the Clock app and the alarms and timers behind it.
+
+  opal-clock [open TAB]            open the Clock, at TAB: world, alarms, stopwatch or timers (one window;
+                                   a second call brings it forward)
+  opal-clock alarms                the alarms, as JSON
+  opal-clock alarm-set JSON        add or change one {"id", "time": "07:30", "days": [1..7, Mon = 1], "label", "on"}
+  opal-clock alarm-rm ID
+  opal-clock timer SECONDS [LABEL] start a timer
+  opal-clock timers                running timers, as JSON [{"unit", "label", "ends"}] (ends: Unix seconds)
+  opal-clock timer-stop UNIT
+  opal-clock ring LABEL [ALARM-ID] ring now: sound and a notification with Stop and Snooze (the timers call this)
+
+Alarms live in ~/.config/opal/alarms.json and ring through systemd user timers
+(~/.config/systemd/user/opal-alarm-ID.timer), so they ring with the Clock closed. Timers are transient
+systemd timers (systemd-run). Neither wakes a sleeping computer."""
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+APP = "/usr/share/opal/clock"
+HOME = os.path.expanduser("~")
+ALARMS = os.path.join(HOME, ".config/opal/alarms.json")
+UNITS = os.path.join(HOME, ".config/systemd/user")
+TIMERS = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "opal/timers.json")
+SOUND = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+SNOOZE = 9 * 60
+
+
+def load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(data, f, indent=1)
+    os.replace(path + ".tmp", path)
+
+
+def clean(alarm):
+    """A valid alarm, or ValueError."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(alarm.get("id", ""))):
+        raise ValueError("bad id")
+    h, m = (int(x) for x in re.fullmatch(r"(\d{1,2}):(\d{2})", alarm.get("time", "")).groups())
+    if h > 23 or m > 59:
+        raise ValueError("bad time")
+    days = sorted({int(d) for d in alarm.get("days", []) if 1 <= int(d) <= 7})
+    return {"id": alarm["id"], "time": "%02d:%02d" % (h, m), "days": days,
+            "label": str(alarm.get("label", ""))[:80], "on": bool(alarm.get("on", True))}
+
+
+def on_calendar(alarm, now):
+    """systemd OnCalendar= for the alarm: weekly on its days, or once at the next time it comes round."""
+    if alarm["days"]:
+        return "%s *-*-* %s:00" % (",".join(DAYS[d - 1] for d in alarm["days"]), alarm["time"])
+    h, m = map(int, alarm["time"].split(":"))
+    at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if at <= now:
+        at += datetime.timedelta(days=1)
+    return at.strftime("%Y-%m-%d %H:%M:00")
+
+
+def systemctl(*args):
+    subprocess.run(["systemctl", "--user", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def write_units(alarms):
+    """One .timer/.service pair per alarm that's on; the rest removed."""
+    os.makedirs(UNITS, exist_ok=True)
+    want = {a["id"] for a in alarms if a["on"]}
+    for f in os.listdir(UNITS):
+        m = re.fullmatch(r"opal-alarm-(.+)\.(timer|service)", f)
+        if m and m[1] not in want:
+            if m[2] == "timer":
+                systemctl("disable", "--now", f)
+            os.remove(os.path.join(UNITS, f))
+    now = datetime.datetime.now()
+    for a in alarms:
+        if not a["on"]:
+            continue
+        name = "opal-alarm-" + a["id"]
+        with open(os.path.join(UNITS, name + ".service"), "w") as f:
+            f.write("[Unit]\nDescription=Opal alarm %s\n\n[Service]\nType=simple\nExecStart=/usr/bin/opal-clock ring %s %s\n"
+                    % (a["time"], json.dumps(a["label"] or "Alarm").replace("%", "%%").replace("$", "$$"), a["id"]))
+        with open(os.path.join(UNITS, name + ".timer"), "w") as f:
+            f.write("[Unit]\nDescription=Opal alarm %s\n\n[Timer]\nOnCalendar=%s\nAccuracySec=1s\n\n[Install]\nWantedBy=timers.target\n"
+                    % (a["time"], on_calendar(a, now)))
+    systemctl("daemon-reload")
+    for a in alarms:
+        if a["on"]:
+            systemctl("enable", "opal-alarm-%s.timer" % a["id"])
+            systemctl("restart", "opal-alarm-%s.timer" % a["id"])
+
+
+def set_alarm(alarm):
+    alarm = clean(alarm)
+    alarms = [a for a in load(ALARMS, []) if a.get("id") != alarm["id"]] + [alarm]
+    alarms.sort(key=lambda a: a["time"])
+    save(ALARMS, alarms)
+    write_units(alarms)
+
+
+def remove_alarm(alarm_id):
+    alarms = [a for a in load(ALARMS, []) if a.get("id") != alarm_id]
+    save(ALARMS, alarms)
+    write_units(alarms)
+
+
+def running_timers(now):
+    return [t for t in load(TIMERS, []) if t.get("ends", 0) > now]
+
+
+def start_timer(seconds, label):
+    seconds = max(1, min(int(seconds), 7 * 86400))
+    unit = "opal-timer-%d" % (time.time() * 1000)
+    subprocess.run(["systemd-run", "--user", "--quiet", "--unit", unit, "--on-active=%ds" % seconds,
+                    "--timer-property=AccuracySec=1s", "/usr/bin/opal-clock", "ring", label or "Timer"], check=True)
+    save(TIMERS, running_timers(time.time()) + [{"unit": unit, "label": label or "Timer", "ends": time.time() + seconds}])
+
+
+def stop_timer(unit):
+    if re.fullmatch(r"opal-timer-\d+", unit):
+        systemctl("stop", unit + ".timer")
+    save(TIMERS, [t for t in running_timers(time.time()) if t["unit"] != unit])
+
+
+def ring(label, alarm_id=None):
+    if alarm_id:   # a one-time alarm turns itself off once it has rung
+        for a in load(ALARMS, []):
+            if a.get("id") == alarm_id and not a.get("days"):
+                set_alarm(dict(a, on=False))
+    deadline = time.time() + 60
+    note = subprocess.Popen(["notify-send", "-a", "Clock", "-i", "alarm-symbolic", "-u", "critical", "--wait",
+                             "-A", "stop=Stop", "-A", "snooze=Snooze", label, time.strftime("%H:%M")],
+                            stdout=subprocess.PIPE, text=True)
+    while note.poll() is None and time.time() < deadline:
+        subprocess.run(["pw-play", SOUND], stderr=subprocess.DEVNULL)
+    if note.poll() is None:
+        note.terminate()
+    if (note.stdout.read() or "").strip() == "snooze":
+        subprocess.run(["systemd-run", "--user", "--quiet", "--on-active=%ds" % SNOOZE,
+                        "--timer-property=AccuracySec=1s", "/usr/bin/opal-clock", "ring", label])
+
+
+def main(args):
+    cmd = args[0] if args else "open"
+    if cmd == "open" and len(args) <= 2:
+        tab = args[1] if len(args) == 2 else "world"
+        if subprocess.run(["qs", "ipc", "-p", APP, "call", "clock", "open", tab], capture_output=True).returncode == 0:
+            os.execvp("hyprctl", ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "class:^opal-clock$" })'])
+        os.environ["OPAL_CLOCK_TAB"] = tab
+        os.execvp("qs", ["qs", "-p", APP])
+    elif cmd == "alarms":
+        print(json.dumps(load(ALARMS, [])))
+    elif cmd == "alarm-set" and len(args) == 2:
+        set_alarm(json.loads(args[1]))
+    elif cmd == "alarm-rm" and len(args) == 2:
+        remove_alarm(args[1])
+    elif cmd == "timer" and len(args) in (2, 3):
+        start_timer(args[1], args[2] if len(args) == 3 else "")
+    elif cmd == "timers":
+        print(json.dumps(running_timers(time.time())))
+    elif cmd == "timer-stop" and len(args) == 2:
+        stop_timer(args[1])
+    elif cmd == "ring" and len(args) in (2, 3):
+        ring(args[1], args[2] if len(args) == 3 else None)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

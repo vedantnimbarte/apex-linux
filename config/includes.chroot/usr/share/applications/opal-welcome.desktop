@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Opal
+Comment=A quick tour: Search, Overview, windows, themes and more
+Exec=opal-welcome
+Icon=help-about
+StartupWMClass=opal-welcome
+Terminal=false
+Categories=System;Documentation;
+Keywords=welcome;tour;tips;help;shortcuts;getting started;

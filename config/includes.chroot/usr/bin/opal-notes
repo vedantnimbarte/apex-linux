@@ -1,0 +1,8 @@
+#!/bin/sh
+# opal-notes [--new]: Notes (one window; a second call brings it forward). --new starts a note.
+APP=/usr/share/opal/notes
+if qs ipc -p "$APP" call notes "$([ "${1:-}" = --new ] && echo create || echo open)" >/dev/null 2>&1; then
+	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^opal-notes$" })' >/dev/null
+fi
+[ "${1:-}" = --new ] && export OPAL_NOTES_NEW=1
+exec qs -p "$APP"

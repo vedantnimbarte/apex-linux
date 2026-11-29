@@ -1,14 +1,14 @@
 #!/bin/bash
-# Build the Apex ISO with Debian live-build.
+# Build the Opal ISO with Debian live-build.
 #
 #   sudo ./build.sh                     # release ISO (amd64)
 #   sudo ./build.sh --dev KEY.pub       # + SSH server, KEY.pub authorized for the live user (VM testing)
 #   sudo ./build.sh --atomic            # Atomic edition: atomic updates and a read-only system from the first boot
 #   sudo ./build.sh --arch arm64        # arm64 ISO (generic UEFI machines; cross-builds with qemu-user-static)
 #
-# Options combine. Runs on Debian 13 (native or WSL2). Builds in $APEX_WORK (default
-# /var/tmp/apex-build, or /var/tmp/apex-build-arm64), a Linux filesystem: live-build breaks on
-# NTFS/OneDrive paths. The ISO ends up in $APEX_WORK.
+# Options combine. Runs on Debian 13 (native or WSL2). Builds in $OPAL_WORK (default
+# /var/tmp/opal-build, or /var/tmp/opal-build-arm64), a Linux filesystem: live-build breaks on
+# NTFS/OneDrive paths. The ISO ends up in $OPAL_WORK.
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 case "$ARCH" in amd64|arm64) ;; *) echo "--arch: amd64 or arm64" >&2; exit 2 ;; esac
-WORK=${APEX_WORK:-/var/tmp/apex-build$([ "$ARCH" = amd64 ] || echo "-$ARCH")}
+WORK=${OPAL_WORK:-/var/tmp/opal-build$([ "$ARCH" = amd64 ] || echo "-$ARCH")}
 
 for tool in lb debootstrap xorriso mksquashfs; do
 	command -v "$tool" >/dev/null || { apt-get update && apt-get install -y live-build xorriso squashfs-tools mtools dosfstools; break; }
@@ -53,14 +53,14 @@ find config -type d -exec chmod 755 {} +
 find config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.chroot config/hooks/normal/*.hook.binary \
 	config/includes.chroot/usr/bin/* \
-	config/includes.chroot/usr/lib/apex/* \
+	config/includes.chroot/usr/lib/opal/* \
 	config/includes.chroot/usr/lib/live/config/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* \
 	config/includes.chroot/etc/initramfs-tools/scripts/*/*
 find config -name __pycache__ -prune -exec rm -rf {} +
 sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bin/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/*
-find config/includes.chroot/usr/lib/apex -type f -exec sed -i 's/\r$//' {} +
+find config/includes.chroot/usr/lib/opal -type f -exec sed -i 's/\r$//' {} +
 
 if [ -n "$DEV_KEY" ]; then
 	echo "openssh-server" > config/package-lists/dev.list.chroot
@@ -69,21 +69,21 @@ if [ -n "$DEV_KEY" ]; then
 	echo "dev build: SSH enabled for the live user"
 fi
 if [ "$ATOMIC" = 1 ]; then
-	install -D -m 644 /dev/stdin config/includes.chroot/etc/apex/edition <<<"atomic"
+	install -D -m 644 /dev/stdin config/includes.chroot/etc/opal/edition <<<"atomic"
 	echo "Atomic edition"
 fi
 
-# Hyprland with Apex's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
+# Hyprland with Opal's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
 # Debian's source package once per patch set and cached; live-build installs config/packages.chroot.
 # ponytail: native builds only (under qemu-user it would take hours: cross-builds keep Debian's) and
 # pinned to HYPR_VERSION; a newer backports Hyprland means rebasing the patch (or dropping it once
 # upstream handles these).
 HYPR_VERSION=0.55.2+ds-1~bpo13+1
 if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
-	HYPR=${APEX_HYPR_CACHE:-/var/tmp/apex-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch | sha256sum | cut -c1-12)
+	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch | sha256sum | cut -c1-12)
 	if ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
-		echo "Building Hyprland with Apex's patches (first build only, about 20 minutes)"
-		cat > /etc/apt/sources.list.d/apex-src.sources <<-'EOF'
+		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
+		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
 			Types: deb-src
 			URIs: https://deb.debian.org/debian
 			Suites: trixie trixie-backports
@@ -109,7 +109,7 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 			cd hyprland-*/
 			for p in "$SRC"/patches/hyprland/*.patch; do patch -p1 < "$p"; done
 			# A version above Debian's, so apt keeps this build.
-			{ printf 'hyprland (%s+apex1) trixie-backports; urgency=medium\n\n  * Apex patches (patches/hyprland).\n\n -- Apex <apex@localhost>  %s\n\n' \
+			{ printf 'hyprland (%s+opal1) trixie-backports; urgency=medium\n\n  * Opal patches (patches/hyprland).\n\n -- Opal <opal@localhost>  %s\n\n' \
 				"$HYPR_VERSION" "$(date -R)"; cat debian/changelog; } > debian/changelog.new
 			mv debian/changelog.new debian/changelog
 			DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us
@@ -120,7 +120,7 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
 fi
 
-# Apex's own files as a package (package.sh), so installed systems update them through apt.
+# Opal's own files as a package (package.sh), so installed systems update them through apt.
 mkdir -p config/packages.chroot
 bash "$SRC/package.sh" config/packages.chroot
 

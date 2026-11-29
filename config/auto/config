@@ -1,5 +1,5 @@
 #!/bin/sh
-# live-build configuration for the Apex ISO (Debian 13 "trixie" + backports).
+# live-build configuration for the Opal ISO (Debian 13 "trixie" + backports).
 set -e
 
 lb config noauto \
@@ -17,8 +17,8 @@ lb config noauto \
 	--firmware-binary true \
 	--linux-flavours amd64 \
 	--memtest none \
-	--iso-application "Apex" \
-	--iso-publisher "Apex" \
-	--iso-volume "APEX" \
-	--bootappend-live "boot=live components quiet splash loglevel=3 username=apex hostname=apex user-fullname=Apex preempt=full nowatchdog noprompt noeject" \
+	--iso-application "Opal" \
+	--iso-publisher "Opal" \
+	--iso-volume "OPAL" \
+	--bootappend-live "boot=live components quiet splash loglevel=3 username=opal hostname=opal user-fullname=Opal preempt=full nowatchdog noprompt noeject" \
 	"${@}"

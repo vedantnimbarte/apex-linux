@@ -1,0 +1,11 @@
+[Unit]
+Description=Opal: battery charge limit (System Settings > Battery)
+ConditionPathExists=/etc/opal/charge-limit
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/opal/settings-root charge-apply
+
+[Install]
+WantedBy=multi-user.target

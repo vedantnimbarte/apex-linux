@@ -1,4 +1,4 @@
-# Apex boot menu (GRUB gfxmenu). Shared by the installed system (/boot/grub/themes/apex)
+# Opal boot menu (GRUB gfxmenu). Shared by the installed system (/boot/grub/themes/opal)
 # and the live ISO (/boot/grub/live-theme). Images and fonts are made by assets/render.sh.
 title-text: ""
 desktop-image: "background.png"

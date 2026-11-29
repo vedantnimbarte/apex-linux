@@ -1,7 +1,7 @@
 name: Apt updates
 
-# Publishes apex-desktop (package.sh) to the "apt" release: a flat apt repository that installed systems
-# read through /etc/apt/sources.list.d/apex.sources, so every change merged to main reaches them in
+# Publishes opal-desktop (package.sh) to the "apt" release: a flat apt repository that installed systems
+# read through /etc/apt/sources.list.d/opal.sources, so every change merged to main reaches them in
 # Software Update. Unsigned for now (Trusted: yes; HTTPS from GitHub only).
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
           cd dist
           apt-ftparchive packages . > Packages
           gzip -9kn Packages
-          apt-ftparchive -o APT::FTPArchive::Release::Origin=Apex -o APT::FTPArchive::Release::Label=Apex release . > Release
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=Opal -o APT::FTPArchive::Release::Label=Opal release . > Release
           echo "DEB=${deb##*/}" >> "$GITHUB_ENV"
           ls -l
 
@@ -39,8 +39,8 @@ jobs:
         run: |
           cd dist
           gh release view apt >/dev/null 2>&1 ||
-            gh release create apt --prerelease --title "Apex updates (apt)" \
-              --notes "Apex's apt repository: installed systems get apex-desktop from here. Not an ISO release."
+            gh release create apt --prerelease --title "Opal updates (apt)" \
+              --notes "Opal's apt repository: installed systems get opal-desktop from here. Not an ISO release."
           gh release upload apt "$DEB" --clobber
           gh release upload apt Packages Packages.gz Release --clobber
           gh release view apt --json assets -q '.assets[].name' | grep '\.deb$' | grep -vxF "$DEB" |

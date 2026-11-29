@@ -1,0 +1,97 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Greetd
+
+// Choices made in the first-boot Setup Assistant, and applying them (root helper, then sign-in).
+Singleton {
+    id: root
+
+    property string fullName: ""
+    property string userName: ""
+    property string password: ""
+    property bool autologin: false
+    property string timezone: "UTC"
+
+    property string theme: "opal-dark"      // a theme id from `opal-theme list`, or "auto"
+    property var themes: []                 // opal-theme list --json
+    readonly property var current: themes.find(t => t.id === (theme === "auto" ? "opal-dark" : theme))
+    readonly property color accent: current?.colors.accent ?? "#0a84ff"
+    readonly property string wallpaper: current?.wallpapers[0] ?? "/usr/share/opal/wallpapers/default.jpg"
+    property string windows: "floating"    // floating | tiling
+    property string cmdKey: "super"        // super | alt
+    property bool naturalScroll: true
+    property var apps: []
+    property bool dev: false                // Developer Tools bundle
+    property string agent: "claude"         // default coding agent
+    property var keys: ({})                 // API keys, moved into the keyring at first login
+
+    readonly property var devBundle: ["dev-tools", "mise", "node", "uv", "docker", "lazydocker"]
+
+    property bool working: false
+    property string error: ""
+
+    // "Ada Lovelace" -> "ada"
+    function suggestName(full) {
+        const first = (full.trim().split(/\s+/)[0] || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "")
+        return /^[a-z]/.test(first) ? first.slice(0, 32) : (first ? "u" + first : "")
+    }
+    function toggleApp(id) { apps = apps.includes(id) ? apps.filter(a => a !== id) : apps.concat([id]) }
+    // The first agent picked becomes the default; removing the default passes it to the next one.
+    readonly property var agentIds: ({ "claude-code": "claude", "codex": "codex", "gemini-cli": "gemini", "opencode": "opencode" })
+    function toggleAgent(id, name) {
+        toggleApp(id)
+        const picked = apps.filter(a => agentIds[a])
+        if (apps.includes(id) && picked.length === 1) agent = name
+        else if (!apps.includes(id) && agent === name) agent = picked.length ? agentIds[picked[0]] : "claude"
+    }
+
+    Process {
+        running: true
+        command: ["opal-theme", "list", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { root.themes = JSON.parse(text) } catch (e) {} } }
+    }
+
+    function apply() {
+        error = ""
+        working = true
+        helper.running = true
+    }
+
+    Process {
+        id: helper
+        command: ["sudo", "-n", "/usr/lib/opal/setup-helper", "apply"]
+        stdinEnabled: true
+        onStarted: {
+            write(JSON.stringify({
+                user: { name: root.userName, fullName: root.fullName, password: root.password, autologin: root.autologin },
+                timezone: root.timezone,
+                prefs: { theme: root.theme, windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
+                apps: (root.dev ? root.devBundle : []).concat(root.apps),
+                keys: root.keys,
+            }) + "\n")
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                let r
+                try { r = JSON.parse(line) } catch (e) { return }
+                if (r.error) { root.error = r.error; root.working = false }
+                if (r.done) Greetd.createSession(root.userName)
+            }
+        }
+        onExited: code => { if (code !== 0 && !root.error) { root.error = "Setup couldn't save your settings."; root.working = false } }
+    }
+
+    // Sign straight into the new account.
+    Connections {
+        target: Greetd
+        function onAuthMessage(message, error, responseRequired, echoResponse) {
+            if (responseRequired) Greetd.respond(root.password)
+        }
+        function onAuthFailure(message) { root.error = "Your account was created, but signing in failed: " + message; root.working = false }
+        // greetd joins this argv with spaces and runs it via `sh -c "exec …"`: no nested shells or quoting.
+        function onReadyToLaunch() { Greetd.launch(["systemd-cat", "-t", "hyprland", "start-hyprland"]) }
+        function onError(message) { root.error = message; root.working = false }
+    }
+}

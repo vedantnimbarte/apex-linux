@@ -1,3 +1,0 @@
-#!/bin/sh
-# "Install Apex" from the live desktop: open the installer over the desktop.
-exec qs -p /usr/share/apex/installer "$@"

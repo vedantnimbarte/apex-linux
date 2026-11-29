@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Basic and scientific calculations
+Exec=opal-calculator
+Icon=accessories-calculator
+StartupWMClass=opal-calculator
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculator;calc;math;maths;sum;scientific;

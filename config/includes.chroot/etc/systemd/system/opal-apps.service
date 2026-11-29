@@ -1,0 +1,15 @@
+[Unit]
+Description=Opal: install the apps chosen in Setup Assistant
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/opal/apps-queue
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/opal-install-apps
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

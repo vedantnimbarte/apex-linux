@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 
-# VM disks, firmware vars, built images (build output lives in WSL /var/tmp/apex-build)
+# VM disks, firmware vars, built images (build output lives in WSL /var/tmp/opal-build)
 *.qcow2
 *.img
 *.iso
