@@ -41,8 +41,10 @@ find "$pkg" -type f -exec chmod 644 {} +
 chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
 sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
 
-# The apps share their controls: /usr/share/apex/ui, linked into each app's folder.
-for app in settings store monitor disks files welcome; do ln -sfn ../ui "$pkg/usr/share/apex/$app/ui"; done
+# The apps share their controls: /usr/share/apex/ui, linked into the folder of every app that imports "ui".
+for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/apex/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done
+# The shell, installer and greeter are Quickshell configs of their own: they get the translations as a link.
+for dir in shell installer greeter; do ln -sfn ../ui/I18n.qml "$pkg/usr/share/apex/$dir/I18n.qml"; done
 echo "$base" > "$pkg/usr/share/apex/version"
 
 # Where updates come from (unsigned for now: HTTPS from GitHub only).

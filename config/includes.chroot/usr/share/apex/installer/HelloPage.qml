@@ -31,7 +31,7 @@ Item {
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: "Let's set up Apex."
+            text: I18n.tr("Let's set up Apex.")
             color: Style.dim
             font { family: Style.font; pixelSize: 17 }
         }

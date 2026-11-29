@@ -70,71 +70,71 @@ Singleton {
 
     function apexMenu() {
         return [
-            { text: "About This Computer", action: () => About.show() },
+            { text: I18n.tr("About This Computer"), action: () => About.show() },
             { sep: true },
-            { text: "System Settings…", action: () => Quickshell.execDetached(["apex-settings"]) },
-            { text: "App Store…", action: () => Quickshell.execDetached(["apex-store"]) },
+            { text: I18n.tr("System Settings…"), action: () => Quickshell.execDetached(["apex-settings"]) },
+            { text: I18n.tr("App Store…"), action: () => Quickshell.execDetached(["apex-store"]) },
             { text: Updates.count > 0 ? "Software Update… (" + Updates.count + ")" : Updates.staged ? "Restart to Update…" : "Software Update…",
               action: () => Quickshell.execDetached(["apex-settings", "update"]) },
             { sep: true },
-            { text: "Game Mode", enabled: Apps.byId("steam") !== null, action: () => Quickshell.execDetached(["apex-session", "switch", "game"]) },
+            { text: I18n.tr("Game Mode"), enabled: Apps.byId("steam") !== null, action: () => Quickshell.execDetached(["apex-session", "switch", "game"]) },
             { sep: true },
-            { text: "Force Quit " + appName, hint: "⌥⌘⎋", enabled: hasApp, action: () => Hypr.dispatch("hl.dsp.window.kill()") },
+            { text: I18n.tr("Force Quit ") + appName, hint: "⌥⌘⎋", enabled: hasApp, action: () => Hypr.dispatch("hl.dsp.window.kill()") },
             { sep: true },
-            { text: "Sleep", action: () => Session.sleep() },
-            { text: "Restart…", action: () => Session.ask("restart") },
-            { text: "Shut Down…", action: () => Session.ask("shutdown") },
+            { text: I18n.tr("Sleep"), action: () => Session.sleep() },
+            { text: I18n.tr("Restart…"), action: () => Session.ask("restart") },
+            { text: I18n.tr("Shut Down…"), action: () => Session.ask("shutdown") },
             { sep: true },
-            { text: "Lock Screen", hint: "⌃⌘Q", action: () => Session.lock() },
-            { text: "Log Out…", hint: "⇧⌘Q", action: () => Session.ask("logout") },
+            { text: I18n.tr("Lock Screen"), hint: I18n.tr("⌃⌘Q"), action: () => Session.lock() },
+            { text: I18n.tr("Log Out…"), hint: I18n.tr("⇧⌘Q"), action: () => Session.ask("logout") },
         ]
     }
 
     function appMenu() {
         return [
-            { text: "Hide " + appName, hint: "⌘H", enabled: hasApp, action: () => Hypr.lua("apex.hide_app()") },
+            { text: I18n.tr("Hide ") + appName, hint: I18n.tr("⌘H"), enabled: hasApp, action: () => Hypr.lua("apex.hide_app()") },
             { sep: true },
-            { text: "Quit " + appName, hint: "⌘Q", enabled: hasApp, action: () => Hypr.lua("apex.quit_app()") },
+            { text: I18n.tr("Quit ") + appName, hint: I18n.tr("⌘Q"), enabled: hasApp, action: () => Hypr.lua("apex.quit_app()") },
         ]
     }
 
     function fileMenu() {
         return [
-            { text: "New Window", hint: "⌘N", enabled: hasApp, action: key("N") },
-            { text: "New Tab", hint: "⌘T", enabled: hasApp, action: key("T") },
-            { text: "Open…", hint: "⌘O", enabled: hasApp, action: key("O") },
+            { text: I18n.tr("New Window"), hint: I18n.tr("⌘N"), enabled: hasApp, action: key("N") },
+            { text: I18n.tr("New Tab"), hint: I18n.tr("⌘T"), enabled: hasApp, action: key("T") },
+            { text: I18n.tr("Open…"), hint: I18n.tr("⌘O"), enabled: hasApp, action: key("O") },
             { sep: true },
-            { text: "Save", hint: "⌘S", enabled: hasApp, action: key("S") },
-            { text: "Save As…", hint: "⇧⌘S", enabled: hasApp, action: key("S", true) },
-            { text: "Print…", hint: "⌘P", enabled: hasApp, action: key("P") },
+            { text: I18n.tr("Save"), hint: I18n.tr("⌘S"), enabled: hasApp, action: key("S") },
+            { text: I18n.tr("Save As…"), hint: I18n.tr("⇧⌘S"), enabled: hasApp, action: key("S", true) },
+            { text: I18n.tr("Print…"), hint: I18n.tr("⌘P"), enabled: hasApp, action: key("P") },
             { sep: true },
-            { text: "Close", hint: "⌘W", enabled: hasApp, action: () => Hypr.lua("apex.close()") },
+            { text: I18n.tr("Close"), hint: I18n.tr("⌘W"), enabled: hasApp, action: () => Hypr.lua("apex.close()") },
         ]
     }
 
     function editMenu() {
         return [
-            { text: "Undo", hint: "⌘Z", enabled: hasApp, action: key("Z") },
-            { text: "Redo", hint: "⇧⌘Z", enabled: hasApp, action: key("Z", true) },
+            { text: I18n.tr("Undo"), hint: I18n.tr("⌘Z"), enabled: hasApp, action: key("Z") },
+            { text: I18n.tr("Redo"), hint: I18n.tr("⇧⌘Z"), enabled: hasApp, action: key("Z", true) },
             { sep: true },
-            { text: "Cut", hint: "⌘X", enabled: hasApp, action: key("X") },
-            { text: "Copy", hint: "⌘C", enabled: hasApp, action: key("C") },
-            { text: "Paste", hint: "⌘V", enabled: hasApp, action: key("V") },
-            { text: "Select All", hint: "⌘A", enabled: hasApp, action: key("A") },
+            { text: I18n.tr("Cut"), hint: I18n.tr("⌘X"), enabled: hasApp, action: key("X") },
+            { text: I18n.tr("Copy"), hint: I18n.tr("⌘C"), enabled: hasApp, action: key("C") },
+            { text: I18n.tr("Paste"), hint: I18n.tr("⌘V"), enabled: hasApp, action: key("V") },
+            { text: I18n.tr("Select All"), hint: I18n.tr("⌘A"), enabled: hasApp, action: key("A") },
             { sep: true },
-            { text: "Find…", hint: "⌘F", enabled: hasApp, action: key("F") },
+            { text: I18n.tr("Find…"), hint: I18n.tr("⌘F"), enabled: hasApp, action: key("F") },
         ]
     }
 
     function viewMenu() {
         return [
-            { text: "Zoom In", hint: "⌘+", enabled: hasApp, action: key("equal") },
-            { text: "Zoom Out", hint: "⌘−", enabled: hasApp, action: key("minus") },
-            { text: "Actual Size", hint: "⌘0", enabled: hasApp, action: key("0") },
+            { text: I18n.tr("Zoom In"), hint: "⌘+", enabled: hasApp, action: key("equal") },
+            { text: I18n.tr("Zoom Out"), hint: "⌘−", enabled: hasApp, action: key("minus") },
+            { text: I18n.tr("Actual Size"), hint: "⌘0", enabled: hasApp, action: key("0") },
             { sep: true },
-            { text: "Reload", hint: "⌘R", enabled: hasApp, action: key("R") },
+            { text: I18n.tr("Reload"), hint: I18n.tr("⌘R"), enabled: hasApp, action: key("R") },
             { sep: true },
-            { text: (active?.lastIpcObject?.fullscreen ?? 0) >= 2 ? "Exit Full Screen" : "Enter Full Screen", hint: "⌃⌘F", enabled: hasApp,
+            { text: (active?.lastIpcObject?.fullscreen ?? 0) >= 2 ? "Exit Full Screen" : "Enter Full Screen", hint: I18n.tr("⌃⌘F"), enabled: hasApp,
               action: () => Hypr.dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') },
         ]
     }
@@ -146,47 +146,47 @@ Singleton {
                                          action: () => Hypr.workspace(d.id) }))
             .concat([
                 { sep: true },
-                { text: "New Desktop", action: () => Hypr.newDesktop() },
-                { text: "Remove This Desktop", enabled: Hypr.desktops.length > 1, action: () => Hypr.removeDesktop() },
+                { text: I18n.tr("New Desktop"), action: () => Hypr.newDesktop() },
+                { text: I18n.tr("Remove This Desktop"), enabled: Hypr.desktops.length > 1, action: () => Hypr.removeDesktop() },
                 { sep: true },
-                { text: "Overview", hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "mission", "toggle"]) },
+                { text: I18n.tr("Overview"), hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "mission", "toggle"]) },
             ])
     }
 
     function windowMenu() {
         const list = [
-            { text: "Minimize", hint: "⌘M", enabled: hasApp, action: () => Hypr.lua("apex.minimize()") },
-            { text: "Zoom", enabled: hasApp, action: () => Hypr.lua('apex.snap("up")') },
+            { text: I18n.tr("Minimize"), hint: I18n.tr("⌘M"), enabled: hasApp, action: () => Hypr.lua("apex.minimize()") },
+            { text: I18n.tr("Zoom"), enabled: hasApp, action: () => Hypr.lua('apex.snap("up")') },
             { sep: true },
-            { text: "Tile Window to Left", hint: "⌥⌘←", enabled: hasApp, action: () => Hypr.lua('apex.snap("left")') },
-            { text: "Tile Window to Right", hint: "⌥⌘→", enabled: hasApp, action: () => Hypr.lua('apex.snap("right")') },
-            { text: "Center", hint: "⌥⌘↓", enabled: hasApp, action: () => Hypr.lua('apex.snap("down")') },
-            { text: "Fill", hint: "⌥⌘↩", enabled: hasApp, action: () => Hypr.lua('apex.snap("fill")') },
+            { text: I18n.tr("Tile Window to Left"), hint: "⌥⌘←", enabled: hasApp, action: () => Hypr.lua('apex.snap("left")') },
+            { text: I18n.tr("Tile Window to Right"), hint: "⌥⌘→", enabled: hasApp, action: () => Hypr.lua('apex.snap("right")') },
+            { text: I18n.tr("Center"), hint: "⌥⌘↓", enabled: hasApp, action: () => Hypr.lua('apex.snap("down")') },
+            { text: I18n.tr("Fill"), hint: "⌥⌘↩", enabled: hasApp, action: () => Hypr.lua('apex.snap("fill")') },
             { sep: true },
-            { text: "Top Left Quarter", hint: "⌥⌘U", enabled: hasApp, action: () => Hypr.lua('apex.snap("tl")') },
-            { text: "Top Right Quarter", hint: "⌥⌘I", enabled: hasApp, action: () => Hypr.lua('apex.snap("tr")') },
-            { text: "Bottom Left Quarter", hint: "⌥⌘J", enabled: hasApp, action: () => Hypr.lua('apex.snap("bl")') },
-            { text: "Bottom Right Quarter", hint: "⌥⌘K", enabled: hasApp, action: () => Hypr.lua('apex.snap("br")') },
-            { text: "Left Third", hint: "⌥⌘D", enabled: hasApp, action: () => Hypr.lua('apex.snap("l3")') },
-            { text: "Center Third", hint: "⌥⌘F", enabled: hasApp, action: () => Hypr.lua('apex.snap("c3")') },
-            { text: "Right Third", hint: "⌥⌘G", enabled: hasApp, action: () => Hypr.lua('apex.snap("r3")') },
-            { text: "Left Two Thirds", hint: "⌥⌘E", enabled: hasApp, action: () => Hypr.lua('apex.snap("l23")') },
-            { text: "Right Two Thirds", hint: "⌥⌘T", enabled: hasApp, action: () => Hypr.lua('apex.snap("r23")') },
+            { text: I18n.tr("Top Left Quarter"), hint: I18n.tr("⌥⌘U"), enabled: hasApp, action: () => Hypr.lua('apex.snap("tl")') },
+            { text: I18n.tr("Top Right Quarter"), hint: I18n.tr("⌥⌘I"), enabled: hasApp, action: () => Hypr.lua('apex.snap("tr")') },
+            { text: I18n.tr("Bottom Left Quarter"), hint: I18n.tr("⌥⌘J"), enabled: hasApp, action: () => Hypr.lua('apex.snap("bl")') },
+            { text: I18n.tr("Bottom Right Quarter"), hint: I18n.tr("⌥⌘K"), enabled: hasApp, action: () => Hypr.lua('apex.snap("br")') },
+            { text: I18n.tr("Left Third"), hint: I18n.tr("⌥⌘D"), enabled: hasApp, action: () => Hypr.lua('apex.snap("l3")') },
+            { text: I18n.tr("Center Third"), hint: I18n.tr("⌥⌘F"), enabled: hasApp, action: () => Hypr.lua('apex.snap("c3")') },
+            { text: I18n.tr("Right Third"), hint: I18n.tr("⌥⌘G"), enabled: hasApp, action: () => Hypr.lua('apex.snap("r3")') },
+            { text: I18n.tr("Left Two Thirds"), hint: I18n.tr("⌥⌘E"), enabled: hasApp, action: () => Hypr.lua('apex.snap("l23")') },
+            { text: I18n.tr("Right Two Thirds"), hint: I18n.tr("⌥⌘T"), enabled: hasApp, action: () => Hypr.lua('apex.snap("r23")') },
             { sep: true },
-            { text: "Tile This Desktop", hint: "⌃⌘T", checked: tiled, action: () => Hypr.lua("apex.toggle_tiling()") },
-            { text: "Overview", hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
+            { text: I18n.tr("Tile This Desktop"), hint: I18n.tr("⌃⌘T"), checked: tiled, action: () => Hypr.lua("apex.toggle_tiling()") },
+            { text: I18n.tr("Overview"), hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
             { sep: true },
         ]
         for (const ws of Hyprland.workspaces.values.filter(w => w.id > 0 && w.id !== Hyprland.focusedWorkspace?.id))
-            list.push({ text: "Move to Desktop " + ws.id, enabled: hasApp, action: () => Hypr.moveTo(active, ws.id) })
-        list.push({ text: "Move to New Desktop", enabled: hasApp, action: () => Hypr.moveTo(active, '"emptyn"') })
+            list.push({ text: I18n.tr("Move to Desktop ") + ws.id, enabled: hasApp, action: () => Hypr.moveTo(active, ws.id) })
+        list.push({ text: I18n.tr("Move to New Desktop"), enabled: hasApp, action: () => Hypr.moveTo(active, '"emptyn"') })
         return list
     }
 
     function helpMenu() {
         return [
-            { text: "Search", hint: "⌘Space", action: () => Hypr.sh(Theme.ipc + "spotlight toggle") },
-            { text: "Keyboard Shortcuts", action: () => Quickshell.execDetached(["apex-settings", "keyboard"]) },
+            { text: I18n.tr("Search"), hint: I18n.tr("⌘Space"), action: () => Hypr.sh(Theme.ipc + "spotlight toggle") },
+            { text: I18n.tr("Keyboard Shortcuts"), action: () => Quickshell.execDetached(["apex-settings", "keyboard"]) },
         ]
     }
 }

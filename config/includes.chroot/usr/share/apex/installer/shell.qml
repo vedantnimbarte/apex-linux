@@ -139,7 +139,7 @@ ShellRoot {
                         }
                         Btn {
                             visible: root.step > 0 && (root.step < 5 || Engine.error !== "")
-                            text: "Back"
+                            text: I18n.tr("Back")
                             onClicked: root.back()
                         }
                         Item { Layout.fillWidth: true }

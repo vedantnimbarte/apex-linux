@@ -14,13 +14,13 @@ Popover {
             Layout.fillWidth: true
             Text {
                 Layout.fillWidth: true
-                text: "Notifications"
+                text: I18n.tr("Notifications")
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
             }
             Text {
                 visible: Notifs.history.length > 0
-                text: "Clear All"
+                text: I18n.tr("Clear All")
                 color: Theme.accent
                 font { family: Theme.font; pixelSize: 12 }
                 MouseArea { anchors.fill: parent; onClicked: Notifs.clearAll() }
@@ -31,7 +31,7 @@ Popover {
             visible: Notifs.history.length === 0
             Layout.alignment: Qt.AlignHCenter
             Layout.margins: 20
-            text: "No Notifications"
+            text: I18n.tr("No Notifications")
             color: Theme.textDim
             font { family: Theme.font; pixelSize: 13 }
         }

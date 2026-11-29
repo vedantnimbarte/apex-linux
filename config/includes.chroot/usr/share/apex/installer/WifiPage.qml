@@ -6,7 +6,7 @@ import Quickshell.Networking
 // Step 3: network (optional). Wired connections are used automatically.
 ColumnLayout {
     id: page
-    readonly property string title: "Connect to the internet"
+    readonly property string title: I18n.tr("Connect to the internet")
     readonly property string subtitle: online
         ? "You're connected. Apex will be ready to update right after installing."
         : "Optional. Connecting lets Apex set up drivers and updates on first start."
@@ -24,14 +24,14 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: page.wired !== null
         icon: "network-wired"
-        title: "Wired connection"
-        detail: "Connected"
+        title: I18n.tr("Wired connection")
+        detail: I18n.tr("Connected")
         selected: true
     }
 
     Text {
         visible: page.wifi === null && page.wired === null
-        text: "No network hardware found. You can continue without a connection."
+        text: I18n.tr("No network hardware found. You can continue without a connection.")
         color: Style.dim
         font { family: Style.font; pixelSize: 13 }
     }
@@ -70,12 +70,12 @@ ColumnLayout {
                     id: psk
                     Layout.fillWidth: true
                     password: true
-                    placeholder: "Wi-Fi password"
+                    placeholder: I18n.tr("Wi-Fi password")
                     onAccepted: join.clicked()
                 }
                 Btn {
                     id: join
-                    text: "Join"
+                    text: I18n.tr("Join")
                     kind: "primary"
                     onClicked: { row.modelData.connectWithPsk(psk.text); psk.text = ""; page.askPsk = null }
                 }

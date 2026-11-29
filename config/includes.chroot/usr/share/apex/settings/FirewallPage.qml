@@ -7,7 +7,7 @@ import "ui"
 // Reading the state needs no password for administrators (polkit rule 50-apex-settings.rules).
 Page {
     id: page
-    title: "Firewall"
+    title: I18n.tr("Firewall")
 
     readonly property string blockComment: "Apex: block all incoming"
     property bool loaded: false
@@ -41,27 +41,27 @@ Page {
         return [what, verb + (r.dir === "IN" ? "" : " (" + r.dir.toLowerCase() + ")") + (r.from.startsWith("Anywhere") ? "" : " from " + r.from)]
     }
 
-    Caption { visible: !page.loaded && !status.running && status.error === ""; text: "Enter your password to see the firewall settings." }
-    Caption { visible: page.missing; text: "The firewall (ufw) isn't installed." }
+    Caption { visible: !page.loaded && !status.running && status.error === ""; text: I18n.tr("Enter your password to see the firewall settings.") }
+    Caption { visible: page.missing; text: I18n.tr("The firewall (ufw) isn't installed.") }
 
     Group {
         visible: page.loaded && !page.missing
         SRow {
-            label: "Firewall"
+            label: I18n.tr("Firewall")
             icon: "security-high-symbolic"
             detail: page.active ? "On. Incoming connections are blocked unless allowed below." : "Off. Any app can accept incoming connections."
             Toggle { checked: page.active; enabled: !act.running; onToggled: on => act.root(["fw-enable", on ? "on" : "off"]) }
         }
         SRow {
             visible: page.active
-            label: "Block all incoming connections"
-            detail: "Also blocks the apps and ports allowed below. Replies to your own connections still come in."
+            label: I18n.tr("Block all incoming connections")
+            detail: I18n.tr("Also blocks the apps and ports allowed below. Replies to your own connections still come in.")
             Toggle { checked: page.blockAll; enabled: !act.running; onToggled: on => act.root(["fw-block-all", on ? "on" : "off"]) }
         }
     }
     Caption { visible: act.error !== "" || status.error !== ""; text: act.error || status.error; color: Theme.red }
 
-    Header { visible: page.active; text: "Rules" }
+    Header { visible: page.active; text: I18n.tr("Rules") }
     Group {
         visible: page.active
         Repeater {
@@ -71,23 +71,23 @@ Page {
                 readonly property var l: page.label(modelData)
                 label: l[0]
                 detail: l[1] + (modelData.comment ? " · " + modelData.comment : "")
-                Button { text: "Remove"; enabled: !act.running; onClicked: act.root(["fw-delete", String(modelData.num)]) }
+                Button { text: I18n.tr("Remove"); enabled: !act.running; onClicked: act.root(["fw-delete", String(modelData.num)]) }
             }
         }
-        SRow { visible: page.shown.length === 0; label: "No rules"; detail: "Nothing can connect to this computer from outside." }
+        SRow { visible: page.shown.length === 0; label: I18n.tr("No rules"); detail: I18n.tr("Nothing can connect to this computer from outside.") }
     }
 
-    Header { visible: page.active; text: "Allow" }
+    Header { visible: page.active; text: I18n.tr("Allow") }
     Group {
         visible: page.active
         SRow {
             visible: page.apps.length > 0
-            label: "An app or service"
+            label: I18n.tr("An app or service")
             Select { options: page.apps.map(a => [a, a]); value: page.app; onPicked: v => page.app = v }
-            Button { text: "Allow"; enabled: page.app !== "" && !act.running; onClicked: act.root(["fw-allow", page.app]) }
+            Button { text: I18n.tr("Allow"); enabled: page.app !== "" && !act.running; onClicked: act.root(["fw-allow", page.app]) }
         }
         SRow {
-            label: "A port"
+            label: I18n.tr("A port")
             detail: "e.g. 8080, 8080/tcp or 6000:6007/udp"
             Field {
                 id: port
@@ -98,7 +98,7 @@ Page {
             Button {
                 id: allowPort
                 readonly property string spec: port.text.trim()
-                text: "Allow"
+                text: I18n.tr("Allow")
                 enabled: /^\d{1,5}(\/(tcp|udp))?$|^\d{1,5}:\d{1,5}\/(tcp|udp)$/.test(spec) && !act.running
                 onClicked: { if (enabled) { act.root(["fw-allow", spec]); port.text = "" } }
             }

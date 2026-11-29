@@ -10,10 +10,10 @@ Page {
     property var busy: ({})
     signal install(string id)
 
-    Caption { text: view.title === "Apps" ? "Hand-picked apps that work well on Apex. Search Flathub for thousands more." :
-                    view.title === "Develop" ? "Developer tools, set up the Apex way: user installs where possible, databases in Docker." :
-                    view.title === "AI" ? "Coding agents, local models and AI features. Everything local runs on this computer." :
-                    "Drivers and toolkits for GPU computing." }
+    Caption { text: view.title === I18n.tr("Apps") ? I18n.tr("Hand-picked apps that work well on Apex. Search Flathub for thousands more.") :
+                    view.title === I18n.tr("Develop") ? I18n.tr("Developer tools, set up the Apex way: user installs where possible, databases in Docker.") :
+                    view.title === I18n.tr("AI") ? I18n.tr("Coding agents, local models and AI features. Everything local runs on this computer.") :
+                    I18n.tr("Drivers and toolkits for GPU computing.") }
 
     GridLayout {
         Layout.fillWidth: true

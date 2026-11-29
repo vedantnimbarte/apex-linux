@@ -5,8 +5,8 @@ import Quickshell
 // Step 4: where to install. Erase a disk, use free space next to Windows, or assign partitions.
 Flickable {
     id: page
-    readonly property string title: "Where do you want to install Apex?"
-    readonly property string subtitle: "Choose a disk and how to use it."
+    readonly property string title: I18n.tr("Where do you want to install Apex?")
+    readonly property string subtitle: I18n.tr("Choose a disk and how to use it.")
     readonly property bool ready: {
         if (!Engine.uefi || !Plan.mode) return false
         if (Plan.mode === "erase" && !Plan.disk) return false
@@ -42,7 +42,7 @@ Flickable {
 
         Text {
             visible: Engine.probing
-            text: "Looking for disks…"
+            text: I18n.tr("Looking for disks…")
             color: Style.dim
             font { family: Style.font; pixelSize: 13 }
         }
@@ -80,7 +80,7 @@ Flickable {
         Text {
             visible: Plan.disk !== null
             Layout.topMargin: 10
-            text: "How to use " + (Plan.disk?.model ?? "")
+            text: I18n.tr("How to use ") + (Plan.disk?.model ?? "")
             color: Style.text
             font { family: Style.font; pixelSize: 13; weight: Font.DemiBold }
         }
@@ -89,7 +89,7 @@ Flickable {
             Layout.fillWidth: true
             visible: Plan.disk !== null
             icon: "edit-delete"
-            title: "Erase disk and install Apex"
+            title: I18n.tr("Erase disk and install Apex")
             detail: Plan.disk?.hasWindows
                 ? "Windows and everything else on this disk will be deleted."
                 : "Everything on this disk (" + Style.size(Plan.disk?.size ?? 0) + ") will be deleted."
@@ -121,8 +121,8 @@ Flickable {
             Layout.fillWidth: true
             visible: Plan.disk !== null && page.allParts.length > 0
             icon: "preferences-system"
-            title: "Choose partitions (advanced)"
-            detail: "Use partitions you prepared with another tool. Apex formats the one you choose for the system."
+            title: I18n.tr("Choose partitions (advanced)")
+            detail: I18n.tr("Use partitions you prepared with another tool. Apex formats the one you choose for the system.")
             selected: Plan.mode === "manual"
             onClicked: { Plan.mode = "manual"; Plan.encrypt = false }
         }
@@ -134,7 +134,7 @@ Flickable {
             Layout.leftMargin: 12
             spacing: 4
             Text {
-                text: "Assign: System (formatted), Home (optional, kept unless you format it), EFI (boot files)."
+                text: I18n.tr("Assign: System (formatted), Home (optional, kept unless you format it), EFI (boot files).")
                 color: Style.dim
                 font { family: Style.font; pixelSize: 12 }
             }
@@ -189,7 +189,7 @@ Flickable {
                 Layout.fillWidth: true
                 visible: Plan.home !== ""
                 implicitHeight: 40
-                title: "Format the Home partition (deletes its files)"
+                title: I18n.tr("Format the Home partition (deletes its files)")
                 selected: Plan.formatHome
                 onClicked: Plan.formatHome = !Plan.formatHome
             }
@@ -202,7 +202,7 @@ Flickable {
             visible: Plan.disk !== null
             enabled: Plan.mode !== "manual"
             icon: "security-high"
-            title: "Encrypt Apex"
+            title: I18n.tr("Encrypt Apex")
             detail: Plan.mode === "manual" ? "Not available with manually chosen partitions."
                   : "Protects your files if the computer is lost. You'll enter this password every time Apex starts. If you forget it, the data can't be recovered."
             selected: Plan.encrypt
@@ -212,12 +212,12 @@ Flickable {
             visible: Plan.encrypt
             Layout.fillWidth: true
             spacing: 8
-            Field { Layout.fillWidth: true; password: true; placeholder: "Encryption password"; onTextChanged: Plan.passphrase = text }
-            Field { id: confirm; Layout.fillWidth: true; password: true; placeholder: "Verify password" }
+            Field { Layout.fillWidth: true; password: true; placeholder: I18n.tr("Encryption password"); onTextChanged: Plan.passphrase = text }
+            Field { id: confirm; Layout.fillWidth: true; password: true; placeholder: I18n.tr("Verify password") }
         }
         Text {
             visible: Plan.encrypt && confirm.text !== "" && confirm.text !== Plan.passphrase
-            text: "The passwords don't match."
+            text: I18n.tr("The passwords don't match.")
             color: Style.red
             font { family: Style.font; pixelSize: 12 }
         }

@@ -7,7 +7,7 @@ import "ui"
 // Time Machine: hourly Btrfs backups of the system and home to an external disk (apex-backup).
 Page {
     id: page
-    title: "Backups"
+    title: I18n.tr("Backups")
 
     property var st: ({})          // apex-backup status --json
     property var disks: []         // apex-backup disks --json
@@ -84,24 +84,24 @@ Page {
         }
         SRow {
             visible: page.st.configured ?? false
-            label: "Back up automatically"
-            detail: "Every hour while the disk is connected."
+            label: I18n.tr("Back up automatically")
+            detail: I18n.tr("Every hour while the disk is connected.")
             Toggle { checked: page.st.auto ?? false; onToggled: on => page.run(["auto", on ? "on" : "off"]) }
         }
         SRow {
             visible: page.st.configured ?? false
-            label: "Backups"
+            label: I18n.tr("Backups")
             detail: (page.st.count ?? 0) + " on the disk"
-            Button { text: "Browse Backups"; enabled: page.st.present ?? false; onClicked: page.run(["browse"]) }
+            Button { text: I18n.tr("Browse Backups"); enabled: page.st.present ?? false; onClicked: page.run(["browse"]) }
             Button {
-                text: "Restore…"
+                text: I18n.tr("Restore…")
                 enabled: page.st.present ?? false
                 onClicked: { page.restoring = true; page.backup = null; page.message = ""; listProbe.running = true }
             }
-            Button { text: "Back Up Now"; primary: true; enabled: (page.st.present ?? false) && !page.st.running; onClicked: page.run(["now"]) }
+            Button { text: I18n.tr("Back Up Now"); primary: true; enabled: (page.st.present ?? false) && !page.st.running; onClicked: page.run(["now"]) }
         }
     }
-    Caption { text: "Restore… puts files back from any backup, next to the originals as “name (restored)”, so nothing is overwritten. Restoring your whole home folder takes a snapshot first, so it can be undone." }
+    Caption { text: I18n.tr("Restore… puts files back from any backup, next to the originals as “name (restored)”, so nothing is overwritten. Restoring your whole home folder takes a snapshot first, so it can be undone.") }
 
     Header { visible: page.restoring; text: page.backup ? "Restore from " + page.when(page.backup.time) : "Restore from a Backup" }
     Group {
@@ -114,19 +114,19 @@ Page {
                 icon: "document-open-recent-symbolic"
                 detail: modelData.system ? "Home folder and system" : "Home folder"
                 onClicked: page.browseBackup(modelData, "")
-                Button { text: "Browse…"; onClicked: page.browseBackup(modelData, "") }
+                Button { text: I18n.tr("Browse…"); onClicked: page.browseBackup(modelData, "") }
             }
         }
         SRow { visible: page.backups.length === 0; label: listProbe.running ? "Looking for backups…" : "No backups on the disk yet" }
-        SRow { label: ""; Button { text: "Cancel"; onClicked: page.restoring = false } }
+        SRow { label: ""; Button { text: I18n.tr("Cancel"); onClicked: page.restoring = false } }
     }
     Group {
         visible: page.restoring && page.backup !== null
         SRow {
             label: page.folder === "" ? "Home folder" : "Home › " + page.folder.split("/").join(" › ")
             icon: "user-home-symbolic"
-            Button { text: "‹ Back"; enabled: page.folder !== ""; onClicked: page.browseBackup(page.backup, page.folder.split("/").slice(0, -1).join("/")) }
-            Button { text: "All Backups"; onClicked: { page.backup = null; page.picked = {} } }
+            Button { text: I18n.tr("‹ Back"); enabled: page.folder !== ""; onClicked: page.browseBackup(page.backup, page.folder.split("/").slice(0, -1).join("/")) }
+            Button { text: I18n.tr("All Backups"); onClicked: { page.backup = null; page.picked = {} } }
         }
         Repeater {
             // ponytail: first 500 entries of a folder; a real list view if people keep huge flat folders
@@ -151,9 +151,9 @@ Page {
         SRow { visible: page.items.length === 0; label: filesProbe.running ? "Opening…" : "This folder is empty" }
         SRow {
             label: Object.keys(page.picked).length ? Object.keys(page.picked).length + " selected" : ""
-            Button { text: "Restore Whole Home Folder…"; destructive: true; onClicked: page.confirmHome = true }
+            Button { text: I18n.tr("Restore Whole Home Folder…"); destructive: true; onClicked: page.confirmHome = true }
             Button {
-                text: "Restore"
+                text: I18n.tr("Restore")
                 primary: true
                 enabled: Object.keys(page.picked).length > 0 && !restoreProc.running
                 onClicked: { page.message = ""; restoreProc.command = ["apex-backup", "restore-files", page.backup.stamp].concat(Object.keys(page.picked)); restoreProc.running = true }
@@ -176,22 +176,22 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Restore your whole home folder from " + (page.backup ? page.when(page.backup.time) : "") + "?"
+                text: I18n.tr("Restore your whole home folder from ") + (page.backup ? page.when(page.backup.time) : "") + "?"
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Every file in your home folder goes back to how it was then; files made since are removed. A snapshot of your home folder is taken first, so you can get today's files back. Log out and back in afterwards."
+                text: I18n.tr("Every file in your home folder goes back to how it was then; files made since are removed. A snapshot of your home folder is taken first, so you can get today's files back. Log out and back in afterwards.")
                 color: Theme.textDim
                 font { family: Theme.font; pixelSize: 12 }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
-                Button { text: "Cancel"; onClicked: page.confirmHome = false }
+                Button { text: I18n.tr("Cancel"); onClicked: page.confirmHome = false }
                 Button {
-                    text: "Restore Home Folder"
+                    text: I18n.tr("Restore Home Folder")
                     destructive: true
                     onClicked: {
                         Quickshell.execDetached(["apex-terminal", "--title", "Restore Home Folder", "--hold", "--", "apex-backup", "restore-home", page.backup.stamp])
@@ -202,7 +202,7 @@ Page {
         }
     }
 
-    Header { visible: page.choosing; text: "Choose a Backup Disk" }
+    Header { visible: page.choosing; text: I18n.tr("Choose a Backup Disk") }
     Group {
         visible: page.choosing
         Repeater {
@@ -214,20 +214,20 @@ Page {
                 detail: modelData.path + (modelData.fstype ? " · " + modelData.fstype : "") + (modelData.ready ? " · ready for backups" : "")
                 Button {
                     visible: modelData.ready
-                    text: "Use This Disk"
+                    text: I18n.tr("Use This Disk")
                     primary: true
                     onClicked: { page.run(["use", modelData.uuid]); page.choosing = false }
                 }
                 Button {
                     visible: !modelData.ready
-                    text: "Erase and Use…"
+                    text: I18n.tr("Erase and Use…")
                     destructive: true
                     onClicked: page.confirmErase = modelData
                 }
             }
         }
-        SRow { visible: page.disks.length === 0; label: "Connect an external disk"; detail: "USB and Thunderbolt disks appear here." }
-        SRow { label: ""; Button { text: "Cancel"; onClicked: page.choosing = false } }
+        SRow { visible: page.disks.length === 0; label: I18n.tr("Connect an external disk"); detail: I18n.tr("USB and Thunderbolt disks appear here.") }
+        SRow { label: ""; Button { text: I18n.tr("Cancel"); onClicked: page.choosing = false } }
     }
 
     Rectangle {
@@ -244,22 +244,22 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Erase “" + (page.confirmErase?.label || page.confirmErase?.model || page.confirmErase?.path || "") + "” (" + page.size(page.confirmErase?.size ?? 0) + ")?"
+                text: I18n.tr("Erase “") + (page.confirmErase?.label || page.confirmErase?.model || page.confirmErase?.path || "") + "” (" + page.size(page.confirmErase?.size ?? 0) + ")?"
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Everything on " + (page.confirmErase?.path ?? "") + " will be deleted and can't be recovered. The disk will be used only for Apex backups."
+                text: I18n.tr("Everything on ") + (page.confirmErase?.path ?? "") + " will be deleted and can't be recovered. The disk will be used only for Apex backups."
                 color: Theme.textDim
                 font { family: Theme.font; pixelSize: 12 }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
-                Button { text: "Cancel"; onClicked: page.confirmErase = null }
+                Button { text: I18n.tr("Cancel"); onClicked: page.confirmErase = null }
                 Button {
-                    text: "Erase"
+                    text: I18n.tr("Erase")
                     destructive: true
                     onClicked: { page.run(["erase", page.confirmErase.path]); page.confirmErase = null; page.choosing = false }
                 }

@@ -8,18 +8,18 @@ import "ui"
 // stored in ~/.config/mimeapps.list), and Apex's terminal (settings.json "terminal").
 Page {
     id: page
-    title: "Default Apps"
+    title: I18n.tr("Default Apps")
 
     // The first MIME type decides what's shown; choosing an app sets every type here that it can open.
     readonly property var kinds: [
-        { label: "Web browser", mimes: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"] },
-        { label: "Email", mimes: ["x-scheme-handler/mailto"] },
-        { label: "Files", mimes: ["inode/directory"] },
-        { label: "Text", mimes: ["text/plain", "text/markdown", "application/json", "application/xml"] },
-        { label: "Images", mimes: ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "image/bmp", "image/tiff", "image/heic"] },
-        { label: "Video", mimes: ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo"] },
-        { label: "Music", mimes: ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/x-opus+ogg"] },
-        { label: "PDF", mimes: ["application/pdf"] },
+        { label: I18n.tr("Web browser"), mimes: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html"] },
+        { label: I18n.tr("Email"), mimes: ["x-scheme-handler/mailto"] },
+        { label: I18n.tr("Files"), mimes: ["inode/directory"] },
+        { label: I18n.tr("Text"), mimes: ["text/plain", "text/markdown", "application/json", "application/xml"] },
+        { label: I18n.tr("Images"), mimes: ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "image/bmp", "image/tiff", "image/heic"] },
+        { label: I18n.tr("Video"), mimes: ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo"] },
+        { label: I18n.tr("Music"), mimes: ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/x-opus+ogg"] },
+        { label: I18n.tr("PDF"), mimes: ["application/pdf"] },
     ]
     property var handlers: ({})    // MIME type -> [desktop file names]
     property var current: ({})     // MIME type -> desktop file name
@@ -82,8 +82,8 @@ Page {
             }
         }
         SRow {
-            label: "Terminal"
-            detail: "Opened by ⌘Return, and wherever Apex needs a terminal."
+            label: I18n.tr("Terminal")
+            detail: I18n.tr("Opened by ⌘Return, and wherever Apex needs a terminal.")
             Segmented {
                 options: [["ptyxis", "Ptyxis"], ["kitty", "kitty"]]
                 value: Theme.prefs.terminal
@@ -92,5 +92,5 @@ Page {
         }
     }
     Caption { visible: xdg.error !== ""; text: xdg.error; color: Theme.red }
-    Caption { text: "Apps you install from the App Store appear here once they can open that kind of file." }
+    Caption { text: I18n.tr("Apps you install from the App Store appear here once they can open that kind of file.") }
 }

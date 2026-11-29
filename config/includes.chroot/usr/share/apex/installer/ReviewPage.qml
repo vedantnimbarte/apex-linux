@@ -3,8 +3,8 @@ import QtQuick.Layouts
 
 // Step 5: summary before anything is written to disk.
 ColumnLayout {
-    readonly property string title: "Ready to install"
-    readonly property string subtitle: "Check your choices. Nothing has been changed yet."
+    readonly property string title: I18n.tr("Ready to install")
+    readonly property string subtitle: I18n.tr("Check your choices. Nothing has been changed yet.")
     readonly property bool ready: true
 
     readonly property string where: {

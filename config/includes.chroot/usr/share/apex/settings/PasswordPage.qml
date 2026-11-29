@@ -7,7 +7,7 @@ import "ui"
 // Fingerprints (fprintd) and the account password.
 Page {
     id: page
-    title: "Fingerprint & Password"
+    title: I18n.tr("Fingerprint & Password")
 
     property bool reader: false
     property var fingers: []
@@ -44,12 +44,12 @@ Page {
         onRunningChanged: if (!running) { page.status = "Fingerprints removed."; list.running = true }
     }
 
-    Header { text: "Fingerprints" }
+    Header { text: I18n.tr("Fingerprints") }
     Group {
         SRow {
             visible: !page.reader
-            label: "No fingerprint reader found"
-            detail: "Supported readers work automatically, for unlocking, sudo and administrator prompts."
+            label: I18n.tr("No fingerprint reader found")
+            detail: I18n.tr("Supported readers work automatically, for unlocking, sudo and administrator prompts.")
         }
         Repeater {
             model: page.reader ? page.fingers : []
@@ -59,18 +59,18 @@ Page {
             visible: page.reader
             label: enroll.running ? "Touch the fingerprint sensor…" : page.fingers.length ? "Add another fingerprint" : "Add a fingerprint"
             detail: page.status
-            Button { visible: page.fingers.length > 0 && !enroll.running; text: "Remove All"; destructive: true; onClicked: remove.running = true }
+            Button { visible: page.fingers.length > 0 && !enroll.running; text: I18n.tr("Remove All"); destructive: true; onClicked: remove.running = true }
             Button { text: enroll.running ? "Cancel" : "Add Fingerprint…"; primary: !enroll.running; onClicked: { if (enroll.running) enroll.signal(15); else { page.status = "Touch the sensor with your right index finger."; enroll.running = true } } }
         }
     }
-    Caption { text: "Use your fingerprint to unlock the screen, and instead of your password for sudo and administrator prompts." }
+    Caption { text: I18n.tr("Use your fingerprint to unlock the screen, and instead of your password for sudo and administrator prompts.") }
 
-    Header { text: "Password" }
+    Header { text: I18n.tr("Password") }
     Group {
         SRow {
-            label: "Login password"
-            detail: "Also unlocks your keyring (saved Wi-Fi and API keys)."
-            Button { text: "Change Password…"; onClicked: Theme.terminal("Change Password", "passwd") }
+            label: I18n.tr("Login password")
+            detail: I18n.tr("Also unlocks your keyring (saved Wi-Fi and API keys).")
+            Button { text: I18n.tr("Change Password…"); onClicked: Theme.terminal("Change Password", "passwd") }
         }
     }
 }

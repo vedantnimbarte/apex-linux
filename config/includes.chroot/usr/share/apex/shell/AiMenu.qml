@@ -28,7 +28,7 @@ Popover {
         ColumnLayout {
             spacing: 2
             Text {
-                text: "AI"
+                text: I18n.tr("AI")
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
             }
@@ -96,12 +96,12 @@ Popover {
             columns: 2
             rowSpacing: 6
             columnSpacing: 6
-            PushButton { Layout.fillWidth: true; text: "Ask…"; primary: true; onClicked: { pop.visible = false; Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "spotlight", "ask"]) } }
-            PushButton { Layout.fillWidth: true; text: "New Agent Session"; onClicked: pop.run(["apex-agent", "--here"]) }
-            PushButton { Layout.fillWidth: true; text: "API Keys"; onClicked: pop.run(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) }
-            PushButton { Layout.fillWidth: true; text: "AI Doctor"; onClicked: pop.run(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) }
-            PushButton { Layout.fillWidth: true; visible: !Ai.status.ollama; text: "Install Local AI"; onClicked: pop.run(["apex-get", "install", "ollama"]) }
-            PushButton { Layout.fillWidth: true; text: "Dictation"; onClicked: pop.run(["apex-dictate"]) }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("Ask…"); primary: true; onClicked: { pop.visible = false; Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "spotlight", "ask"]) } }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("New Agent Session"); onClicked: pop.run(["apex-agent", "--here"]) }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("API Keys"); onClicked: pop.run(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("AI Doctor"); onClicked: pop.run(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) }
+            PushButton { Layout.fillWidth: true; visible: !Ai.status.ollama; text: I18n.tr("Install Local AI"); onClicked: pop.run(["apex-get", "install", "ollama"]) }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("Dictation"); onClicked: pop.run(["apex-dictate"]) }
         }
 
         // Agent sessions running now, with their memory use; Stop ends the agent and all it started.
@@ -116,14 +116,14 @@ Popover {
                     color: Theme.text
                     font { family: Theme.font; pixelSize: 12 }
                 }
-                PushButton { text: "Stop"; onClicked: Quickshell.execDetached(["systemctl", "--user", "stop", modelData.unit]) }
+                PushButton { text: I18n.tr("Stop"); onClicked: Quickshell.execDetached(["systemctl", "--user", "stop", modelData.unit]) }
             }
         }
 
         // Recent agent sessions.
         Text {
             visible: Ai.sessions.length > 0
-            text: "Agent Sessions"
+            text: I18n.tr("Agent Sessions")
             color: Theme.textDim
             font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
         }
@@ -151,7 +151,7 @@ Popover {
                 }
                 Text {
                     visible: !!modelData.undone
-                    text: "Undone"
+                    text: I18n.tr("Undone")
                     color: Theme.textDim
                     font { family: Theme.font; pixelSize: 11 }
                 }

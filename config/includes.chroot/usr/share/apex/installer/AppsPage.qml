@@ -3,8 +3,8 @@ import QtQuick.Layouts
 
 // Setup Assistant: optional apps, installed in the background after you log in.
 ColumnLayout {
-    readonly property string title: "Get Some Apps"
-    readonly property string subtitle: "Optional. They download in the background after setup; you'll get a notification when they're ready."
+    readonly property string title: I18n.tr("Get Some Apps")
+    readonly property string subtitle: I18n.tr("Optional. They download in the background after setup; you'll get a notification when they're ready.")
     readonly property bool ready: true
 
     spacing: 6

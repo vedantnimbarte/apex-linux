@@ -8,7 +8,7 @@ import "ui"
 // and after each coding agent session). Restoring a system snapshot takes effect after a restart.
 Page {
     id: page
-    title: "Snapshots"
+    title: I18n.tr("Snapshots")
 
     property var system: []
     property var home: []
@@ -50,25 +50,25 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "You started Apex from snapshot " + page.booted + "."
+                text: I18n.tr("You started Apex from snapshot ") + page.booted + "."
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Changes to the system are kept in memory and lost when you restart (your home folder is not affected). If this snapshot works, restore it to make it your system again."
+                text: I18n.tr("Changes to the system are kept in memory and lost when you restart (your home folder is not affected). If this snapshot works, restore it to make it your system again.")
                 color: Theme.textDim
                 font { family: Theme.font; pixelSize: 12 }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
-                Button { text: "Restore This Snapshot…"; primary: true; onClicked: page.confirm = { number: page.booted, description: "the snapshot you started from" } }
+                Button { text: I18n.tr("Restore This Snapshot…"); primary: true; onClicked: page.confirm = { number: page.booted, description: "the snapshot you started from" } }
             }
         }
     }
 
-    Header { text: "System" }
+    Header { text: I18n.tr("System") }
     Group {
         Repeater {
             model: page.system.slice().reverse().filter(s => s.number > 0).slice(0, 25)
@@ -78,16 +78,16 @@ Page {
                        ? (modelData.type === "pre" ? "Before installing or updating software" : modelData.type === "post" ? "After installing or updating software" : "Snapshot")
                        : modelData.description === "boot" ? "At startup" : modelData.description
                 detail: "#" + modelData.number + " · " + page.when(modelData) + (modelData.userdata?.important === "yes" ? " · important" : "")
-                Button { text: "Restore…"; onClicked: page.confirm = modelData }
+                Button { text: I18n.tr("Restore…"); onClicked: page.confirm = modelData }
             }
         }
         SRow {
             label: page.system.length ? "" : "No system snapshots yet"
-            detail: "Taken automatically before every install and update."
-            Button { text: "Take Snapshot Now"; onClicked: page.admin(["create", "Taken in System Settings"]) }
+            detail: I18n.tr("Taken automatically before every install and update.")
+            Button { text: I18n.tr("Take Snapshot Now"); onClicked: page.admin(["create", "Taken in System Settings"]) }
         }
     }
-    Caption { text: "To try a snapshot without changing anything, press Esc while the computer starts and choose “Apex snapshots”." }
+    Caption { text: I18n.tr("To try a snapshot without changing anything, press Esc while the computer starts and choose “Apex snapshots”.") }
 
     Rectangle {
         visible: page.confirm !== null
@@ -103,26 +103,26 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Restore the system to snapshot #" + (page.confirm?.number ?? "") + "?"
+                text: I18n.tr("Restore the system to snapshot #") + (page.confirm?.number ?? "") + "?"
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Apps and system settings go back to how they were (" + (page.confirm?.description ?? "") + "). Your files in the home folder stay as they are. The current system is kept as a backup. Restart to finish."
+                text: I18n.tr("Apps and system settings go back to how they were (") + (page.confirm?.description ?? "") + "). Your files in the home folder stay as they are. The current system is kept as a backup. Restart to finish."
                 color: Theme.textDim
                 font { family: Theme.font; pixelSize: 12 }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
-                Button { text: "Cancel"; onClicked: page.confirm = null }
-                Button { text: "Restore"; primary: true; onClicked: { page.admin(["rollback", String(page.confirm.number)]); page.confirm = null } }
+                Button { text: I18n.tr("Cancel"); onClicked: page.confirm = null }
+                Button { text: I18n.tr("Restore"); primary: true; onClicked: { page.admin(["rollback", String(page.confirm.number)]); page.confirm = null } }
             }
         }
     }
 
-    Header { text: "Home Folder" }
+    Header { text: I18n.tr("Home Folder") }
     Group {
         Repeater {
             model: page.home.slice().reverse().filter(s => s.number > 0).slice(0, 20)
@@ -132,6 +132,6 @@ Page {
                 detail: "#" + modelData.number + " · " + page.when(modelData)
             }
         }
-        SRow { visible: page.home.length <= 1; label: "No home snapshots yet"; detail: "Coding agent sessions take one before and after (undo with apex-agent undo)." }
+        SRow { visible: page.home.length <= 1; label: I18n.tr("No home snapshots yet"); detail: I18n.tr("Coding agent sessions take one before and after (undo with apex-agent undo).") }
     }
 }
