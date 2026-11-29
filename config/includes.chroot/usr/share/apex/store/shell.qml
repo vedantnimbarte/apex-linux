@@ -20,6 +20,7 @@ ShellRoot {
         { sep: true },
         { id: "flathub", title: I18n.tr("Flathub"), icon: "system-search-symbolic", color: "#ff9f0a" },
         { id: "installed", title: I18n.tr("Installed"), icon: "emblem-ok-symbolic", color: "#8e8e93" },
+        { id: "updates", title: I18n.tr("Updates"), icon: "software-update-available-symbolic", color: "#ff375f" },
     ]
     property string section: Quickshell.env("APEX_STORE_SEARCH") ? "flathub" : "Apps"
     property string search: Quickshell.env("APEX_STORE_SEARCH") || ""
@@ -118,7 +119,7 @@ ShellRoot {
             Loader {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                sourceComponent: root.section === "flathub" || root.section === "installed" ? flathub : catalogView
+                sourceComponent: root.section === "updates" ? updatesView : root.section === "flathub" || root.section === "installed" ? flathub : catalogView
             }
         }
     }
@@ -130,5 +131,9 @@ ShellRoot {
     Component {
         id: flathub
         FlathubView { search: root.search; installedOnly: root.section === "installed" }
+    }
+    Component {
+        id: updatesView
+        UpdatesView {}
     }
 }
