@@ -5,6 +5,7 @@
 #   apex-get plan ID...           IDs to install, dependencies first (skips what's installed)
 #   apex-get installed ID         exit 0 when installed
 #   apex-get list [--json]        catalog with installed state
+#   apex-get profile NAME         a ready set: web, python, ai, data (apex-get profile lists them)
 # User tools go to ~/.local (mise, uv, agents, LM Studio); progress shows as a notification.
 set -uo pipefail
 
@@ -21,6 +22,18 @@ LOCAL_MODEL=gemma3:4b
 
 field() { python3 -c 'import json,sys; print(next((i[sys.argv[2]] for i in json.load(open(sys.argv[1])) if i["id"] == sys.argv[3]), ""))' "$CATALOG" "$1" "$2"; }
 known() { [ -n "$(field id "$1")" ]; }
+
+# Profiles: what a kind of work needs, installed together (one password prompt).
+profile_ids() {
+	case "$1" in
+	web) echo dev-tools node docker db-postgres db-redis lazydocker ;;
+	python) echo dev-tools uv docker db-postgres ;;
+	ai) echo ollama claude-code semantic-search dictation ;;
+	data) echo uv docker db-postgres db-mongodb ;;
+	*) return 1 ;;
+	esac
+}
+PROFILES="web python ai data"
 
 deps() {
 	case "$1" in
@@ -195,6 +208,14 @@ install)
 	[ $# -gt 0 ] || { echo "usage: apex-get install [--no-root] ID..." >&2; exit 2; }
 	install_ids "$@" ;;
 plan) shift; plan "$@" ;;
+profile)
+	if [ -z "${2:-}" ]; then
+		for p in $PROFILES; do printf '%-8s %s\n' "$p" "$(profile_ids "$p")"; done
+		exit 0
+	fi
+	ids=$(profile_ids "$2") || { echo "apex-get: unknown profile '$2' (one of: $PROFILES)" >&2; exit 2; }
+	# shellcheck disable=SC2086 # a list of ids
+	install_ids $ids ;;
 installed) installed "${2:-}" ;;
 list)
 	python3 -c 'import json,sys; [print(i["id"]) for i in json.load(open(sys.argv[1]))]' "$CATALOG" | while read -r id; do
@@ -208,5 +229,5 @@ if "--json" in sys.argv: print(json.dumps(items))
 else:
     for i in items: print(f"{"✓" if i["installed"] else " "} {i["id"]:<18} {i["name"]} — {i["detail"]}")
 ' "$CATALOG" "${2:-}" ;;
-*) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+*) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

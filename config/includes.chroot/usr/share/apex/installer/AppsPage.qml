@@ -13,7 +13,6 @@ ColumnLayout {
         model: [
             ["steam", "steam", "Steam", "Games, with Proton for Windows titles"],
             ["chromium", "chromium", "Chromium", "Web browser (open-source Chrome)"],
-            ["libreoffice", "libreoffice-startcenter", "LibreOffice", "Documents, spreadsheets, presentations"],
             ["vscode", "com.visualstudio.code", "Visual Studio Code", "Code editor (from Flathub)"],
             ["zed", "dev.zed.Zed", "Zed", "Fast code editor with built-in AI (from Flathub)"],
             ["spotify", "spotify", "Spotify", "Music (from Flathub)"],

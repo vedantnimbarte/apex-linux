@@ -190,6 +190,9 @@ Singleton {
         return [
             { text: I18n.tr("Search"), hint: I18n.tr("⌘Space"), action: () => Hypr.sh(Theme.ipc + "spotlight toggle") },
             { text: I18n.tr("Keyboard Shortcuts"), action: () => Quickshell.execDetached(["apex-settings", "keyboard"]) },
+            { text: I18n.tr("Welcome Tour"), action: () => Quickshell.execDetached(["apex-welcome"]) },
+            { sep: true },
+            { text: I18n.tr("Report a Problem…"), action: () => Quickshell.execDetached(["apex-report"]) },
         ]
     }
 }
