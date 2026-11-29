@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sound Recorder
+Comment=Record from the microphone
+Exec=apex-recorder
+Icon=audio-input-microphone
+StartupWMClass=apex-recorder
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;
+Keywords=record;recorder;voice;memo;microphone;audio;sound;
