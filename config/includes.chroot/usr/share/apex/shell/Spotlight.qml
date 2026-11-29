@@ -66,6 +66,7 @@ PanelWindow {
         { title: I18n.tr("API Keys"), icon: "dialog-password", run: () => Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) },
         { title: I18n.tr("AI Doctor"), icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) },
         { title: I18n.tr("About This Computer"), icon: "help-about", run: () => About.show() },
+        { title: I18n.tr("Report a Problem"), icon: "dialog-warning", run: () => Quickshell.execDetached(["apex-report"]) },
         { title: I18n.tr("App Store"), icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
         { title: I18n.tr("Screenshot and Recording"), icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
         { title: I18n.tr("Clipboard History"), icon: "edit-paste", keep: true, run: () => spot.open("clipboard") },
