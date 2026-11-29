@@ -5,7 +5,7 @@ import "ui"
 
 Page {
     id: page
-    title: "Desktop & Dock"
+    title: I18n.tr("Desktop & Dock")
 
     readonly property var cornerActions: [["", "—"], ["mission", "Overview"], ["spotlight", "Search"],
                                           ["notifications", "Notification Center"], ["store", "App Store"],
@@ -13,11 +13,11 @@ Page {
     function corner(k) { return (Theme.prefs.hotCorners ?? {})[k] ?? "" }
     function widget(k) { return (Theme.prefs.widgets ?? {})[k] }
 
-    Header { text: "Windows" }
+    Header { text: I18n.tr("Windows") }
     Group {
         SRow {
-            label: "New desktops"
-            detail: "Floating windows you arrange yourself, or tiled side by side. ⌃⌘T switches the current desktop."
+            label: I18n.tr("New desktops")
+            detail: I18n.tr("Floating windows you arrange yourself, or tiled side by side. ⌃⌘T switches the current desktop.")
             Segmented {
                 options: [["floating", "Floating"], ["tiling", "Tiling"]]
                 value: Theme.prefs.windows
@@ -28,25 +28,25 @@ Page {
 
     Caption { text: "Drag a window to a screen edge to fill half of it, or near a corner for a quarter. More layouts are in the Window menu (⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds)." }
 
-    Header { text: "Widgets" }
+    Header { text: I18n.tr("Widgets") }
     Group {
         SRow {
-            label: "Clock"
+            label: I18n.tr("Clock")
             Toggle { checked: page.widget("clock") === true; onToggled: on => Theme.setIn("widgets", "clock", on) }
         }
         SRow {
-            label: "Calendar"
+            label: I18n.tr("Calendar")
             Toggle { checked: page.widget("calendar") === true; onToggled: on => Theme.setIn("widgets", "calendar", on) }
         }
         SRow {
-            label: "Weather"
-            detail: "From wttr.in, every 30 minutes. Leave the place empty to use your approximate location."
+            label: I18n.tr("Weather")
+            detail: I18n.tr("From wttr.in, every 30 minutes. Leave the place empty to use your approximate location.")
             Toggle { checked: page.widget("weather") === true; onToggled: on => Theme.setIn("widgets", "weather", on) }
         }
         SRow {
             visible: page.widget("weather") === true
-            label: "Place"
-            Field { implicitWidth: 160; text: page.widget("place") ?? ""; placeholder: "Automatic"; onAccepted: t => Theme.setIn("widgets", "place", t.trim()) }
+            label: I18n.tr("Place")
+            Field { implicitWidth: 160; text: page.widget("place") ?? ""; placeholder: I18n.tr("Automatic"); onAccepted: t => Theme.setIn("widgets", "place", t.trim()) }
             Segmented {
                 options: [["c", "°C"], ["f", "°F"]]
                 value: page.widget("units") ?? "c"
@@ -54,9 +54,9 @@ Page {
             }
         }
     }
-    Caption { text: "Widgets sit on the desktop, top right, under your windows." }
+    Caption { text: I18n.tr("Widgets sit on the desktop, top right, under your windows.") }
 
-    Header { text: "Hot Corners" }
+    Header { text: I18n.tr("Hot Corners") }
     Group {
         Item {
             Layout.fillWidth: true
@@ -88,5 +88,5 @@ Page {
             }
         }
     }
-    Caption { text: "Move the pointer into a corner of the screen to start an action." }
+    Caption { text: I18n.tr("Move the pointer into a corner of the screen to start an action.") }
 }

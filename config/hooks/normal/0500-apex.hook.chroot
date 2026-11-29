@@ -3,7 +3,8 @@
 set -euo pipefail
 
 # --- Services: start what the desktop needs, skip what slows boot -------------
-systemctl enable greetd NetworkManager bluetooth power-profiles-daemon apex-firstboot.service
+# Apex's own services are enabled by the apex-desktop package (packaging/postinst).
+systemctl enable greetd NetworkManager bluetooth power-profiles-daemon
 systemctl set-default graphical.target
 for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer; do
 	systemctl disable "$unit" 2>/dev/null || true
@@ -19,21 +20,7 @@ grep -q pam_limits /etc/pam.d/greetd || echo "session    required   pam_limits.s
 # Out-of-memory handling and memory tuning.
 systemctl enable earlyoom
 
-# --- Branding ----------------------------------------------------------------
-dpkg-divert --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
-cat > /usr/lib/os-release <<'EOF'
-PRETTY_NAME="Apex 0.2"
-NAME="Apex"
-VERSION_ID="0.2"
-VERSION="0.2 (trixie)"
-VERSION_CODENAME=trixie
-ID=apex
-ID_LIKE=debian
-HOME_URL="https://github.com/apex-linux"
-EOF
-# The bootstrap leaves /etc/os-release as a copy of Debian's; point it at Apex's.
-ln -sf ../usr/lib/os-release /etc/os-release
-
+# --- Branding (os-release comes from the apex-desktop package) ---------------
 # Boot splash: Debian's "spinner" theme, black background, Apex logo.
 cp -r /usr/share/plymouth/themes/spinner /usr/share/plymouth/themes/apex
 mv /usr/share/plymouth/themes/apex/spinner.plymouth /usr/share/plymouth/themes/apex/apex.plymouth
@@ -61,38 +48,12 @@ for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md .config/opencode/A
 done
 # Agent aliases (a, c, cx…) and mise for interactive shells.
 grep -q apex/bashrc.sh /etc/bash.bashrc || echo '[ -r /usr/share/apex/bashrc.sh ] && . /usr/share/apex/bashrc.sh' >> /etc/bash.bashrc
-systemctl enable apex-power.service
 
 # --- System Settings, App Store, backups, updates, printing --------------------
-# The apps share their controls: /usr/share/apex/ui, linked into each app's folder.
-ln -sfn ../ui /usr/share/apex/settings/ui
-ln -sfn ../ui /usr/share/apex/store/ui
-ln -sfn ../ui /usr/share/apex/monitor/ui
-ln -sfn ../ui /usr/share/apex/disks/ui
-ln -sfn ../ui /usr/share/apex/files/ui
-ln -sfn ../ui /usr/share/apex/welcome/ui
-# Nautilus stays installed only because Quick Look (gnome-sushi) depends on it: Files is the file manager,
-# so move its launcher aside (dpkg-divert keeps it aside through upgrades).
-dpkg-divert --local --rename --divert /usr/share/apex/org.gnome.Nautilus.desktop.hidden --add /usr/share/applications/org.gnome.Nautilus.desktop
-# "Show in Folder" in other apps asks D-Bus for org.freedesktop.FileManager1, which Nautilus provides: Files
-# provides it instead (apex-files dbus), with Nautilus's service file moved aside the same way.
-dpkg-divert --local --rename --divert /usr/share/apex/org.freedesktop.FileManager1.service.nautilus --add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
-cp /usr/share/apex/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
-# Some apps show their project's name ("Ptyxis", "mpv Media Player"); Apex shows what they are, as on a Mac,
-# in the menu bar, Dock, Launchpad and Spotlight. Debian's launcher is moved aside (dpkg-divert, so upgrades
-# write there) and copied back with only the app's name changed: the names in [Desktop Entry] become one
-# Name=NEW; its actions ("New Window") keep theirs.
-# ponytail: the copy is made at image build; a newer package keeps this copy until the next Apex image.
-rename_app() {
-	dpkg-divert --local --rename --divert "/usr/share/apex/$1.desktop.orig" --add "/usr/share/applications/$1.desktop"
-	awk -v name="$2" '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=" name; next } { print }' \
-		"/usr/share/apex/$1.desktop.orig" > "/usr/share/applications/$1.desktop"
-}
-rename_app org.gnome.Ptyxis Terminal
-rename_app mpv "Video Player"
+# Apps get Apex's names (Ptyxis -> Terminal…) from the apex-desktop package (packaging/postinst).
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
-systemctl enable apex-update-check.timer apex-atomic-merge.service cups.service avahi-daemon.service
+systemctl enable cups.service avahi-daemon.service
 
 # --- GTK defaults (dark, Mac button order, fonts, icons) ----------------------
 dconf update

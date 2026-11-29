@@ -9,7 +9,7 @@ import "ui"
 // systemd's xdg-autostart generator starts them (apex.lua starts xdg-desktop-autostart.target).
 Page {
     id: page
-    title: "Login Items"
+    title: I18n.tr("Login Items")
 
     readonly property string dir: Theme.home + "/.config/autostart/"
     readonly property var desktops: (Quickshell.env("XDG_CURRENT_DESKTOP") || "Hyprland").split(":")
@@ -64,7 +64,7 @@ Page {
         .filter(e => !filter || e.name.toLowerCase().includes(filter))
         .sort((a, b) => a.name.localeCompare(b.name))
 
-    Header { text: "Open at Login" }
+    Header { text: I18n.tr("Open at Login") }
     Group {
         Repeater {
             model: page.mine
@@ -72,22 +72,22 @@ Page {
                 required property var modelData
                 label: modelData.name
                 icon: modelData.icon
-                Button { text: "Remove"; onClicked: page.remove(modelData.file) }
+                Button { text: I18n.tr("Remove"); onClicked: page.remove(modelData.file) }
             }
         }
         SRow {
             label: page.mine.length ? "" : "No apps open at login"
-            Button { text: "Add App…"; enabled: !page.choosing; onClicked: page.choosing = true }
+            Button { text: I18n.tr("Add App…"); enabled: !page.choosing; onClicked: page.choosing = true }
         }
     }
 
-    Header { visible: page.choosing; text: "Choose an App" }
+    Header { visible: page.choosing; text: I18n.tr("Choose an App") }
     Group {
         visible: page.choosing
         SRow {
             label: ""
-            Field { implicitWidth: 200; placeholder: "Search"; onTextChanged: page.filter = text.trim().toLowerCase() }
-            Button { text: "Cancel"; onClicked: page.choosing = false }
+            Field { implicitWidth: 200; placeholder: I18n.tr("Search"); onTextChanged: page.filter = text.trim().toLowerCase() }
+            Button { text: I18n.tr("Cancel"); onClicked: page.choosing = false }
         }
         Repeater {
             model: page.choosing ? page.apps : []
@@ -95,13 +95,13 @@ Page {
                 required property var modelData
                 label: modelData.name
                 icon: modelData.icon || "application-x-executable"
-                Button { text: "Add"; primary: true; onClicked: page.add(modelData) }
+                Button { text: I18n.tr("Add"); primary: true; onClicked: page.add(modelData) }
             }
         }
     }
     Caption { visible: files.error !== ""; text: files.error; color: Theme.red }
 
-    Header { text: "Allow in the Background" }
+    Header { text: I18n.tr("Allow in the Background") }
     Group {
         Repeater {
             model: page.system
@@ -116,7 +116,7 @@ Page {
                 }
             }
         }
-        SRow { visible: page.system.length === 0; label: "None" }
+        SRow { visible: page.system.length === 0; label: I18n.tr("None") }
     }
-    Caption { text: "Helpers installed with apps and services. Changes take effect at the next login." }
+    Caption { text: I18n.tr("Helpers installed with apps and services. Changes take effect at the next login.") }
 }

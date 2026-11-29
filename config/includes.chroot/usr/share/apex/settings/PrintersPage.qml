@@ -8,7 +8,7 @@ import "ui"
 // speak IPP-over-USB show up by themselves; "Add Printer…" covers the rest.
 Page {
     id: page
-    title: "Printers & Scanners"
+    title: I18n.tr("Printers & Scanners")
 
     property var printers: []     // [{ name, state, isDefault }]
 
@@ -38,23 +38,23 @@ Page {
                 label: modelData.name.replace(/_/g, " ")
                 icon: "printer-symbolic"
                 detail: (modelData.isDefault ? "Default · " : "") + modelData.state
-                Button { visible: !modelData.isDefault; text: "Make Default"; onClicked: { Quickshell.execDetached(["lpoptions", "-d", modelData.name]); probe.running = true } }
-                Button { text: "Print Queue"; onClicked: Quickshell.execDetached(["system-config-printer", "--show-jobs", modelData.name]) }
+                Button { visible: !modelData.isDefault; text: I18n.tr("Make Default"); onClicked: { Quickshell.execDetached(["lpoptions", "-d", modelData.name]); probe.running = true } }
+                Button { text: I18n.tr("Print Queue"); onClicked: Quickshell.execDetached(["system-config-printer", "--show-jobs", modelData.name]) }
             }
         }
         SRow {
             label: page.printers.length ? "Add another printer" : "No printers"
-            detail: "Printers on your network appear automatically."
-            Button { text: "Add Printer…"; primary: true; onClicked: Quickshell.execDetached(["system-config-printer"]) }
+            detail: I18n.tr("Printers on your network appear automatically.")
+            Button { text: I18n.tr("Add Printer…"); primary: true; onClicked: Quickshell.execDetached(["system-config-printer"]) }
         }
     }
 
-    Header { text: "Scanners" }
+    Header { text: I18n.tr("Scanners") }
     Group {
         SRow {
-            label: "Scan documents"
+            label: I18n.tr("Scan documents")
             detail: "Network scanners (eSCL/WSD) and most USB scanners are found automatically."
-            Button { text: "Open Document Scanner"; onClicked: Quickshell.execDetached(["simple-scan"]) }
+            Button { text: I18n.tr("Open Document Scanner"); onClicked: Quickshell.execDetached(["simple-scan"]) }
         }
     }
 }

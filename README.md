@@ -82,7 +82,7 @@ Apex can replace the whole disk, or install into free space next to Windows.
 | Windows | Float by default; **Tile This Desktop** (Ctrl+Cmd+T) switches a desktop to tiling. **Layouts**: drag to an edge for a half (near a corner for a quarter), or ⌥⌘U/I/J/K quarters, ⌥⌘D/F/G thirds, ⌥⌘E/T two thirds, ⌥⌘Return fill (also in the Window menu) |
 | Menu bar | Apex menu, app name, File/Edit/View/Window/Help that work in every app — or the app's **own menus** for Qt/KDE apps (D-Bus menus), tray, Wi-Fi, battery, Do Not Disturb, recording, Quick Settings, clock |
 | Dock | Pinned + running apps, magnification, minimized windows, right-click menu, Trash |
-| Apps | F4, the Dock or Search: every app on one frosted screen; type to filter |
+| Apps | F4, the Dock or Search: every app on one frosted screen; type to filter. Out of the box: Firefox, Files, Terminal, Text Editor, Calendar, Contacts, Mail (Thunderbird), Music (Amberol), Camera, Image Viewer, Video Player, Document Viewer, LibreOffice Writer, Calc and Impress, Passwords (Seahorse), Logs, Fonts, plus Apex's own apps. Apex shows what an app is rather than its project's name, and keeps doing so as apps update |
 | Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
 | Search | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `apex-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
 | Overview | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
@@ -98,12 +98,12 @@ Apex can replace the whole disk, or install into free space next to Windows.
 | Extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Preview** (Space in Files), **Backups** (hourly btrbk backups of system + home to an external disk; restore files, folders or the whole home folder), **Night Light** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store, **Report a Problem** (Help menu or Search: writes a system report with your user and computer name left out, and opens a new GitHub issue to attach it to; `apex-report`) |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
 | Install | Own installer: boots full-screen (or "Try Apex"), language → keyboard → Wi-Fi → disk → review. Erase a disk, install into free space next to Windows, or assign partitions; optional LUKS2 encryption. Btrfs (@, @home, @snapshots, @log, @cache), zstd, signed shim + GRUB (Secure Boot). UEFI only |
-| First start | Setup Assistant: time zone, Wi-Fi, account, theme, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, LibreOffice, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
+| First start | Setup Assistant: time zone, Wi-Fi, account, theme, floating/tiling, ⌘ on Super or Alt, natural scrolling, optional apps (Steam, Chromium, VS Code, Zed, Spotify), **Set Up for Development** (tools, coding agents, local AI, dictation, API keys), all installed in the background |
 | AI | **Ask** in Search (Claude with your API key, or Ollama on this computer); Cmd+Shift+Space asks about the selected text (Explain, Rewrite, Fix grammar, Summarize, Translate → Copy or Replace); Cmd+Shift+6 asks about a screenshot; **dictation** Cmd+Ctrl+D (Whisper, local); **voice commands** Cmd+Ctrl+V ("open Firefox", "dark mode", "volume 30", or any question); **search by meaning** in Search (local embeddings, `apex-index`); AI menu in the menu bar (GPU/VRAM, loaded models, running agents with memory use and Stop, sessions with Undo) |
 | Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `apex-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible; network full, allowlist-only via a filtering proxy, or none), `--yolo`; each session runs in a systemd scope with memory/CPU limits; agents get **`apex-mcp`** (MCP tools for windows, settings, notifications, screenshots, clipboard, installs, snapshots) and read an Apex guide (`/usr/share/apex/agents/AGENTS.md`) |
 | Dev tools | `apex-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal and editor colours follow the theme; `apex-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
-| Updates | Daily check, count in the Apex menu. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
+| Updates | Daily check, count in the Apex menu. Apex itself is the `apex-desktop` package: every change merged to `main` reaches installed systems through Software Update (apt repository in the [`apt` release](https://github.com/vedantnimbarte/apex-linux/releases/tag/apt); config files you changed are kept), and new default apps arrive with it. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
 | Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Apex menu ("Switch to Desktop" in Steam returns) |
 | GPUs | AMD/Intel via Mesa; NVIDIA: driver (picked by `nvidia-detect`) + `nvidia-persistenced` installed on first boot; CUDA toolkit, GPU-in-Docker and ROCm tools via `apex-get`. Laptops switch to the Performance profile while plugged in (`touch /etc/apex/no-performance-on-ac` to opt out) |
 | Speed | zram (zstd), no swap partition, tuned sysctl (swappiness, BBR, max_map_count), I/O schedulers, `preempt=full`, dbus-broker, trimmed services, gamemode, VRR + direct scanout for games |
@@ -113,6 +113,9 @@ Apex can replace the whole disk, or install into free space next to Windows.
 
 ```
 build.sh                  build the ISO (run as root in Debian/WSL2)
+package.sh                build apex-desktop_VERSION_all.deb (Apex's files; in the ISO and the apt release)
+packaging/postinst        what the package does on install and update (os-release, diversions, services)
+VERSION                   Apex's version (the package adds the commit time)
 test-vm.ps1               boot it in QEMU on Windows
 assets/                   SVG sources + render.sh (logo, wallpaper, avatar, grub/ boot menu theme),
                           grade-wallpaper.py (tints a photo into a theme wallpaper)
@@ -164,9 +167,19 @@ Rebuild the artwork after editing the SVGs: `bash assets/render.sh` (needs `libr
 grub-common fonts-inter`). It also renders the boot menu theme (`assets/grub/theme.txt`) into
 `/boot/grub/themes/apex` for installed systems and `config/bootloaders/grub-pc/live-theme` for the ISO.
 Run the tests: `node tests/logic.test.js` and `for t in tests/test_*.py; do python3 "$t"; done`. GitHub Actions
-runs them on every push (`.github/workflows/tests.yml`); pushing a `v*` tag builds the amd64 and arm64 ISOs,
+runs them on every push (`.github/workflows/tests.yml`); every push to `main` publishes `apex-desktop` to the
+`apt` release (`.github/workflows/apt.yml`); pushing a `v*` tag builds the amd64 and arm64 ISOs,
 boots the amd64 one in QEMU as a smoke test (`tests/smoke-vm.sh`) and publishes a release with SHA256SUMS
 (`.github/workflows/iso.yml`).
+
+## Translating Apex
+
+Every text in the shell and Apex's apps goes through `I18n.tr("…")` (`usr/share/apex/ui/I18n.qml`), which reads
+`/usr/share/apex/i18n/<lang>.json` for the user's language (`pt_BR.json`, then `pt.json`) and falls back to
+English. To add a language, copy `config/includes.chroot/usr/share/apex/i18n/template.json` to `LANG.json` and
+fill in the values (an empty one stays English). After changing texts, run `python3 tools/i18n.py template`
+(CI checks it's current); `python3 tools/i18n.py check LANG` lists what a translation is missing. The
+installer switches language as soon as you pick one.
 
 ## Test in a VM (Windows)
 

@@ -274,7 +274,7 @@ PanelWindow {
         Text {
             visible: mc.windows.length === 0 && mc.shown
             anchors.centerIn: parent
-            text: "No windows on this desktop"
+            text: I18n.tr("No windows on this desktop")
             color: Theme.textDim
             font { family: Theme.font; pixelSize: 15 }
         }

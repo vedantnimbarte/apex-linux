@@ -9,7 +9,7 @@ import "ui"
 // used by GTK apps and Firefox). Wi-Fi has its own page.
 Page {
     id: page
-    title: "Network"
+    title: I18n.tr("Network")
 
     property var wired: []      // {device, state, connection, ip}
     property var vpns: []       // {name, uuid, type, active}
@@ -82,7 +82,7 @@ Page {
     function server(kind) { const h = proxy[kind + "Host"] ?? ""; return h ? h + ":" + proxy[kind + "Port"] : "" }
 
     // ---------------------------------------------------------------- wired
-    Header { text: "Ethernet" }
+    Header { text: I18n.tr("Ethernet") }
     Group {
         Repeater {
             model: page.wired
@@ -99,11 +99,11 @@ Page {
                 }
             }
         }
-        SRow { visible: page.wired.length === 0; label: "No Ethernet port"; icon: "network-wired-symbolic" }
+        SRow { visible: page.wired.length === 0; label: I18n.tr("No Ethernet port"); icon: "network-wired-symbolic" }
     }
 
     // ---------------------------------------------------------------- VPN
-    Header { text: "VPN" }
+    Header { text: I18n.tr("VPN") }
     Group {
         Repeater {
             model: page.vpns
@@ -112,7 +112,7 @@ Page {
                 label: modelData.name
                 icon: "network-vpn-symbolic"
                 detail: (modelData.type === "wireguard" ? "WireGuard" : "VPN") + " · " + (modelData.active ? "Connected" : "Not connected")
-                Button { text: "Delete…"; destructive: true; onClicked: page.confirmDelete = modelData }
+                Button { text: I18n.tr("Delete…"); destructive: true; onClicked: page.confirmDelete = modelData }
                 Button {
                     text: modelData.active ? "Disconnect" : "Connect"
                     primary: !modelData.active
@@ -124,7 +124,7 @@ Page {
         SRow {
             label: page.vpns.length ? "" : "No VPN connections"
             detail: page.vpns.length ? "" : "Import a WireGuard (.conf) or OpenVPN (.ovpn) file from your VPN provider."
-            Button { text: "Import VPN Configuration…"; onClicked: picker.open() }
+            Button { text: I18n.tr("Import VPN Configuration…"); onClicked: picker.open() }
         }
     }
     Caption { visible: nm.error !== ""; text: nm.error; color: Theme.red }
@@ -142,13 +142,13 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Delete the VPN “" + (page.confirmDelete?.name ?? "") + "”? You'd need its configuration file to add it again."
+                text: I18n.tr("Delete the VPN “") + (page.confirmDelete?.name ?? "") + "”? You'd need its configuration file to add it again."
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13 }
             }
-            Button { text: "Cancel"; onClicked: page.confirmDelete = null }
+            Button { text: I18n.tr("Cancel"); onClicked: page.confirmDelete = null }
             Button {
-                text: "Delete"
+                text: I18n.tr("Delete")
                 destructive: true
                 onClicked: { nm.run(["nmcli", "connection", "delete", "uuid", page.confirmDelete.uuid]); page.confirmDelete = null }
             }
@@ -157,7 +157,7 @@ Page {
 
     FileDialog {
         id: picker
-        title: "Import VPN Configuration"
+        title: I18n.tr("Import VPN Configuration")
         currentFolder: "file://" + Theme.home + "/Downloads"
         nameFilters: ["VPN configurations (*.conf *.ovpn)"]
         onAccepted: {
@@ -167,10 +167,10 @@ Page {
     }
 
     // ---------------------------------------------------------------- proxy
-    Header { text: "Proxy" }
+    Header { text: I18n.tr("Proxy") }
     Group {
         SRow {
-            label: "Proxy"
+            label: I18n.tr("Proxy")
             Segmented {
                 options: [["none", "Off"], ["auto", "Automatic"], ["manual", "Manual"]]
                 value: page.proxy.mode
@@ -179,7 +179,7 @@ Page {
         }
         SRow {
             visible: page.proxy.mode === "auto"
-            label: "Configuration URL"
+            label: I18n.tr("Configuration URL")
             Field {
                 implicitWidth: 280
                 text: page.proxy.url ?? ""
@@ -197,7 +197,7 @@ Page {
         }
         SRow {
             visible: page.proxy.mode === "manual"
-            label: "Bypass proxy for"
+            label: I18n.tr("Bypass proxy for")
             Field {
                 implicitWidth: 280
                 text: page.proxy.ignore ?? ""
@@ -210,5 +210,5 @@ Page {
             }
         }
     }
-    Caption { text: "Type a value and press Return. The proxy is used by Firefox, GTK apps and most others that follow the system setting." }
+    Caption { text: I18n.tr("Type a value and press Return. The proxy is used by Firefox, GTK apps and most others that follow the system setting.") }
 }
