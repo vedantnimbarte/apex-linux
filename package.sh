@@ -88,7 +88,10 @@ EOF
 install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
 sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
 # Apex's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
-echo "activate-noawait update-initramfs" > "$pkg/DEBIAN/triggers"
+# …and give apps Apex's names again whenever a package changes a launcher (postinst); /usr/share/apex too,
+# where the renamed apps' own launchers go (dpkg sees their removal there).
+printf '%s\n' "activate-noawait update-initramfs" "interest-noawait /usr/share/applications" \
+	"interest-noawait /usr/share/apex" > "$pkg/DEBIAN/triggers"
 
 deb=$OUT/apex-desktop_${version}_all.deb
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/dev/null
