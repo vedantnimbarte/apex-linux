@@ -47,7 +47,7 @@ Page {
         }
         SRow {
             label: I18n.tr("Local model")
-            detail: I18n.tr("Any Ollama model name, e.g. gemma3:4b, qwen3:8b.")
+            detail: I18n.tr("Pick one under Models on this computer, or type any Ollama model name.")
             Field { implicitWidth: 160; text: Theme.prefs.aiLocalModel; onAccepted: t => t.trim() && Theme.set("aiLocalModel", t.trim()) }
         }
         SRow {
@@ -58,6 +58,99 @@ Page {
         }
     }
     Caption { text: I18n.tr("Keys are kept in your login keyring, never in files.") }
+
+    // ---- models on this computer (Ollama): download, use, remove; does each fit the GPU or memory?
+    // Sizes are Ollama's downloads (about the memory a model needs, plus a little while it runs).
+    readonly property var suggested: [
+        ["gemma3:1b", 0.8, I18n.tr("Smallest; quick answers")], ["gemma3:4b", 3.3, I18n.tr("Good everyday model")],
+        ["qwen3:8b", 5.2, I18n.tr("Stronger reasoning")], ["gemma3:12b", 8.1, I18n.tr("Better writing and images")],
+        ["qwen3:14b", 9.3, I18n.tr("Stronger still")], ["gpt-oss:20b", 14, I18n.tr("Open model from OpenAI")],
+        ["gemma3:27b", 17, I18n.tr("Largest Gemma")], ["qwen3:32b", 20, I18n.tr("Largest here; needs a big GPU")]]
+    property bool hasOllama: false
+    property var models: ({})          // installed: name -> size in GB
+    property real vram: 0              // GB of graphics memory (dedicated GPUs)
+    property real ram: 0               // GB of memory
+    property var pulling: ({})         // name -> true while downloading
+    function fit(gb) {
+        if (vram > 0 && gb * 1.2 <= vram) return [I18n.tr("Fits your graphics card"), Theme.green]
+        // Ollama splits what doesn't fit between the graphics card and memory: slower, but it runs
+        if (gb * 1.3 <= ram * 0.7 + vram) return [vram > 0 ? I18n.tr("Runs partly on the processor (slower)") : I18n.tr("Runs on the processor (slower)"), Theme.textDim]
+        return [I18n.tr("Too big for this computer"), Theme.red]
+    }
+    function ollama(args) { const p = ollamaRun.createObject(page, { command: ["ollama"].concat(args) }); p.running = true }
+    function pull(name) { const b = Object.assign({}, pulling); b[name] = true; pulling = b; ollama(["pull", name]) }
+    Component { id: ollamaRun; Process { onExited: { page.pulling = ({}); modelsProbe.running = true; destroy() } } }
+    Process {
+        id: modelsProbe
+        running: true
+        // installed models ("NAME ID SIZE UNIT MODIFIED"), then GPU memory and RAM
+        command: ["sh", "-c", "command -v ollama >/dev/null && echo has && ollama list 2>/dev/null | tail -n +2 | awk '{print \"model\", $1, $3, $4}'; "
+            + "echo vram $(apex-doctor --gpu-json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get(\"total\", 0))' 2>/dev/null); "
+            + "awk '/MemTotal/ {print \"ram\", $2}' /proc/meminfo"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = {}
+                page.hasOllama = false
+                for (const l of text.split("\n")) {
+                    const p = l.split(" ")
+                    if (p[0] === "has") page.hasOllama = true
+                    else if (p[0] === "model") m[p[1]] = parseFloat(p[2]) / (p[3] === "MB" ? 1024 : 1)
+                    else if (p[0] === "vram") page.vram = (parseFloat(p[1]) || 0) / 1024
+                    else if (p[0] === "ram") page.ram = (parseFloat(p[1]) || 0) / 1048576
+                }
+                page.models = m
+            }
+        }
+    }
+    readonly property var modelRows: suggested.map(s => s[0]).concat(Object.keys(models).filter(n => !suggested.some(s => s[0] === n)))
+
+    Header { text: I18n.tr("Models on this computer") }
+    Group {
+        visible: !page.hasOllama
+        SRow {
+            label: I18n.tr("Ollama isn't installed")
+            detail: I18n.tr("It runs AI models on this computer: private, and works offline.")
+            Button { text: I18n.tr("Install"); primary: true; onClicked: Quickshell.execDetached(["apex-get", "install", "ollama"]) }
+        }
+    }
+    Group {
+        visible: page.hasOllama
+        Repeater {
+            model: page.hasOllama ? page.modelRows : []
+            delegate: SRow {
+                id: modelRow
+                required property string modelData
+                readonly property var info: page.suggested.find(s => s[0] === modelData)
+                readonly property bool have: page.models[modelData] !== undefined
+                readonly property real gb: have ? page.models[modelData] : info[1]
+                readonly property bool current: Theme.prefs.aiLocalModel === modelData
+                label: modelData + (current ? "  ✓" : "")
+                detail: (info ? info[2] + " · " : "") + I18n.tr("about") + " " + gb.toFixed(1) + " GB · " + page.fit(gb)[0]
+                Button {
+                    visible: modelRow.have && !modelRow.current
+                    text: I18n.tr("Use")
+                    onClicked: Theme.set("aiLocalModel", modelRow.modelData)
+                }
+                Button {
+                    visible: modelRow.have
+                    text: I18n.tr("Remove")
+                    destructive: true
+                    onClicked: page.ollama(["rm", modelRow.modelData])
+                }
+                Button {
+                    visible: !modelRow.have
+                    text: page.pulling[modelRow.modelData] ? I18n.tr("Downloading…") : I18n.tr("Download")
+                    enabled: !page.pulling[modelRow.modelData]
+                    onClicked: page.pull(modelRow.modelData)
+                }
+            }
+        }
+    }
+    Caption {
+        visible: page.hasOllama
+        text: (page.vram > 0 ? I18n.tr("Graphics memory") + " " + page.vram.toFixed(0) + " GB, " : "") + I18n.tr("memory") + " "
+              + page.ram.toFixed(0) + " GB. " + I18n.tr("Ask uses the model marked ✓.")
+    }
 
     Header { text: I18n.tr("Coding Agents") }
     Group {
