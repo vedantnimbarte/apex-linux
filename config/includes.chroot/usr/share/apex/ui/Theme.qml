@@ -109,6 +109,8 @@ Singleton {
             property bool screenReader: false
             property real zoom: 1
             property bool zoomKeys: false
+            // Keyboard shortcuts changed in Settings > Keyboard: {"copy": {"keys": "SUPER + K", "off": true}}
+            property var shortcuts: ({})
             property int cursorSize: 24
             // Date & Time (read by the menu bar clock)
             property bool clock24: false

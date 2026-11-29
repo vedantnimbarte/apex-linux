@@ -20,7 +20,7 @@ LUA_PATH = os.path.join(DIR, "settings.lua")
 APP = "/usr/share/apex/settings"
 # Keys apex.lua reads; changing one reloads Hyprland.
 HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors",
-             "reduceMotion", "zoom", "cursorSize", "zoomKeys"}
+             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts"}
 
 
 def load():
