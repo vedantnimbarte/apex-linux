@@ -1,0 +1,768 @@
+-- Opal desktop defaults for Hyprland 0.55 (Lua config).
+-- Loaded by ~/.config/hypr/hyprland.lua; whatever that file sets afterwards wins.
+--
+-- Window model: windows float like macOS. "Tile This Desktop" (Ctrl+Cmd+T, the
+-- Window menu, or Control Center) switches one desktop to tiling.
+-- Keys: Super acts as Cmd. Cmd+letter is sent to apps as Ctrl+letter (Ctrl+Shift
+-- in terminals), so Cmd+C/V/Z/S/T/W behave as on a Mac. All shortcuts: ../shortcuts.txt
+-- (changed in System Settings > Keyboard).
+
+local SHARE = "/usr/share/opal"
+local IPC = "qs ipc -p " .. SHARE .. "/shell call "
+local TERMINAL = "opal-terminal"     -- Ptyxis (or kitty, see opal-terminal)
+local FILES = "opal-files"
+local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
+
+-- Current theme's window style (~/.config/opal/theme.lua, written by opal-theme; Opal Dark until then).
+local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
+               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)" }
+do
+	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/opal/theme.lua")
+	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
+end
+
+-- Must match Theme.qml (top bar height, dock reserve) for half-screen snapping.
+-- ponytail: hard-coded; read Hyprland's reserved area once the Lua API exposes it.
+local BAR, DOCK, GAP = 30, 76, look.gapsOut
+
+opal = opal or {}
+opal.tiled = opal.tiled or {}
+
+local function sel(w)
+	local a = w.address or ""
+	if not a:find("^0x") then a = "0x" .. a end
+	return "address:" .. a
+end
+
+local function readable(path)
+	local f = io.open(path)
+	if f then f:close() return true end
+	return false
+end
+
+-- Choices from Setup Assistant / System Settings (~/.config/opal/settings.lua): windows, cmdKey, naturalScroll…
+local prefs = {}
+do
+	local ok, p = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/opal/settings.lua")
+	if ok and type(p) == "table" then prefs = p end
+end
+-- Default for every desktop; opal.tiled[id] (true/false) records desktops toggled with Tile This Desktop.
+local tileDefault = prefs.windows == "tiling"
+
+------------------------------------------------------------------- monitors, env
+hl.monitor(dofile(SHARE .. "/hypr/display.lua"))
+-- Displays arranged in System Settings (settings.json "monitors"): one rule per output.
+if type(prefs.monitors) == "table" then
+	for _, m in ipairs(prefs.monitors) do
+		if type(m) == "table" and type(m.output) == "string" then
+			if m.disabled then
+				hl.monitor({ output = m.output, disabled = true })
+			else
+				hl.monitor({ output = m.output, mode = m.mode or "preferred", position = m.position or "auto",
+				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror })
+			end
+		end
+	end
+end
+
+hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("XCURSOR_SIZE", tostring(math.floor(tonumber(prefs.cursorSize) or 24)))   -- Accessibility > Pointer size
+hl.env("QS_ICON_THEME", "Papirus-Dark")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("GDK_BACKEND", "wayland,x11,*")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+-- Flatpak apps (App Store) in launchers and the Dock.
+hl.env("XDG_DATA_DIRS", (os.getenv("HOME") or "") .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
+if readable("/proc/driver/nvidia/version") then
+	hl.env("LIBVA_DRIVER_NAME", "nvidia")
+	hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+	hl.env("NVD_BACKEND", "direct")
+end
+
+------------------------------------------------------------------- look and feel
+local kb = dofile(SHARE .. "/hypr/keyboard.lua")
+if prefs.cmdKey == "alt" then               -- ⌘ next to the space bar, like a Mac keyboard
+	kb.options = (kb.options ~= "" and kb.options .. "," or "") .. "altwin:swap_alt_win"
+end
+
+hl.config({
+	general = {
+		gaps_in = look.gapsIn,
+		gaps_out = look.gapsOut,
+		border_size = look.border,
+		col = { active_border = look.activeBorder, inactive_border = look.inactiveBorder },
+		layout = "dwindle",
+		resize_on_border = true,
+		extend_border_grab_area = 12,
+		hover_icon_on_border = true,
+		snap = { enabled = true, window_gap = GAP, monitor_gap = GAP, respect_gaps = true },
+	},
+	decoration = {
+		rounding = look.radius,
+		rounding_power = 2.4,
+		-- Plain dark shadows, a little deeper under the focused window (no coloured glow).
+		shadow = { enabled = look.shadow, range = 24, render_power = 3, offset = "0 6", color = "rgba(00000066)", color_inactive = "rgba(00000040)" },
+		-- 2 passes: nearly identical look to 3 at ~2/3 the GPU cost (blur is the priciest effect).
+		blur = { enabled = look.blur, size = 9, passes = 2, vibrancy = 0.25, noise = 0.015, new_optimizations = true, popups = true },
+	},
+	animations = { enabled = prefs.reduceMotion ~= true },   -- Accessibility > Reduce motion
+	input = {
+		kb_layout = kb.layout,
+		kb_variant = kb.variant,
+		kb_options = kb.options,
+		follow_mouse = 2, -- click to focus, scroll goes to the window under the pointer
+		accel_profile = "adaptive",
+		sensitivity = tonumber(prefs.pointerSpeed) or 0,
+		repeat_delay = tonumber(prefs.repeatDelay) or 300,
+		repeat_rate = tonumber(prefs.repeatRate) or 40,
+		touchpad = { natural_scroll = prefs.naturalScroll ~= false, tap_to_click = prefs.tapToClick ~= false, clickfinger_behavior = true, disable_while_typing = true, scroll_factor = 0.6 },
+	},
+	gestures = { workspace_swipe_cancel_ratio = 0.2, workspace_swipe_min_speed_to_force = 20 },
+	misc = {
+		force_default_wallpaper = 0,
+		disable_hyprland_logo = true,
+		disable_splash_rendering = true,
+		background_color = "rgb(000000)",
+		vrr = 2, -- variable refresh rate for fullscreen apps and games
+		focus_on_activate = true,
+		middle_click_paste = false,
+		mouse_move_enables_dpms = true,
+		key_press_enables_dpms = true,
+		animate_manual_resizes = false,
+	},
+	-- Accessibility > Zoom: settings.json "zoom" (1 = off) magnifies around the pointer.
+	cursor = { hide_on_key_press = true, zoom_factor = math.max(1, tonumber(prefs.zoom) or 1) },
+	render = { direct_scanout = 2 }, -- fullscreen games skip compositing
+	xwayland = { force_zero_scaling = true },
+	ecosystem = { no_update_news = true, no_donation_nag = true },
+})
+
+-- Motion: quick ease-out curves and a firm spring, close to macOS timing.
+hl.curve("opalOut", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
+hl.curve("opalIn", { type = "bezier", points = { { 0.55, 0 }, { 1, 0.45 } } })
+hl.curve("opalSpring", { type = "spring", mass = 1, stiffness = 170, dampening = 24 })
+
+hl.animation({ leaf = "global", enabled = true, speed = 4, bezier = "opalOut" })
+hl.animation({ leaf = "windows", enabled = true, speed = 4, spring = "opalSpring" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 3, bezier = "opalOut", style = "popin 92%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "opalIn", style = "popin 92%" })
+hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "opalOut" })
+hl.animation({ leaf = "fade", enabled = true, speed = 2.5, bezier = "opalOut" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.2, bezier = "opalOut", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.6, bezier = "opalIn", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "opalOut", style = "slide" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3, bezier = "opalOut", style = "slidevert" })
+
+------------------------------------------------------------------- window rules
+-- Order matters: later rules win.
+hl.window_rule({ name = "opal-float", match = { class = ".*" }, float = true, center = true, enabled = not tileDefault })
+
+-- A desktop toggled away from the default gets its own rule, made the first time it is toggled
+-- (any desktop number). Rules apply in creation order, so dialogs/PiP are re-added after each one.
+-- ponytail: each newly toggled desktop adds 3 rules until the next reload; fine for dozens of desktops.
+local function float_overrides()
+	hl.window_rule({ match = { modal = true }, float = true, center = true })
+	hl.window_rule({ match = { title = "^Picture.in.[Pp]icture$" }, float = true, pin = true })
+end
+local wsRules = {}
+local function ws_rule(id)
+	wsRules[id] = wsRules[id] or hl.window_rule({ name = "opal-ws-" .. id, match = { workspace = tostring(id) }, float = not tileDefault })
+	return wsRules[id]
+end
+for id, on in pairs(opal.tiled) do                -- survive `hyprctl reload`
+	if on ~= tileDefault then ws_rule(id) end
+end
+float_overrides()
+hl.window_rule({ name = "opal-games", match = { class = "^(steam_app_.*|gamescope)$" }, content = "game", idle_inhibit = "always" })
+hl.window_rule({ name = "opal-video", match = { fullscreen = true }, idle_inhibit = "fullscreen" })
+hl.window_rule({
+	name = "opal-xwayland-drag",
+	match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+	no_focus = true,
+})
+
+-- Shell surfaces (Quickshell namespaces) get the frosted-glass blur.
+hl.layer_rule({ name = "opal-glass", match = { namespace = "^opal-(bar|dock|panel|spotlight|mission|launchpad|widgets|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
+hl.layer_rule({ name = "opal-wallpaper", match = { namespace = "^opal-wallpaper$" }, no_anim = true })
+hl.layer_rule({ name = "opal-slurp", match = { namespace = "^selection$" }, no_anim = true })
+hl.layer_rule({ name = "opal-corner", match = { namespace = "^opal-corner$" }, no_anim = true })
+
+------------------------------------------------------------------- Opal actions
+-- Callable from the shell with: hyprctl eval 'opal.snap("left")'
+
+function opal.toggle_tiling()
+	local ws = hl.get_active_workspace()
+	if not ws or ws.id < 1 then return end
+	local on = not opal.is_tiled()
+	opal.tiled[ws.id] = on
+	if wsRules[ws.id] then
+		wsRules[ws.id]:set_enabled(on ~= tileDefault)
+	elseif on ~= tileDefault then
+		ws_rule(ws.id)
+		float_overrides()
+	end
+	for _, w in ipairs(hl.get_workspace_windows(ws.id)) do
+		if w.floating == on then
+			hl.dispatch(hl.dsp.window.float({ window = sel(w), action = "toggle" }))
+		end
+	end
+	hl.exec_cmd(IPC .. "osd tiling " .. (on and "on" or "off"))
+end
+
+function opal.is_tiled()
+	local ws = hl.get_active_workspace()
+	if not ws then return false end
+	local t = opal.tiled[ws.id]
+	if t == nil then return tileDefault end
+	return t
+end
+
+-- Floating windows: left/right half, centred. Tiled desktops: move in the layout.
+function opal.snap(where)
+	local w = hl.get_active_window()
+	if not w then return end
+	if not w.floating then
+		local dir = ({ left = "left", right = "right", up = "up", down = "down" })[where]
+		if dir then hl.dispatch(hl.dsp.window.move({ direction = dir })) end
+		return
+	end
+	if where == "up" then
+		hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+		return
+	end
+	local m = w.monitor or hl.get_active_monitor()
+	local s = m.scale > 0 and m.scale or 1
+	local mw, mh = m.width / s, m.height / s
+	local top, h = m.y + BAR + GAP, mh - BAR - DOCK - 2 * GAP
+	local left, full = m.x + GAP, mw - 2 * GAP
+	local half, hh = (full - GAP) / 2, (h - GAP) / 2
+	local third = (full - 2 * GAP) / 3
+	local r = ({
+		left = { left, top, half, h },
+		right = { left + half + GAP, top, half, h },
+		fill = { left, top, full, h },
+		-- quarters (⌥⌘U/I/J/K) and thirds (⌥⌘D/F/G, two thirds ⌥⌘E/T), like Rectangle on a Mac
+		tl = { left, top, half, hh },
+		tr = { left + half + GAP, top, half, hh },
+		bl = { left, top + hh + GAP, half, hh },
+		br = { left + half + GAP, top + hh + GAP, half, hh },
+		l3 = { left, top, third, h },
+		c3 = { left + third + GAP, top, third, h },
+		r3 = { left + 2 * (third + GAP), top, third, h },
+		l23 = { left, top, 2 * third + GAP, h },
+		r23 = { left + third + GAP, top, 2 * third + GAP, h },
+	})[where] or { m.x + mw * 0.15, m.y + mh * 0.12, mw * 0.7, mh * 0.72 } -- "down": centred, comfortable size
+	if w.fullscreen ~= 0 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "maximized", action = "unset" })) end
+	hl.dispatch(hl.dsp.window.resize({ window = sel(w), x = math.floor(r[3]), y = math.floor(r[4]) }))
+	hl.dispatch(hl.dsp.window.move({ window = sel(w), x = math.floor(r[1]), y = math.floor(r[2]) }))
+end
+
+-- Whatever activates a floating window (Dock, Cmd+Tab, Mission Control, a notification) also brings
+-- it to the front, as on macOS. Hyprland only raises it on a click.
+hl.on("window.active", function(w)
+	if w and w.floating then hl.dispatch(hl.dsp.window.bring_to_top()) end
+end)
+
+-- Called by Opal's Hyprland patch when a window move ends (title-bar drag or Cmd+drag): dropped
+-- with the pointer on the left/right screen edge it fills that half (near a corner: that quarter),
+-- on the top edge it maximizes.
+function opal.drag_end()
+	local w = hl.get_active_window()
+	local c = hl.get_cursor_pos()
+	local m = hl.get_monitor_at_cursor()
+	if not (w and w.floating and c and m) then return end
+	local s = m.scale > 0 and m.scale or 1
+	local x, y, mh = c.x - m.x, c.y - m.y, m.height / s
+	local v = y < mh * 0.2 and "t" or y > mh * 0.8 and "b" or nil
+	if x <= 2 then opal.snap(v and v .. "l" or "left")
+	elseif x >= m.width / s - 3 then opal.snap(v and v .. "r" or "right")
+	elseif y <= 2 then opal.snap("up")
+	end
+end
+
+function opal.minimize(addr)
+	local w = addr and hl.get_window(sel({ address = addr })) or hl.get_active_window()
+	if w then hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = "special:minimized", follow = false })) end
+end
+
+-- Cmd+H: minimize every window of the focused app.
+function opal.hide_app()
+	local a = hl.get_active_window()
+	if not a then return end
+	for _, w in ipairs(hl.get_windows()) do
+		if w.class == a.class and w.workspace and not w.workspace.special then
+			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = "special:minimized", follow = false }))
+		end
+	end
+end
+
+function opal.restore(addr)
+	local w = hl.get_window(sel({ address = addr }))
+	local ws = hl.get_active_workspace()
+	if not w or not ws then return end
+	hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id) }))
+	hl.dispatch(hl.dsp.focus({ window = sel(w) }))
+end
+
+-- Cmd+Q: close every window of the focused app.
+function opal.quit_app(class)
+	if not class then
+		local a = hl.get_active_window()
+		if not a then return end
+		class = a.class
+	end
+	for _, w in ipairs(hl.get_windows()) do
+		if w.class == class then hl.dispatch(hl.dsp.window.close({ window = sel(w) })) end
+	end
+end
+
+-- Cmd+`: next window of the same app.
+function opal.cycle_app()
+	local a = hl.get_active_window()
+	if not a then return end
+	local same = {}
+	for _, w in ipairs(hl.get_windows()) do
+		if w.class == a.class and w.workspace and not w.workspace.special then same[#same + 1] = w end
+	end
+	table.sort(same, function(x, y) return x.stable_id < y.stable_id end)
+	for i, w in ipairs(same) do
+		if w.address == a.address then
+			local n = same[i % #same + 1]
+			hl.dispatch(hl.dsp.focus({ window = sel(n) }))
+			hl.dispatch(hl.dsp.window.alter_zorder({ window = sel(n), mode = "top" }))
+			return
+		end
+	end
+end
+
+-- Hot corner "Show Desktop": move this desktop's windows aside (to special:desktop); again brings them back.
+function opal.show_desktop()
+	local ws = hl.get_active_workspace()
+	if not ws or ws.id < 1 then return end
+	opal.hidden = opal.hidden or {}
+	local wins = hl.get_workspace_windows(ws.id)
+	if #wins > 0 then
+		opal.hidden[ws.id] = {}
+		for _, w in ipairs(wins) do
+			table.insert(opal.hidden[ws.id], w.address)
+			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = "special:desktop", follow = false }))
+		end
+	else
+		for _, a in ipairs(opal.hidden[ws.id] or {}) do
+			local w = hl.get_window(sel({ address = a }))
+			if w then hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id), follow = false })) end
+		end
+		opal.hidden[ws.id] = nil
+	end
+end
+
+------------------------------------------------------------------- desktops
+-- Desktops are workspaces 1, 2, 3…; the shell numbers them by position (Desktop 1, 2, 3…), so a gap left by
+-- a removed desktop never shows, and ⌃1…⌃9 go to the first…ninth. As on a Mac, a window that goes full screen
+-- (⌃⌘F, the green button, or the app itself: a video, a game) gets a desktop of its own right after the one
+-- it was on, and goes back there when it leaves full screen or closes.
+-- ponytail: one row of desktops for all screens; per-screen rows like the Mac's if multi-monitor needs it.
+opal.fs = opal.fs or {}          -- full-screen window address -> the desktop it came from (kept across reloads)
+local moving = false             -- our own moves fire window.fullscreen too: ignore those
+
+local function desktop_ids()
+	local ids = {}
+	for _, ws in ipairs(hl.get_workspaces()) do
+		if ws.id > 0 then ids[#ids + 1] = ws.id end
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- Desktop number `n` (by position). Past the last one: new desktops after it, as ⌃5 always made desktop 5.
+local function desktop_at(n)
+	local ids = desktop_ids()
+	return ids[n] or (ids[#ids] or 0) + n - #ids
+end
+
+-- A desktop's tiling choice moves with it when desktops shift along.
+local function move_tiling(from, to)
+	local t = opal.tiled[from]
+	opal.tiled[from] = nil
+	if wsRules[from] then wsRules[from]:set_enabled(false) end
+	opal.tiled[to] = t
+	local on = t == nil and tileDefault or t
+	if wsRules[to] then
+		wsRules[to]:set_enabled(on ~= tileDefault)
+	elseif on ~= tileDefault then
+		ws_rule(to)
+		float_overrides()
+	end
+end
+
+-- Free the number after `id`: the desktops right after it move one along, with their windows.
+local function make_room(id)
+	local taken = {}
+	for _, i in ipairs(desktop_ids()) do taken[i] = true end
+	local last = id
+	while taken[last + 1] do last = last + 1 end
+	for i = last, id + 1, -1 do
+		for _, w in ipairs(hl.get_workspace_windows(i)) do
+			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(i + 1), follow = false }))
+		end
+		move_tiling(i, i + 1)
+		for a, from in pairs(opal.fs) do
+			if from == i then opal.fs[a] = i + 1 end
+		end
+	end
+end
+
+hl.on("window.fullscreen", function(w)
+	if moving or not w or not w.workspace or w.workspace.special or w.workspace.id < 1 then return end
+	local full, from = w.fullscreen >= 2, opal.fs[w.address]
+	if full and not from then
+		local ws = w.workspace
+		if ws.windows <= 1 then return end            -- alone already: this is its own desktop
+		moving = true
+		make_room(ws.id)
+		opal.fs[w.address] = ws.id
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id + 1) }))
+		local now = hl.get_window(sel(w))             -- moving can drop full screen: keep it
+		if now and now.fullscreen < 2 then
+			hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "set" }))
+		end
+		moving = false
+	elseif not full and from then
+		opal.fs[w.address] = nil
+		moving = true
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(from) }))
+		moving = false
+	end
+end)
+
+-- Closing a full-screen app goes back to the desktop it came from (its own one then disappears).
+hl.on("window.close", function(w)
+	local from = w and opal.fs[w.address]
+	if not from then return end
+	opal.fs[w.address] = nil
+	local active = hl.get_active_workspace()
+	if active and w.workspace and active.id == w.workspace.id then
+		hl.dispatch(hl.dsp.focus({ workspace = tostring(from) }))
+	end
+end)
+
+-- Remove a desktop (Mission Control's ×, the menu bar's desktop menu). Its windows move to the desktop before
+-- it (after it, for the first one), out of full screen; nothing closes. The last desktop stays.
+function opal.remove_desktop(id)
+	local ids = desktop_ids()
+	if #ids < 2 then return end
+	local active = hl.get_active_workspace()
+	id = id or (active and active.id)
+	local to
+	for k, i in ipairs(ids) do
+		if i == id then to = ids[k - 1] or ids[k + 1] end
+	end
+	if not to then return end
+	moving = true
+	for _, w in ipairs(hl.get_workspace_windows(id)) do
+		if w.fullscreen >= 2 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "unset" })) end
+		opal.fs[w.address] = nil
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(to), follow = false }))
+	end
+	moving = false
+	for a, from in pairs(opal.fs) do
+		if from == id then opal.fs[a] = to end
+	end
+	if active and active.id == id then hl.dispatch(hl.dsp.focus({ workspace = tostring(to) })) end
+end
+
+opal.desktop_at = desktop_at
+
+-- Go to desktop number `n` by position: ⌃1…⌃9 and the voice command "desktop 3".
+function opal.go_desktop(n)
+	hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(n)) }))
+end
+
+-- A new desktop after the last one (Mission Control's +, the desktop menu).
+function opal.new_desktop()
+	local ids = desktop_ids()
+	hl.dispatch(hl.dsp.focus({ workspace = tostring((ids[#ids] or 0) + 1) }))
+end
+
+-- Cmd+Tab app switcher (Switcher.qml). While it's open, Q/H/arrows/Esc act on it; releasing Cmd switches.
+opal.switching = false
+local function switcher(cmd)
+	if cmd == "next" or cmd == "prev" then opal.switching = true end
+	if cmd == "commit" or cmd == "cancel" then
+		if not opal.switching then return end
+		opal.switching = false
+	end
+	hl.exec_cmd(IPC .. "switcher " .. cmd)
+end
+opal.switcher = switcher
+
+-- Cmd shortcuts: send Ctrl+key to the app (Ctrl+Shift+key in terminals).
+local TERMINALS = { kitty = true, foot = true, Alacritty = true, ["com.mitchellh.ghostty"] = true, ["org.gnome.Console"] = true, ["org.gnome.Ptyxis"] = true }
+local TERMINAL_KEYS = { C = true, V = true, T = true, W = true, N = true, F = true }
+local TABBED = { ["firefox-esr"] = true, firefox = true, chromium = true, ["google-chrome"] = true, ["org.gnome.Nautilus"] = true, ["org.gnome.TextEditor"] = true, code = true, kitty = true, ["org.gnome.Ptyxis"] = true }
+
+function opal.cmd(key, shift)
+	local w = hl.get_active_window()
+	if not w then return end
+	local mods = shift and "CTRL SHIFT" or "CTRL"
+	if TERMINALS[w.class] and TERMINAL_KEYS[key] then mods = "CTRL SHIFT" end
+	hl.dispatch(hl.dsp.send_shortcut({ window = sel(w), mods = mods, key = key }))
+end
+
+-- Send a fixed key combo to the focused app (text navigation, back/forward).
+function opal.key(mods, key)
+	local w = hl.get_active_window()
+	if w then hl.dispatch(hl.dsp.send_shortcut({ window = sel(w), mods = mods, key = key })) end
+end
+
+-- Cmd+W: close the tab in tabbed apps, otherwise the window.
+function opal.close()
+	local w = hl.get_active_window()
+	if not w then return end
+	if TABBED[w.class] then opal.cmd("W") else hl.dispatch(hl.dsp.window.close({ window = sel(w) })) end
+end
+
+------------------------------------------------------------------- key bindings
+-- Every shortcut is listed in shortcuts.txt (id | keys | name); System Settings > Keyboard changes them
+-- (settings.json "shortcuts": { id = { keys = "SUPER + K", off = true } }). ACTIONS says what each id does.
+local CMD = "SUPER"
+local function bind(keys, fn, opts) hl.bind(keys, fn, opts) end
+
+-- Accessibility > Zoom keyboard shortcuts (⌥⌘= / ⌥⌘- zoom in and out, ⌥⌘8 turns zoom on or off).
+opal.zoomf = nil
+function opal.zoom(step)
+	local z = opal.zoomf or math.max(1, tonumber(prefs.zoom) or 1)
+	if step == 0 then z = z > 1 and 1 or 2 else z = math.min(4, math.max(1, z + step)) end
+	opal.zoomf = z
+	hl.config({ cursor = { zoom_factor = z } })
+end
+
+local function send(k, shift) return function() opal.cmd(k, shift) end end
+local function key(mods, k) return function() opal.key(mods, k) end end
+local function snap(where) return function() opal.snap(where) end end
+local function sh(cmd) return function() hl.exec_cmd(cmd) end end
+local function dsp(f, arg) return function() hl.dispatch(f(arg)) end end
+
+local ACTIONS = {
+	copy = send("C"), paste = send("V"), cut = send("X"), undo = send("Z"), redo = send("Z", true),
+	["select-all"] = send("A"), find = send("F"), save = send("S"), open = send("O"), print = send("P"),
+	["new-window"] = send("N"), ["new-tab"] = send("T"),
+	close = function() opal.close() end,
+	quit = function() opal.quit_app() end,
+	["switch-tab"] = function(i) opal.cmd(tostring(i)) end,
+	back = key("ALT", "Left"), forward = key("ALT", "Right"),
+	["zoom-in"] = send("equal"), ["zoom-out"] = send("minus"), ["zoom-reset"] = send("0"),
+	["line-start"] = key("", "Home"), ["line-end"] = key("", "End"),
+	["select-line-start"] = key("SHIFT", "Home"), ["select-line-end"] = key("SHIFT", "End"),
+	["doc-start"] = key("CTRL", "Home"), ["doc-end"] = key("CTRL", "End"),
+	["delete-line"] = function() opal.key("SHIFT", "Home") opal.key("", "BackSpace") end,
+	["word-prev"] = key("CTRL", "Left"), ["word-next"] = key("CTRL", "Right"),
+	["select-word-prev"] = key("CTRL SHIFT", "Left"), ["select-word-next"] = key("CTRL SHIFT", "Right"),
+	["delete-word"] = key("CTRL", "BackSpace"),
+
+	switcher = function() switcher("next") end,
+	["switcher-back"] = function() switcher("prev") end,
+	["next-window"] = function() opal.cycle_app() end,
+	minimize = function() opal.minimize() end,
+	hide = function() opal.hide_app() end,
+	fullscreen = dsp(hl.dsp.window.fullscreen, { mode = "fullscreen", action = "toggle" }),
+	["force-quit"] = dsp(hl.dsp.window.kill),
+	["tile-left"] = snap("left"), ["tile-right"] = snap("right"), maximize = snap("up"), center = snap("down"),
+	fill = snap("fill"), ["tile-tl"] = snap("tl"), ["tile-tr"] = snap("tr"), ["tile-bl"] = snap("bl"), ["tile-br"] = snap("br"),
+	["third-left"] = snap("l3"), ["third-center"] = snap("c3"), ["third-right"] = snap("r3"),
+	["two-thirds-left"] = snap("l23"), ["two-thirds-right"] = snap("r23"),
+	["toggle-tiling"] = function() opal.toggle_tiling() end,
+	["focus-left"] = dsp(hl.dsp.focus, { direction = "left" }), ["focus-right"] = dsp(hl.dsp.focus, { direction = "right" }),
+	["focus-up"] = dsp(hl.dsp.focus, { direction = "up" }), ["focus-down"] = dsp(hl.dsp.focus, { direction = "down" }),
+
+	["mission-control"] = sh(IPC .. "mission toggle"),
+	launchpad = sh(IPC .. "launchpad toggle"),
+	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "e-1" }),
+	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "e+1" }),
+	["desktop-go"] = function(i) opal.go_desktop(i) end,
+	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = tostring(desktop_at(i)) })) end,
+
+	spotlight = sh(IPC .. "spotlight toggle"),
+	files = sh(FILES),
+	emoji = sh(IPC .. "spotlight emoji"),
+	clipboard = sh(IPC .. "spotlight clipboard"),
+	colorpick = sh("opal-colorpick"),
+	themes = sh(IPC .. "spotlight search theme"),
+	["wallpaper-next"] = sh("opal-theme wallpaper next"),
+	terminal = sh(TERMINAL),
+	["screenshot-screen"] = sh("opal-screenshot screen"),
+	["screenshot-area"] = sh("opal-screenshot area"),
+	capture = sh(IPC .. "capture toggle"),
+	["record-stop"] = sh("opal-record stop"),
+	lock = sh(LOCK),
+	logout = sh(IPC .. "session logout"),
+
+	ask = sh(IPC .. "spotlight ask"),
+	["ask-screen"] = sh("opal-screenshot ask"),
+	dictation = sh("opal-dictate"),
+	voice = sh("opal-dictate --command"),
+	agent = sh("opal-agent --here"),
+
+	["a11y-zoom-in"] = function() opal.zoom(0.5) end,
+	["a11y-zoom-out"] = function() opal.zoom(-0.5) end,
+	["a11y-zoom-toggle"] = function() opal.zoom(0) end,
+
+	-- the shell shows the volume/brightness HUD
+	["volume-up"] = sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
+	["volume-down"] = sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+	mute = sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+	["mic-mute"] = sh("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+	["brightness-up"] = sh("brightnessctl -e4 -n2 set 5%+ && " .. IPC .. "osd brightness"),
+	["brightness-down"] = sh("brightnessctl -e4 -n2 set 5%- && " .. IPC .. "osd brightness"),
+	["play-pause"] = sh("playerctl play-pause"),
+	["media-next"] = sh("playerctl next"),
+	["media-prev"] = sh("playerctl previous"),
+}
+-- Mouse bindings take the dispatcher itself.
+local MOUSE = { ["move-window"] = hl.dsp.window.drag, ["resize-window"] = hl.dsp.window.resize }
+local REPEAT, LOCKED = { repeating = true }, { locked = true, repeating = true }
+local OPTS = {
+	["word-prev"] = REPEAT, ["word-next"] = REPEAT, ["select-word-prev"] = REPEAT, ["select-word-next"] = REPEAT,
+	["delete-word"] = REPEAT, switcher = REPEAT, ["switcher-back"] = REPEAT,
+	["a11y-zoom-in"] = REPEAT, ["a11y-zoom-out"] = REPEAT,
+	["volume-up"] = LOCKED, ["volume-down"] = LOCKED, mute = LOCKED, ["mic-mute"] = LOCKED,
+	["brightness-up"] = LOCKED, ["brightness-down"] = LOCKED,
+	["play-pause"] = { locked = true }, ["media-next"] = { locked = true }, ["media-prev"] = { locked = true },
+}
+local ZOOM_KEYS = { ["a11y-zoom-in"] = true, ["a11y-zoom-out"] = true, ["a11y-zoom-toggle"] = true }
+
+-- "ctrl + super + c" and "SUPER + CTRL + C" are the same combo (same rule as settings/shortcuts.js).
+local MOD_ORDER = { SUPER = 1, CTRL = 2, ALT = 3, SHIFT = 4 }
+local function norm(combo)
+	local mods, k = {}, ""
+	for raw in combo:gmatch("[^+]+") do
+		local part = raw:match("^%s*(.-)%s*$")
+		local u = part:upper()
+		if u == "CONTROL" then u = "CTRL" end
+		if MOD_ORDER[u] then mods[#mods + 1] = u elseif part ~= "" then k = part:lower() end
+	end
+	table.sort(mods, function(a, b) return MOD_ORDER[a] < MOD_ORDER[b] end)
+	mods[#mods + 1] = k
+	return table.concat(mods, " + ")
+end
+
+local catalog = {}
+do
+	local f = io.open(SHARE .. "/shortcuts.txt")
+	if f then
+		for line in f:lines() do
+			if not line:match("^%s*#") and line:find("|", 1, true) then
+				local p = {}
+				for x in (line .. "|"):gmatch("(.-)|") do p[#p + 1] = x:match("^%s*(.-)%s*$") end
+				catalog[#catalog + 1] = { id = p[1], keys = p[2] }
+			end
+		end
+		f:close()
+	end
+end
+local mine = type(prefs.shortcuts) == "table" and prefs.shortcuts or {}
+local function keys_of(s)
+	local o = type(mine[s.id]) == "table" and mine[s.id] or {}
+	if o.off == true then return "" end
+	return type(o.keys) == "string" and o.keys or s.keys
+end
+
+-- The app switcher's first key (SUPER for Cmd+Tab) is held while it's open: releasing it switches,
+-- and while it's held Q/H/arrows/Esc act on the switcher instead of their usual shortcut.
+local HELD = { SUPER = { "Super_L", "Super_R" }, ALT = { "Alt_L", "Alt_R" }, CTRL = { "Control_L", "Control_R" } }
+local SW = ""
+for _, s in ipairs(catalog) do
+	if s.id == "switcher" then SW = (keys_of(s):match("^%s*(%a+)%s*%+") or ""):upper() end
+end
+local IN_SWITCHER = { Q = "quit", H = "hide", Left = "prev", Right = "next", Escape = "cancel" }
+local SWITCH = {}
+if HELD[SW] then
+	for k, cmd in pairs(IN_SWITCHER) do SWITCH[norm(SW .. " + " .. k)] = cmd end
+end
+
+-- While System Settings records a new shortcut (opal.recording = a deadline), keys Hyprland would
+-- grab are reported to it instead of acting; other keys reach the Settings window as usual.
+local REPORT = "qs ipc -p " .. SHARE .. "/settings call keys pressed "
+local function guarded(combo, fn)
+	local n = norm(combo)
+	return function()
+		if opal.recording and os.time() < opal.recording then
+			hl.exec_cmd(REPORT .. "'" .. combo .. "'")
+		elseif opal.switching and SWITCH[n] then
+			switcher(SWITCH[n])
+		else
+			fn()
+		end
+	end
+end
+
+local taken = {}
+for _, s in ipairs(catalog) do
+	local act = ACTIONS[s.id] or MOUSE[s.id]
+	if act and not (ZOOM_KEYS[s.id] and prefs.zoomKeys ~= true) then
+		for raw in keys_of(s):gmatch("[^,]+") do
+			local combo = raw:match("^%s*(.-)%s*$")
+			local many = combo:find("#", 1, true)            -- "#" stands for 1…9
+			for i = 1, many and 9 or 1 do
+				local c = many and (combo:gsub("#", tostring(i))) or combo
+				if c ~= "" and not taken[norm(c)] then
+					taken[norm(c)] = true
+					if MOUSE[s.id] then
+						bind(c, MOUSE[s.id](), { mouse = true })
+					else
+						bind(c, guarded(c, function() act(i) end), OPTS[s.id])
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Switcher keys no shortcut uses, and switching on release of the held key.
+-- transparent: Hyprland otherwise skips a release bind when another key (Tab) was pressed meanwhile.
+if HELD[SW] then
+	for k, cmd in pairs(IN_SWITCHER) do
+		local c = SW .. " + " .. k
+		if not taken[norm(c)] then
+			taken[norm(c)] = true
+			bind(c, guarded(c, function() if opal.switching then switcher(cmd) end end))
+		end
+	end
+	for _, k in ipairs(HELD[SW]) do
+		bind(SW .. " + " .. k, function() switcher("commit") end, { release = true, transparent = true })
+	end
+end
+
+-- Every other Cmd+letter goes to the app as Ctrl+letter (Shift+Cmd+letter as Ctrl+Shift+letter).
+-- Letters with a shortcut of their own (Copy…) aren't passed on once that shortcut is moved.
+for _, k in ipairs({ "A", "B", "C", "D", "E", "F", "G", "I", "K", "L", "N", "O", "P", "R", "S", "T", "U", "V", "X", "Y", "Z" }) do
+	for _, shift in ipairs({ false, true }) do
+		local c = CMD .. (shift and " + SHIFT + " or " + ") .. k
+		if not taken[norm(c)] and (shift or not ("ACFNOPSTVXZ"):find(k, 1, true)) then
+			taken[norm(c)] = true
+			bind(c, guarded(c, function() opal.cmd(k, shift) end))
+		end
+	end
+end
+
+-- Trackpad: three fingers sideways switch desktops, up opens Mission Control.
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+hl.gesture({ fingers = 3, direction = "up", action = function() hl.exec_cmd(IPC .. "mission toggle") end })
+
+------------------------------------------------------------------- autostart
+hl.on("hyprland.start", function()
+	hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+	-- App menus for the menu bar: must be up before apps start, so Qt apps export their menus.
+	hl.exec_cmd("opal-appmenu daemon")
+	-- Clipboard history (⌥⌘V): text copied from now on, skipping password managers.
+	hl.exec_cmd("wl-paste --type text --watch opal-clip store")
+	-- Theme colours for GTK, kitty, editors (and the shell/Hyprland files above), before apps start.
+	hl.exec_cmd("opal-theme apply")
+	-- nice -5 (allowed by /etc/security/limits.d/90-opal.conf): the shell stays smooth under load.
+	hl.exec_cmd("nice -n -5 qs -p " .. SHARE .. "/shell")
+	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
+	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
+	hl.exec_cmd("opal-agent import-keys")
+	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.
+	hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
+end)

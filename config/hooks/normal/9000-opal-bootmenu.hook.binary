@@ -1,0 +1,9 @@
+#!/bin/sh
+# ISO boot menu labels: live-build hard-codes "Live system (amd64)" (or arm64); say what the entries do.
+set -e
+for f in boot/grub/grub.cfg isolinux/live.cfg; do
+	[ -f "$f" ] || continue
+	sed -i -e 's/Live system ([a-z0-9]* fail-safe mode)/Start Opal (safe graphics)/' \
+	       -e 's/Live system ([a-z0-9]*)/Start Opal/' \
+	       -e "s/'Utilities\.\.\.'/'Utilities'/" "$f"
+done

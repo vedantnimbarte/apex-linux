@@ -1,0 +1,187 @@
+#!/usr/bin/python3
+"""opal-voice: run a spoken command (⌃⌘V records it, then calls this with the words).
+  opal-voice "open firefox"      apps: open/launch/start NAME, quit NAME
+  opal-voice "dark mode"         light/dark/auto mode, night light on/off, do not disturb on/off
+  opal-voice "volume 40"         volume/brightness N | up | down, mute/unmute
+  opal-voice "desktop 2"         go to desktop N, overview, tile this desktop, lock screen, take a screenshot
+  opal-voice "search the web for …" / "search for …"
+Anything else is asked in Search (Claude or the local model)."""
+import configparser
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+IPC = ["qs", "ipc", "-p", "/usr/share/opal/shell", "call"]
+NUMBERS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+NUMBERS.update({"eleven": 11, "twelve": 12, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+                "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "full": 100, "half": 50, "max": 100})
+
+
+def run(*cmd):
+    subprocess.Popen(list(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def themes():
+    try:
+        return json.loads(subprocess.run(["opal-theme", "list", "--json"], capture_output=True, text=True).stdout)
+    except (OSError, ValueError):
+        return []
+
+
+def osd(text, icon="audio-input-microphone-symbolic"):
+    run(*IPC, "osd", "message", icon, text, "2")
+
+
+def number(s):
+    m = re.search(r"\d+", s)
+    if m:
+        return int(m.group())
+    total = 0
+    for w in s.split():
+        total += NUMBERS.get(w, 0)
+    return total if total or "zero" in s else None
+
+
+def apps():
+    dirs = [os.path.expanduser("~/.local/share/applications"), "/usr/share/applications",
+            "/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
+    entries = []
+    for d in dirs:
+        for f in glob.glob(d + "/*.desktop"):
+            c = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                c.read(f, encoding="utf-8")
+                e = c["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeDecodeError):
+                continue
+            if e.get("NoDisplay", "false") == "true" or "Exec" not in e:
+                continue
+            exe = re.sub(r"\s*%[a-zA-Z]", "", e["Exec"]).strip()
+            entries.append((e, (e.get("Name", ""), exe, os.path.basename(f)[:-8])))
+    # Names first, then generic names, then keywords: "text editor" is Text Editor, not Neovim.
+    out = {}
+    for field in ("Name", "GenericName", "Keywords"):
+        for e, app in entries:
+            for name in (e.get(field, "").split(";") if field == "Keywords" else [e.get(field, "")]):
+                if name.strip():
+                    out.setdefault(name.strip().lower(), app)
+    return out
+
+
+def find_app(name):
+    name = name.lower().strip(" .")
+    table = apps()
+    if name in table:
+        return table[name]
+    for k, v in table.items():
+        if k.startswith(name) or name in k.split():
+            return v
+    for k, v in table.items():
+        if name in k:
+            return v
+    return None
+
+
+def settings_merge(key, field, value):
+    try:
+        cur = json.loads(subprocess.run(["opal-settings", "get", key], capture_output=True, text=True).stdout or "null")
+    except ValueError:
+        cur = None
+    cur = cur if isinstance(cur, dict) else {}
+    cur[field] = value
+    run("opal-settings", "set", key, json.dumps(cur))
+
+
+def handle(text):
+    t = re.sub(r"[^\w\s%']", " ", text.lower()).strip()
+    t = re.sub(r"^(please|hey opal|opal|ok|okay)\s+", "", t)
+    t = re.sub(r"\s+(please|thanks|thank you)$", "", t).strip()
+
+    m = re.match(r"(?:open|launch|start|run)\s+(.+)", t)
+    if m:
+        app = find_app(m.group(1))
+        if app:
+            run("hyprctl", "dispatch", 'hl.dsp.exec_cmd("%s")' % app[1].replace('"', '\\"'))
+            return osd("Opening " + app[0])
+    m = re.match(r"(?:quit|close)\s+(.+)", t)
+    if m:
+        app = find_app(m.group(1))
+        if app:
+            run("hyprctl", "eval", 'opal.quit_app("%s")' % app[2].replace('"', ""))
+            return osd("Quitting " + app[0])
+    if re.search(r"\b(dark)\s+(mode|theme|appearance)\b|^dark$", t):
+        run("opal-theme", "set", "opal-dark"); return osd("Dark mode")
+    if re.search(r"\b(light)\s+(mode|theme|appearance)\b|^light$", t):
+        run("opal-theme", "set", "opal-light"); return osd("Light mode")
+    if re.search(r"\b(next|another|different|change( the)?|new)\s+(wallpaper|background)\b", t):
+        run("opal-theme", "wallpaper", "next"); return
+    if re.search(r"\b(previous|last)\s+(wallpaper|background)\b", t):
+        run("opal-theme", "wallpaper", "prev"); return
+    m = re.match(r"(?:(?:switch|change) to |use )?(?:the )?(.+?) theme$|^theme (.+)$", t)
+    if m:
+        want = re.sub(r"[^a-z0-9]", "", (m.group(1) or m.group(2)).lower())
+        for th in themes():
+            if want and want in re.sub(r"[^a-z0-9]", "", th["name"].lower().replace("é", "e")):
+                run("opal-theme", "set", th["id"]); return osd(th["name"] + " theme", "preferences-desktop-theme-symbolic")
+    if re.search(r"\bnight (light|shift)\b", t):
+        on = not re.search(r"\b(off|disable|stop)\b", t)
+        settings_merge("nightShift", "enabled", on); return osd("Night Light " + ("on" if on else "off"))
+    if re.search(r"\b(do not disturb|don't disturb|focus mode)\b", t):
+        on = not re.search(r"\b(off|disable|stop)\b", t)
+        run(*IPC, "notifications", "dnd", "true" if on else "false"); return osd("Do Not Disturb " + ("on" if on else "off"))
+    if re.search(r"\b(unmute)\b", t):
+        run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"); return osd("Sound on", "audio-volume-high-symbolic")
+    if re.search(r"\b(mute)\b", t):
+        run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1"); return osd("Muted", "audio-volume-muted-symbolic")
+    m = re.search(r"\b(volume|sound|brightness)\b(.*)", t)
+    if m:
+        what, rest = m.group(1), m.group(2)
+        bright = what == "brightness"
+        if re.search(r"\b(up|louder|higher|brighter|increase)\b", rest):
+            arg = "10%+"
+        elif re.search(r"\b(down|quieter|lower|dimmer|decrease)\b", rest):
+            arg = "10%-"
+        else:
+            n = number(rest)
+            if n is None:
+                return ask(text)
+            arg = f"{max(0, min(100, n))}%"
+        if bright:
+            run("brightnessctl", "-q", "set", arg); return run(*IPC, "osd", "brightness")
+        run("wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", arg); return
+    m = re.search(r"\b(?:desktop|space|workspace)\s+(\w+)", t)
+    if m and re.match(r"(go|switch|move)?\s*(to)?\s*(the)?\s*(desktop|space|workspace)", t):
+        n = number(m.group(1))
+        if n:
+            run("hyprctl", "eval", f"opal.go_desktop({n})"); return      # by position, as ⌃1…⌃9
+    if re.search(r"\boverview\b|\bmission control\b|\bshow (all )?windows\b", t):
+        run(*IPC, "mission", "toggle"); return
+    if re.search(r"\btil(e|ing)\b", t):
+        run("hyprctl", "eval", "opal.toggle_tiling()"); return
+    if re.search(r"\block (the )?(screen|computer)\b|^lock$", t):
+        run(*IPC, "session", "lock"); return
+    if re.search(r"\b(take a |take )?screenshot\b", t):
+        run("opal-screenshot", "screen"); return
+    if re.search(r"\b(settings|preferences)\b", t):
+        page = re.sub(r".*\b(open |show )?(the )?(\w+)? ?(settings|preferences).*", r"\3", t) or ""
+        run("opal-settings", page); return
+    m = re.match(r"search (?:the web |online |google )?for (.+)", t)
+    if m:
+        if re.match(r"search (the web|online|google)", t):
+            run("xdg-open", "https://duckduckgo.com/?q=" + m.group(1).replace(" ", "+")); return
+        run(*IPC, "spotlight", "search", m.group(1)); return
+    return ask(text)
+
+
+def ask(text):
+    run(*IPC, "spotlight", "askText", text.strip())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        sys.exit(0 if len(sys.argv) > 1 else 2)
+    handle(" ".join(sys.argv[1:]))

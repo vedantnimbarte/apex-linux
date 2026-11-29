@@ -1,8 +1,0 @@
-[Unit]
-Description=Apex: index documents for search by meaning
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/apex-index update
-Nice=15
-IOSchedulingClass=idle

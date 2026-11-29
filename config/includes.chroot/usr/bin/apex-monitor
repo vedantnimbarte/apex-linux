@@ -1,8 +1,0 @@
-#!/bin/sh
-# apex-monitor [cpu|memory|energy|disk|network]: open Activity Monitor (one window; a second call brings
-# it forward, on that tab).
-APP=/usr/share/apex/monitor
-if qs ipc -p "$APP" call monitor open "${1:-}" >/dev/null 2>&1; then
-	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^apex-monitor$" })' >/dev/null
-fi
-APEX_MONITOR_TAB="${1:-}" exec qs -p "$APP"

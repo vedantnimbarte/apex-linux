@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Welcome to Apex
-Comment=The Welcome tour, once, at the first login
-Exec=apex-welcome --login
-NoDisplay=true
-X-GNOME-Autostart-Phase=Applications

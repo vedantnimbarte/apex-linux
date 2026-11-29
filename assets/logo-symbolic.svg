@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Apex mark: a summit with a sunrise notch. Monochrome for the menu bar. -->
-  <path fill="#ffffff" d="M32 6 L58 56 Q59.5 59 56 59 L40.5 59 L32 41 L23.5 59 L8 59 Q4.5 59 6 56 Z"/>
+  <!-- Opal mark: an oval stone with its shine cut out. Monochrome for the menu bar and the boot splash.
+       One path (evenodd), no masks: Qt's SVG renderer draws it in the menu bar. -->
+  <path fill="#ffffff" fill-rule="evenodd"
+        d="M11 32 A21 27 0 1 0 53 32 A21 27 0 1 0 11 32 Z
+           M18.7 23.92 A8 4.5 -38 1 0 31.3 14.08 A8 4.5 -38 1 0 18.7 23.92 Z"/>
 </svg>

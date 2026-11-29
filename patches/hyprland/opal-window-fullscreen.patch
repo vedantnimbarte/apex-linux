@@ -1,0 +1,29 @@
+Description: Opal: the green title-bar button means full screen, as on a Mac
+ An app's xdg_toplevel.set_maximized / unset_maximized (and X11 _NET_WM_STATE_MAXIMIZED_*) now toggles full
+ screen instead of maximized. GTK and Qt send that request for their green (maximize) button and for a
+ double-click on the title bar alike, so both enter full screen. opal.lua then gives the window a desktop of
+ its own. Maximizing from Opal (dragging to the top edge, the shortcut) uses the dispatcher and is unchanged.
+ Applies after opal-window-drag.patch (patches are applied in name order).
+Author: Opal
+Forwarded: not-needed
+--- a/src/desktop/view/Window.cpp
++++ b/src/desktop/view/Window.cpp
+@@ -1227,12 +1227,14 @@
+             m_wantsInitialFullscreen = fs;
+     }
+ 
++    // Opal: an app's maximize request (its green title-bar button, or a double-click on its title bar)
++    // toggles full screen, as the green button does on a Mac. opal.lua gives a full-screen window a
++    // desktop of its own. Opal's shortcuts and edge snapping still maximize through the dispatcher.
+     if (requestsMX.has_value() && !(m_suppressedEvents & SUPPRESS_MAXIMIZE)) {
+         if (m_isMapped) {
+-            auto window    = m_self.lock();
+-            auto state     = sc<int8_t>(window->m_fullscreenState.client);
+-            bool maximized = (state & sc<uint8_t>(FSMODE_MAXIMIZED)) != 0;
+-            g_pCompositor->changeWindowFullscreenModeClient(window, FSMODE_MAXIMIZED, !maximized);
++            auto window = m_self.lock();
++            bool full   = (sc<uint8_t>(window->m_fullscreenState.internal) & sc<uint8_t>(FSMODE_FULLSCREEN)) != 0;
++            g_pCompositor->changeWindowFullscreenModeClient(window, FSMODE_FULLSCREEN, !full);
+         }
+     }
+ }

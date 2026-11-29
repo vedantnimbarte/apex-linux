@@ -1,7 +1,0 @@
-#!/bin/sh
-# Live USB session (started by greetd): the full-screen installer first; "Try Apex" continues to
-# the desktop, where the dock's "Install Apex" can reopen the installer.
-if [ ! -e "$XDG_RUNTIME_DIR/apex-try" ]; then
-	Hyprland -c /usr/share/apex/installer/hyprland.lua >/dev/null 2>&1
-fi
-exec systemd-cat -t hyprland start-hyprland

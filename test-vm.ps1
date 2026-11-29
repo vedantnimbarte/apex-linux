@@ -1,17 +1,17 @@
-# Boot the Apex ISO in QEMU (Windows host, WHPX acceleration, UEFI).
+# Boot the Opal ISO in QEMU (Windows host, WHPX acceleration, UEFI).
 #   .\test-vm.ps1                       # live ISO from the WSL build dir
-#   .\test-vm.ps1 -Disk apex.qcow2      # also attach a disk (created if missing) to test installing
-#   .\test-vm.ps1 -Boot -Disk apex.qcow2  # boot the installed disk (no ISO)
-# SSH into a --dev build: ssh -p 2222 apex@localhost
+#   .\test-vm.ps1 -Disk opal.qcow2      # also attach a disk (created if missing) to test installing
+#   .\test-vm.ps1 -Boot -Disk opal.qcow2  # boot the installed disk (no ISO)
+# SSH into a --dev build: ssh -p 2222 opal@localhost
 # The VM uses a relative mouse: click into the window to capture it, Ctrl+Alt+G releases it.
 param(
-    [string]$Iso = "\\wsl.localhost\Debian\var\tmp\apex-build\live-image-amd64.hybrid.iso",
+    [string]$Iso = "\\wsl.localhost\Debian\var\tmp\opal-build\live-image-amd64.hybrid.iso",
     [string]$Disk = "",
     [int]$MemoryMB = 4096,
     [switch]$Headless,
     [switch]$Boot,
     # Absolute tablet pointer (no capture needed). Hyprland 0.55 sends no wl_pointer.frame after
-    # absolute motion, so Qt (the Apex shell) then misses hover: dock magnification, menu switching.
+    # absolute motion, so Qt (the Opal shell) then misses hover: dock magnification, menu switching.
     [switch]$Tablet,
     # A second disk on USB (created if missing), e.g. to try Time Machine backups: -Usb usb.qcow2
     [string]$Usb = "",
@@ -20,8 +20,8 @@ param(
 )
 $qemu = "C:\Program Files\qemu"
 # UEFI boot entries live next to each disk image (like separate machines), so an old install's
-# "Apex" entry never hijacks booting the ISO with a different disk.
-$vars = if ($Disk) { "$Disk.vars.fd" } else { Join-Path $env:TEMP "apex-ovmf-vars.fd" }
+# "Opal" entry never hijacks booting the ISO with a different disk.
+$vars = if ($Disk) { "$Disk.vars.fd" } else { Join-Path $env:TEMP "opal-ovmf-vars.fd" }
 if (-not $Disk) { Remove-Item $vars -ErrorAction SilentlyContinue }   # no disk: always a fresh machine
 if (-not (Test-Path $vars)) { Copy-Item "$qemu\share\edk2-i386-vars.fd" $vars -ErrorAction SilentlyContinue; if (-not (Test-Path $vars)) { fsutil file createnew $vars 3653632 | Out-Null } }
 

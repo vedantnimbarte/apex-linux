@@ -1,10 +1,10 @@
-# Run: python3 tests/test_clock.py   (alarm checks and the systemd timers apex-clock writes)
+# Run: python3 tests/test_clock.py   (alarm checks and the systemd timers opal-clock writes)
 import datetime
 import os
 import tempfile
 from importlib.machinery import SourceFileLoader
 
-clock = SourceFileLoader("apex_clock", os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/apex-clock")).load_module()
+clock = SourceFileLoader("opal_clock", os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/opal-clock")).load_module()
 calls = []
 clock.systemctl = lambda *a: calls.append(a)
 
@@ -27,11 +27,11 @@ with tempfile.TemporaryDirectory() as d:
     clock.set_alarm({"id": "a1", "time": "07:05", "days": [1], "label": "50% $HOME"})
     clock.set_alarm({"id": "a2", "time": "06:00", "on": False})
     assert [x["id"] for x in clock.load(clock.ALARMS, [])] == ["a2", "a1"], "sorted by time"
-    assert sorted(os.listdir(clock.UNITS)) == ["apex-alarm-a1.service", "apex-alarm-a1.timer"], "only alarms that are on"
-    service = open(os.path.join(clock.UNITS, "apex-alarm-a1.service")).read()
+    assert sorted(os.listdir(clock.UNITS)) == ["opal-alarm-a1.service", "opal-alarm-a1.timer"], "only alarms that are on"
+    service = open(os.path.join(clock.UNITS, "opal-alarm-a1.service")).read()
     assert 'ring "50%% $$HOME" a1' in service, service
-    assert "OnCalendar=Mon *-*-* 07:05:00" in open(os.path.join(clock.UNITS, "apex-alarm-a1.timer")).read()
+    assert "OnCalendar=Mon *-*-* 07:05:00" in open(os.path.join(clock.UNITS, "opal-alarm-a1.timer")).read()
     clock.remove_alarm("a1")
     assert os.listdir(clock.UNITS) == []
-    assert ("disable", "--now", "apex-alarm-a1.timer") in calls
-print("apex-clock: all checks passed")
+    assert ("disable", "--now", "opal-alarm-a1.timer") in calls
+print("opal-clock: all checks passed")

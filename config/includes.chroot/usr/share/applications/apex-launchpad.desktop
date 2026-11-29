@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Apps
-Comment=All your apps on one screen
-Exec=qs ipc -p /usr/share/apex/shell call launchpad toggle
-Icon=view-app-grid
-Terminal=false
-Categories=System;
-Keywords=apps;applications;launcher;grid;

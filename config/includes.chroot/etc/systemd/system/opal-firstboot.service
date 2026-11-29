@@ -1,0 +1,14 @@
+[Unit]
+Description=Opal first-boot setup (snapshots, NVIDIA driver)
+After=network-online.target local-fs.target
+Wants=network-online.target
+ConditionPathExists=!/run/live
+ConditionPathExists=!/var/lib/opal/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/opal-firstboot
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target

@@ -1,15 +1,15 @@
 #!/bin/sh
-# apex-desktop's postinst: runs when the ISO is built (in the image chroot) and after every Apex update.
+# opal-desktop's postinst: runs when the ISO is built (in the image chroot) and after every Opal update.
 # Everything here is safe to run again.
 set -e
 
-# Some apps show their project's name ("Ptyxis", "Thunderbird Mail"); Apex shows what they are in the menu bar,
+# Some apps show their project's name ("Ptyxis", "Thunderbird Mail"); Opal shows what they are in the menu bar,
 # Dock, Apps and Search. Debian's launcher is moved aside (dpkg-divert, so the app's updates write there) and
 # copied back with one Name= changed; its actions ("New Window") keep theirs. A trigger on
 # /usr/share/applications runs this again whenever a package changes a launcher, and an app that's removed
 # takes its copy with it.
 rename_app() {
-	orig=/usr/share/apex/$1.desktop.orig
+	orig=/usr/share/opal/$1.desktop.orig
 	dpkg-divert --quiet --local --rename --divert "$orig" --add "/usr/share/applications/$1.desktop"
 	if [ -f "$orig" ]; then
 		awk -v name="$2" '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=" name; next } { print }' \
@@ -27,36 +27,36 @@ rename_apps() {
 }
 if [ "$1" = triggered ]; then rename_apps; exit 0; fi
 [ "$1" = configure ] || exit 0
-version=$(cat /usr/share/apex/version)
+version=$(cat /usr/share/opal/version)
 
-# Branding: Apex's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades).
+# Branding: Opal's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades).
 dpkg-divert --quiet --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
 cat > /usr/lib/os-release <<EOF
-PRETTY_NAME="Apex $version"
-NAME="Apex"
+PRETTY_NAME="Opal $version"
+NAME="Opal"
 VERSION_ID="$version"
 VERSION="$version (trixie)"
 VERSION_CODENAME=trixie
-ID=apex
+ID=opal
 ID_LIKE=debian
-HOME_URL="https://github.com/vedantnimbarte/apex-linux"
-BUG_REPORT_URL="https://github.com/vedantnimbarte/apex-linux/issues"
+HOME_URL="https://github.com/vedantnimbarte/opal-linux"
+BUG_REPORT_URL="https://github.com/vedantnimbarte/opal-linux/issues"
 EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 
 # Files is the file manager: Nautilus stays installed only because Preview (gnome-sushi) depends on it, so its
 # launcher moves aside, and Files answers "Show in Folder" (org.freedesktop.FileManager1) instead.
-dpkg-divert --quiet --local --rename --divert /usr/share/apex/org.gnome.Nautilus.desktop.hidden \
+dpkg-divert --quiet --local --rename --divert /usr/share/opal/org.gnome.Nautilus.desktop.hidden \
 	--add /usr/share/applications/org.gnome.Nautilus.desktop
-dpkg-divert --quiet --local --rename --divert /usr/share/apex/org.freedesktop.FileManager1.service.nautilus \
+dpkg-divert --quiet --local --rename --divert /usr/share/opal/org.freedesktop.FileManager1.service.nautilus \
 	--add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
 mkdir -p /usr/share/dbus-1/services
-cp /usr/share/apex/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
+cp /usr/share/opal/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
 
 rename_apps
 
-# Apex's services: enabled on first install; one the user turned off stays off.
-for unit in apex-firstboot.service apex-power.service apex-update-check.timer apex-atomic-merge.service; do
+# Opal's services: enabled on first install; one the user turned off stays off.
+for unit in opal-firstboot.service opal-power.service opal-update-check.timer opal-atomic-merge.service; do
 	if deb-systemd-helper --quiet was-enabled "$unit"; then
 		deb-systemd-helper enable "$unit" >/dev/null || true
 	else

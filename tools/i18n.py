@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apex translations (see usr/share/apex/ui/I18n.qml).
+"""Opal translations (see usr/share/opal/ui/I18n.qml).
 
   python3 tools/i18n.py template      write i18n/template.json: every I18n.tr("…") text, translations empty
   python3 tools/i18n.py check LANG    texts in i18n/LANG.json that no longer exist, and how many are missing
@@ -13,8 +13,8 @@ import os
 import re
 import sys
 
-APEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "includes.chroot", "usr", "share", "apex")
-I18N = os.path.join(APEX, "i18n")
+OPAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "includes.chroot", "usr", "share", "opal")
+I18N = os.path.join(OPAL, "i18n")
 TR = re.compile(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\)')
 # Properties that are shown to people. A value is wrapped when it reads like words: it has a capital letter
 # and isn't a colour, path or command (icon names and keys are lowercase).
@@ -24,7 +24,7 @@ PLAIN = re.compile(r'(\b(?:%s)\s*:\s*)"([^"\\]*)"' % PROPS)
 
 def texts():
     found = set()
-    for root, _, files in os.walk(APEX):
+    for root, _, files in os.walk(OPAL):
         for f in files:
             if f.endswith((".qml", ".js")):
                 with open(os.path.join(root, f), encoding="utf-8") as fh:

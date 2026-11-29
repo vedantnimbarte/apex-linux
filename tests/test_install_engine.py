@@ -7,7 +7,7 @@ import sys
 sys.dont_write_bytecode = True   # don't leave __pycache__ inside the image tree
 
 here = os.path.dirname(os.path.abspath(__file__))
-path = os.path.join(here, "..", "config", "includes.chroot", "usr", "lib", "apex", "install-engine")
+path = os.path.join(here, "..", "config", "includes.chroot", "usr", "lib", "opal", "install-engine")
 loader = importlib.machinery.SourceFileLoader("engine", path)
 spec = importlib.util.spec_from_loader("engine", loader)
 E = importlib.util.module_from_spec(spec)
@@ -83,7 +83,7 @@ except ValueError:
 
 # --- sfdisk script, fstab ----------------------------------------------------
 s = E.sfdisk_script(E.layout(2048, sectors(100) - 35, SS, True, False))
-assert s.count("\n") == 2 and "type=" + E.EFI_TYPE in s and 'name="Apex"' in s
+assert s.count("\n") == 2 and "type=" + E.EFI_TYPE in s and 'name="Opal"' in s
 
 f = E.fstab("ROOT", "EFI")
 for mnt in ["/ ", "/home ", "/.snapshots ", "/var/log ", "/var/cache ", "/boot/efi "]:
@@ -94,7 +94,7 @@ f = E.fstab("ROOT", "EFI", boot_uuid="BOOT", home={"uuid": "HOME", "fstype": "ex
 assert "subvol=/@home" not in f and "UUID=HOME  /home        ext4" in f and "UUID=BOOT  /boot" in f
 
 # --- validate_plan -----------------------------------------------------------
-ok = {"mode": "erase", "disk": "/dev/nvme0n1", "hostname": "apex"}
+ok = {"mode": "erase", "disk": "/dev/nvme0n1", "hostname": "opal"}
 assert E.validate_plan(dict(ok))
 for bad in [
     {"mode": "format-everything"},

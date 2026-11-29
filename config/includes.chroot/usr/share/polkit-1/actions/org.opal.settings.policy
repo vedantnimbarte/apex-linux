@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- System Settings' root helper (users, language, battery, firewall). Reading the firewall
+     needs no password: /usr/share/polkit-1/rules.d/50-opal-settings.rules. -->
+<policyconfig>
+  <vendor>Opal</vendor>
+  <action id="org.opal.settings">
+    <description>Change system settings</description>
+    <message>Opal needs your password to change system settings.</message>
+    <icon_name>preferences-system</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opal/settings-root</annotate>
+  </action>
+</policyconfig>

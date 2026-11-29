@@ -1,8 +1,8 @@
-# Run: python3 tests/test_clip.py   (clipboard history ordering and limits in apex-clip)
+# Run: python3 tests/test_clip.py   (clipboard history ordering and limits in opal-clip)
 import os
 from importlib.machinery import SourceFileLoader
 
-clip = SourceFileLoader("apex_clip", os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/apex-clip")).load_module()
+clip = SourceFileLoader("opal_clip", os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/bin/opal-clip")).load_module()
 
 a = clip.add([], "hi", 1)
 b = clip.add(a, "yo", 2)
@@ -12,4 +12,4 @@ assert c[0]["time"] == 3
 assert clip.add(c, "   ", 4) is c, "blank copies are ignored"
 assert clip.add(c, "x" * (clip.MAX_CHARS + 1), 4) is c, "huge copies are ignored"
 assert len(clip.add([{"text": str(i)} for i in range(clip.MAX_ITEMS)], "new", 1)) == clip.MAX_ITEMS
-print("apex-clip: all checks passed")
+print("opal-clip: all checks passed")

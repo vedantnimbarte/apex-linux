@@ -1,9 +1,0 @@
-[Unit]
-Description=Apex backup
-After=local-fs.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/lib/apex/backup-root run
-Nice=10
-IOSchedulingClass=idle

@@ -1,13 +1,13 @@
--- Desktops in apex.lua: full-screen windows get a desktop of their own, desktops shift to make room and are
--- removed without closing anything, ⌃1…⌃9 count by position. Runs apex.lua against a fake Hyprland that keeps
+-- Desktops in opal.lua: full-screen windows get a desktop of their own, desktops shift to make room and are
+-- removed without closing anything, ⌃1…⌃9 count by position. Runs opal.lua against a fake Hyprland that keeps
 -- windows and desktops in memory and fires window.fullscreen / window.close like the real one.
 -- Run: lua5.4 tests/desktops.test.lua
 local ROOT = arg[0]:match("^(.*)/tests/") or "."
-local SHARE = ROOT .. "/config/includes.chroot/usr/share/apex"
+local SHARE = ROOT .. "/config/includes.chroot/usr/share/opal"
 
--- /usr/share/apex/... reads come from the repository
+-- /usr/share/opal/... reads come from the repository
 local real_dofile, real_open = dofile, io.open
-local function here(p) return (p:gsub("^/usr/share/apex", SHARE)) end
+local function here(p) return (p:gsub("^/usr/share/opal", SHARE)) end
 dofile = function(p) return real_dofile(here(p)) end
 io.open = function(p, m) return real_open(here(p), m) end
 
@@ -79,14 +79,14 @@ hl = setmetatable({
 	exec_cmd = function() end,
 }, { __index = function() return noop() end })
 
-dofile("/usr/share/apex/hypr/apex.lua")
+dofile("/usr/share/opal/hypr/opal.lua")
 
 -- ------------------------------------------------------------------ helpers
 local function setup(layout, at)               -- layout: { addr = desktop }
 	W = {}
 	for a, id in pairs(layout) do W[a] = { class = a, ws = id, fullscreen = 0 } end
 	active = at or 1
-	apex.fs, apex.tiled = {}, {}
+	opal.fs, opal.tiled = {}, {}
 end
 local function where(a) return W[a].ws end
 local function full(a, on) hl.dispatch(hl.dsp.window.fullscreen({ window = "address:" .. a, mode = "fullscreen", action = on and "set" or "unset" })) end
@@ -107,23 +107,23 @@ eq(where("browser"), 2, "full-screen window")
 eq(where("music"), 3, "desktop after it moved along")
 eq(active, 2, "you're on the full-screen desktop")
 eq(W.browser.fullscreen, 2, "still full screen")
-eq(apex.fs.browser, 1, "remembers where it came from")
+eq(opal.fs.browser, 1, "remembers where it came from")
 
 -- Leaving full screen goes back to desktop 1; its own desktop disappears, leaving a gap the shell doesn't show.
 full("browser", false)
 eq(where("browser"), 1, "back on its desktop")
 eq(active, 1, "back where you were")
 eq(desktops(), "1,3", "its desktop is gone")
-eq(apex.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
-eq(apex.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
-apex.go_desktop(2)
+eq(opal.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
+eq(opal.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
+opal.go_desktop(2)
 eq(active, 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
 
 -- A window alone on its desktop stays there: that already is its own desktop.
 setup({ game = 1, chat = 2 }, 1)
 full("game", true)
 eq(where("game"), 1, "alone: stays")
-eq(apex.fs.game, nil, "alone: nothing to go back to")
+eq(opal.fs.game, nil, "alone: nothing to go back to")
 
 -- Room is made only up to the first gap.
 setup({ a = 1, b = 1, c = 2, d = 4 }, 1)
@@ -137,44 +137,44 @@ eq(active, 2, "on the video's desktop")
 fire("window.close", win_obj("video"))
 W.video = nil
 eq(active, 1, "closing it goes back")
-eq(apex.fs.video, nil, "forgotten")
+eq(opal.fs.video, nil, "forgotten")
 
 -- A desktop's tiling choice moves with it.
 setup({ a = 1, b = 1, c = 2 }, 1)
-apex.tiled[2] = true
+opal.tiled[2] = true
 full("a", true)
-eq(apex.tiled[3], true, "tiling moved along")
-eq(apex.tiled[2], nil, "and left the full-screen desktop")
+eq(opal.tiled[3], true, "tiling moved along")
+eq(opal.tiled[2], nil, "and left the full-screen desktop")
 
 -- ------------------------------------------------------------------ removing a desktop
 -- Its windows go to the desktop before it (after it, for the first), out of full screen; you follow if you were on it.
 setup({ a = 1, b = 2, c = 2, d = 3 }, 2)
 W.c.fullscreen = 2
-apex.remove_desktop(2)
+opal.remove_desktop(2)
 eq(where("b") .. where("c"), "11", "windows moved to the desktop before")
 eq(W.c.fullscreen, 0, "out of full screen")
 eq(active, 1, "you follow them")
 eq(desktops(), "1,3", "desktop removed")
 
 setup({ a = 1, b = 3 }, 3)
-apex.remove_desktop(1)
+opal.remove_desktop(1)
 eq(where("a"), 3, "the first desktop's windows go to the next one")
 eq(active, 3, "you stay where you were")
 
 setup({ a = 1 }, 1)
-apex.remove_desktop(1)
+opal.remove_desktop(1)
 eq(where("a"), 1, "the last desktop can't be removed")
 
 -- A full-screen window whose home desktop is removed goes back to where that desktop's windows went.
 setup({ a = 1, b = 2, v = 2 }, 2)
 full("v", true)                                 -- v: desktop 3, from 2
-apex.remove_desktop(2)                          -- b -> 1
+opal.remove_desktop(2)                          -- b -> 1
 full("v", false)
 eq(where("v"), 1, "returns to where its desktop's windows went")
 
 -- New desktop: after the last one.
 setup({ a = 1, b = 4 }, 1)
-apex.new_desktop()
+opal.new_desktop()
 eq(active, 5, "new desktop after the last")
 
 print("desktops.test.lua: all checks passed")

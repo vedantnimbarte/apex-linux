@@ -3,7 +3,7 @@ import os
 from importlib.machinery import SourceFileLoader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-m = SourceFileLoader("monitor_sample", os.path.join(HERE, "../config/includes.chroot/usr/lib/apex/monitor-sample")).load_module()
+m = SourceFileLoader("monitor_sample", os.path.join(HERE, "../config/includes.chroot/usr/lib/opal/monitor-sample")).load_module()
 
 # /proc/stat: aggregate line and core count; CPU split from the change between two samples.
 STAT1 = "cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 50 0 25 400 25 0 0 0 0 0\ncpu1 50 0 25 400 25 0 0 0 0 0\nintr 1 2 3\n"
@@ -76,8 +76,8 @@ assert m.rate(0, 10, 0) == 0
 IO = "rchar: 100\nwchar: 200\nsyscr: 1\nsyscw: 2\nread_bytes: 4096\nwrite_bytes: 8192\ncancelled_write_bytes: 0\n"
 assert m.parse_io(IO) == (4096, 8192)
 
-assert m.agent_of("0::/user.slice/user-1000.slice/user@1000.service/app.slice/apex-agent-claude-1732000000.scope\n") == "claude"
-assert m.agent_of("0::/user.slice/user-1000.slice/user@1000.service/app.slice/apex-agent-gemini-cli-17320.scope") == "gemini-cli"
+assert m.agent_of("0::/user.slice/user-1000.slice/user@1000.service/app.slice/opal-agent-claude-1732000000.scope\n") == "claude"
+assert m.agent_of("0::/user.slice/user-1000.slice/user@1000.service/app.slice/opal-agent-gemini-cli-17320.scope") == "gemini-cli"
 assert m.agent_of("0::/user.slice/user-1000.slice/session-2.scope") == ""
 
 b = m.battery({"status": "Discharging", "capacity": "80", "energy_now": "40000000", "energy_full": "50000000", "power_now": "10000000"})

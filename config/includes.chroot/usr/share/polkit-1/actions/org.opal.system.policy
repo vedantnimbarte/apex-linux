@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Root helpers behind System Settings. Exceptions without a password are in
+     /usr/share/polkit-1/rules.d/50-opal.rules (listing snapshots, starting a backup). -->
+<policyconfig>
+  <vendor>Opal</vendor>
+  <action id="org.opal.snapshots">
+    <description>Manage system snapshots</description>
+    <message>Opal needs your password to change system snapshots.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opal/snapshots</annotate>
+  </action>
+  <action id="org.opal.backup">
+    <description>Set up backups</description>
+    <message>Opal needs your password to set up or restore backups.</message>
+    <icon_name>drive-removable-media</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opal/backup-root</annotate>
+  </action>
+  <action id="org.opal.atomic">
+    <description>Change how updates are installed</description>
+    <message>Opal needs your password to update the system.</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/opal-atomic</annotate>
+  </action>
+  <action id="org.opal.disks">
+    <description>Erase, check or rename disks</description>
+    <message>Opal needs your password to change this disk.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/opal/disks-root</annotate>
+  </action>
+</policyconfig>
