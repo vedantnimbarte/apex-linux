@@ -159,6 +159,16 @@ assert.deepStrictEqual(K.caps("SUPER + CTRL + ALT + Space"), ["⌃", "⌥", "⌘
 assert.deepStrictEqual(K.caps("ALT + Left"), ["⌥", "←"])
 assert.deepStrictEqual(K.caps("XF86AudioRaiseVolume"), ["Volume Up"])
 assert.deepStrictEqual(K.caps("XF86KbdLightOnOff"), ["Kbd Light On Off"])
+// Latin-1 keys (German, French, Nordic… layouts): recorded by their xkb name, shown as the letter
+const QT_CTRL = 0x04000000, QT_META = 0x10000000
+assert.strictEqual(K.fromQt(0xd6, QT_META), "SUPER + odiaeresis")      // ö (Qt reports the capital)
+assert.strictEqual(K.fromQt(0xdf, QT_CTRL), "CTRL + ssharp")           // ß
+assert.strictEqual(K.fromQt(0xa7, QT_META), "SUPER + section")         // §
+assert.strictEqual(K.fromQt(0xd7, QT_META), "SUPER + multiply")        // × stays itself
+assert.strictEqual(K.fromQt(0x41a, QT_META), "")                       // Cyrillic: not recordable (yet)
+assert.deepStrictEqual(K.caps("SUPER + odiaeresis"), ["⌘", "Ö"])
+assert.deepStrictEqual(K.caps("CTRL + ssharp"), ["⌃", "ß"])
+assert.deepStrictEqual(K.caps("SUPER + section"), ["⌘", "§"])
 assert.ok(K.isMouse(cat.find(e => e.id === "move-window")))
 
 // recording: Qt key codes and modifiers -> Hyprland combos
