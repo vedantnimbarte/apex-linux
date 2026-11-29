@@ -17,8 +17,8 @@ notifications and the login screen, and two apps: System Settings and the App St
 
 ![The Apex desktop: Files, Text Editor and the Ptyxis terminal with Neovim, the menu bar and the Dock](docs/screenshots/desktop.png)
 
-Mac-inspired, with its own touch: soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files follows suit, with an accent-tinted
-sidebar, a pill-shaped path bar and soft accent selection, in every theme. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
+Mac-inspired, with its own touch: soft glass panels with a hairline of light, app icons on Apex tiles, and window buttons that stay neutral grey until you point at them. Files is Apex's own and works like the Finder, with a
+floating glass sidebar, a Columns view with previews, Quick Look on Space and copy progress in the window, in every theme. Windows float like on a Mac, or press ⌃⌘T to tile a desktop. The menu bar has File, Edit, View, Window and Help
 for every app, and Qt apps show their own menus there. Cmd shortcuts (⌘C, ⌘V, ⌘Q…) work everywhere, and
 ⌘Tab switches apps.
 
@@ -88,6 +88,8 @@ Apex can replace the whole disk, or install into free space next to Windows.
 | System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
 | App Store | The Apex catalog (apps, developer tools, AI, GPU) and Flathub search/install (per user, no password) |
 | Activity Monitor | Processes by CPU, memory, energy, disk and network; quit or force quit; live graphs (`apex-monitor`) |
+| Files | Apex's own file manager, laid out like the Finder: icons, list (sort by name, date, size, kind) or columns with a preview of the selected file; path bar and free space at the bottom; Go to Folder ⇧⌘G; search in the folder and below it; sidebar with your folders, disks (mount, eject) and the Trash (Put Back, Empty). Drag to move or copy, ⌘C/⌘X/⌘V (shared with other apps), inline rename (F2), Compress/Extract, Open With, Get Info, Quick Look (Space), Open in Terminal, Set as Desktop Picture. Never overwrites: a taken name gets " 2" (`apex-files`) |
+| Welcome | A short tour at the first login: Spotlight, Mission Control, windows, the menu bar, themes, Files and the App Store, each with its keys and a Try It button; reopen it from Launchpad (`apex-welcome`) |
 | Disk Utility | Disks and volumes with usage; mount, eject, rename, check, S.M.A.R.T. health, erase external disks (never the system disk) (`apex-disks`) |
 | Mac extras | ⌘⇧5 screenshot & **screen recording** toolbar (wf-recorder; ● in the menu bar to stop), **Quick Look** (Space in Files), **Time Machine** (hourly btrbk backups of system + home to an external disk; restore files, folders or the whole home folder), **Night Shift** (hyprsunset), **hot corners**, **Focus** schedule, **fingerprint** unlock (lock screen, sudo, polkit), **printing** (CUPS, AirPrint/IPP Everywhere, scanners), **Phone Link** (KDE Connect) and **LocalSend** from the App Store |
 | Login / lock | greetd + Quickshell greeter, hyprlock lock screen, in-shell polkit password dialog |
@@ -114,7 +116,7 @@ docs/screenshots/         README images (taken in the VM: test-vm.ps1 -Boot -Hea
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (apex-voice)
-tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility
+tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files
 tests/smoke-vm.sh         boots an ISO headless in QEMU and checks the screen isn't blank (CI)
 .github/workflows/        tests on every push; ISO builds, smoke test and releases on v* tags
 config/                   live-build tree
@@ -128,6 +130,8 @@ config/                   live-build tree
     usr/share/apex/store/     App Store app (Quickshell, app id apex-store)
     usr/share/apex/monitor/   Activity Monitor (app id apex-monitor)
     usr/share/apex/disks/     Disk Utility (app id apex-disks)
+    usr/share/apex/files/     Files (app id apex-files; its helper is usr/bin/apex-files serve)
+    usr/share/apex/welcome/   Welcome tour (app id apex-welcome)
     usr/share/apex/ui/        controls shared by the apps (linked into each by the chroot hook)
     usr/share/apex/greeter/   login screen
     usr/share/apex/installer/ installer (shell.qml) and first-boot Setup Assistant (setup.qml)
@@ -192,7 +196,7 @@ hardware reboots normally.
 
 ## Known limits
 
-- **Title bars**: GTK apps (Files, Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons, and are
+- **Title bars**: GTK apps (Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons, and are
   dragged by their title bar (double-click maximizes, dropping on a screen edge fills that half). Apps that leave
   window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
   none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet:
@@ -210,6 +214,8 @@ hardware reboots normally.
   software rendering, and then says so and returns to the desktop. Steam itself installs from the App Store.
 - **arm64** builds target generic UEFI (ACPI) machines and VMs. Snapdragon X laptops need device-tree
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
+- **Files** has no tabs and doesn't connect to network servers (SMB, SFTP) or phones yet: disks and USB sticks
+  only. Videos and PDFs show a thumbnail once another app (Loupe, Firefox…) has made one; pictures always do.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
   Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
   started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space

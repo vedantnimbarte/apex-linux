@@ -154,7 +154,7 @@ gamemode
 firefox-esr
 kitty
 ptyxis
-nautilus
+# nautilus: replaced by Apex Files (apex-files)
 gvfs
 gnome-text-editor
 loupe

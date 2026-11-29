@@ -10,7 +10,7 @@
 local SHARE = "/usr/share/apex"
 local IPC = "qs ipc -p " .. SHARE .. "/shell call "
 local TERMINAL = "apex-terminal"     -- Ptyxis (or kitty, see apex-terminal)
-local FILES = "nautilus --new-window"
+local FILES = "apex-files"
 local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/apex/theme.lua, written by apex-theme; Apex Dark until then).

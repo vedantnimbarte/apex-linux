@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Apex
+Comment=A quick tour: Spotlight, Mission Control, windows, themes and more
+Exec=apex-welcome
+Icon=help-about
+StartupWMClass=apex-welcome
+Terminal=false
+Categories=System;Documentation;
+Keywords=welcome;tour;tips;help;shortcuts;getting started;
