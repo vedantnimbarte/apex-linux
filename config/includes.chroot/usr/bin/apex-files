@@ -209,7 +209,31 @@ def list_dir(path, hidden=False, by="name", desc=False):
     except OSError:
         free = 0
     return {"path": path, "entries": sort_entries(entries, by, desc), "free": free,
-            "writable": path != TRASH and os.access(path, os.W_OK)}
+            "writable": path != TRASH and os.access(path, os.W_OK), "git": git_state(path)}
+
+
+def git_state(path):
+    """{"branch", "changed"} when PATH is in a Git repository (shown at the bottom of the window), else None.
+    Not for the Trash or network places (slow), and given up after 2 seconds on a huge repository."""
+    if path == TRASH or "/gvfs/" in path or not shutil.which("git"):
+        return None
+    d = path
+    while not os.path.exists(os.path.join(d, ".git")):
+        if d == os.path.dirname(d):
+            return None
+        d = os.path.dirname(d)
+    try:
+        out = subprocess.run(["git", "-C", path, "--no-optional-locks", "status", "--porcelain=v1", "--branch"],
+                             capture_output=True, text=True, timeout=2).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if not out or not out[0].startswith("## "):
+        return None
+    head = out[0][3:]
+    branch = head.split("...")[0].replace("No commits yet on ", "")
+    if branch.startswith("HEAD"):
+        branch = "detached"
+    return {"branch": branch, "changed": len(out) - 1}
 
 
 def list_trash():

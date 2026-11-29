@@ -49,6 +49,7 @@ FloatingWindow {
     property int anchor: -1                 // where a Shift-selection starts
     property string renaming: ""            // path being renamed
     property real free: 0
+    property var git: null                  // {branch, changed} when this folder is in a Git repository
     property bool writable: true
     property string notice: ""
     property var pendingSelect: []
@@ -148,7 +149,7 @@ FloatingWindow {
                 notice = r.error
                 return
             }
-            entries = r.entries; free = r.free; writable = r.writable
+            entries = r.entries; free = r.free; writable = r.writable; git = r.git ?? null
             const want = pendingSelect.length ? pendingSelect : Object.keys(sel)
             const scroll = pendingSelect.length > 0
             pendingSelect = []
@@ -1264,6 +1265,8 @@ FloatingWindow {
                     : (win.selected.length ? win.selected.length + " of " + win.app.items(win.shown.length) + " selected" : win.app.items(win.shown.length))
                       + (win.free && !win.inTrash && win.results === null ? ", " + win.app.size(win.free) + " available" : "")
                       + (!win.writable && !win.inTrash ? " (read-only)" : "")
+                      + (win.git && win.results === null ? "   ·   ⎇ " + win.git.branch
+                         + (win.git.changed ? ", " + win.git.changed + " " + I18n.tr("changed") : ", " + I18n.tr("no changes")) : "")
             }
         }
     }
