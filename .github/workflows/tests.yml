@@ -19,6 +19,11 @@ jobs:
       - name: Shell logic (node)
         run: node tests/logic.test.js
 
+      - name: Desktops (lua, apex.lua against a fake Hyprland)
+        run: |
+          sudo apt-get install -y -qq lua5.4 >/dev/null
+          lua5.4 tests/desktops.test.lua
+
       - name: Python tests
         run: |
           set -e

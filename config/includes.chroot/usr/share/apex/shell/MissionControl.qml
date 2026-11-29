@@ -25,7 +25,7 @@ PanelWindow {
     property var pick: null                // window to focus once closed
     readonly property var monitor: Hyprland.focusedMonitor
     readonly property int wsId: Hyprland.focusedWorkspace?.id ?? 1
-    readonly property var desktops: Hyprland.workspaces.values.filter(w => w.id > 0).sort((a, b) => a.id - b.id)
+    readonly property var desktops: Hypr.desktops     // { id, n, cls }: numbered by position, full-screen apps by name
     readonly property var windows: Hypr.toplevels.filter(t => t.workspace?.id === wsId && t.lastIpcObject?.size)
     readonly property int stripHeight: 150
     readonly property var layout: Logic.grid(windows.map(t => t.lastIpcObject.size), width - 120, height - stripHeight - 60, 36)
@@ -123,16 +123,43 @@ PanelWindow {
                         }
                     }
                     MouseArea {
+                        id: cardMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         onClicked: { Hypr.workspace(card.modelData.id); mc.close(null) }
                     }
                     DropArea { id: drop; anchors.fill: parent; keys: ["apex-window"] }
                 }
-                Text {
+                // Remove this desktop (as on a Mac: × at its corner while you point at it). Its windows move to
+                // the desktop before it; nothing closes. The last desktop has none.
+                Rectangle {
+                    visible: mc.desktops.length > 1 && (cardMouse.containsMouse || removeMouse.containsMouse)
+                    x: -7; y: -7
+                    width: 20; height: 20; radius: 10
+                    color: removeMouse.containsMouse ? Qt.rgba(0.32, 0.32, 0.34, 1) : Qt.rgba(0.2, 0.2, 0.22, 0.96)
+                    border { color: Qt.rgba(1, 1, 1, 0.25); width: 1 }
+                    Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "×"; color: "white"; font { family: Theme.font; pixelSize: 15; weight: Font.DemiBold } }
+                    MouseArea {
+                        id: removeMouse
+                        anchors { fill: parent; margins: -4 }
+                        hoverEnabled: true
+                        onClicked: Hypr.removeDesktop(card.modelData.id)
+                    }
+                }
+                Row {
                     anchors { horizontalCenter: parent.horizontalCenter; top: thumb.bottom; topMargin: 4 }
-                    text: "Desktop " + card.modelData.id
-                    color: Theme.text
-                    font { family: Theme.font; pixelSize: 12; weight: card.current ? Font.DemiBold : Font.Normal }
+                    spacing: 5
+                    IconImage {      // a full-screen app's own desktop: its icon and name
+                        visible: card.modelData.cls !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitSize: 14
+                        source: visible ? Apps.icon(Apps.forClass(card.modelData.cls), card.modelData.cls) : ""
+                    }
+                    Text {
+                        text: Hypr.desktopName(card.modelData)
+                        color: Theme.text
+                        font { family: Theme.font; pixelSize: 12; weight: card.current ? Font.DemiBold : Font.Normal }
+                    }
                 }
                 function accept(t) { Hypr.moveTo(t, modelData.id) }
             }
@@ -150,7 +177,7 @@ PanelWindow {
                 id: plus
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: Hypr.dispatch('hl.dsp.focus({ workspace = "emptyn" })')
+                onClicked: Hypr.newDesktop()       // after the last desktop, as on a Mac
             }
         }
     }

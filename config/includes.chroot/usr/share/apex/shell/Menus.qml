@@ -134,8 +134,23 @@ Singleton {
             { sep: true },
             { text: "Reload", hint: "⌘R", enabled: hasApp, action: key("R") },
             { sep: true },
-            { text: "Enter Full Screen", hint: "⌃⌘F", enabled: hasApp, action: () => Hypr.dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') },
+            { text: (active?.lastIpcObject?.fullscreen ?? 0) >= 2 ? "Exit Full Screen" : "Enter Full Screen", hint: "⌃⌘F", enabled: hasApp,
+              action: () => Hypr.dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') },
         ]
+    }
+
+    // The menu bar's desktop menu: every desktop (a full-screen app's by its name), then New / Remove.
+    function desktopMenu() {
+        const cur = Hypr.desktop?.id
+        return Hypr.desktops.map(d => ({ text: Hypr.desktopName(d), checked: d.id === cur, hint: d.n <= 9 ? "⌃" + d.n : "",
+                                         action: () => Hypr.workspace(d.id) }))
+            .concat([
+                { sep: true },
+                { text: "New Desktop", action: () => Hypr.newDesktop() },
+                { text: "Remove This Desktop", enabled: Hypr.desktops.length > 1, action: () => Hypr.removeDesktop() },
+                { sep: true },
+                { text: "Mission Control", hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "mission", "toggle"]) },
+            ])
     }
 
     function windowMenu() {

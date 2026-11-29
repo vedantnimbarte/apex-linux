@@ -75,6 +75,40 @@ PanelWindow {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 2
 
+        // The desktop you're on: its number in a pill, or the app's icon on a full-screen app's own desktop.
+        // Click: every desktop, New Desktop, Remove This Desktop, Mission Control.
+        BarButton {
+            id: desktopButton
+            readonly property var d: Hypr.desktop
+            visible: d !== null
+            highlighted: bar.open === "desktops"
+            implicitWidth: 34
+            onClicked: bar.toggle("desktops", desktopButton, Menus.desktopMenu())
+            onEntered: bar.hoverSwitch("desktops", desktopButton, Menus.desktopMenu())
+            Rectangle {
+                visible: !(desktopButton.d?.cls)
+                anchors.centerIn: parent
+                width: Math.max(20, deskNumber.implicitWidth + 10)
+                height: 16
+                radius: 5
+                color: "transparent"
+                border { color: Theme.text; width: 1.3 }
+                Text {
+                    id: deskNumber
+                    anchors.centerIn: parent
+                    text: desktopButton.d?.n ?? ""
+                    color: Theme.text
+                    font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                }
+            }
+            IconImage {
+                visible: !!desktopButton.d?.cls
+                anchors.centerIn: parent
+                implicitSize: 16
+                source: visible ? Apps.icon(Apps.forClass(desktopButton.d.cls), desktopButton.d.cls) : ""
+            }
+        }
+
         // Screen recording: click to stop (also ⌃⌘Esc).
         BarButton {
             visible: Recorder.active

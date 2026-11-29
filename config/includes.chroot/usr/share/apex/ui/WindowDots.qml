@@ -15,8 +15,10 @@ Row {
         model: [
             { sym: "×", col: Theme.red, run: () => { dots.window.visible = false } },
             { sym: "–", col: Theme.c.yellow ?? "#ffd60a", run: () => Quickshell.execDetached(["hyprctl", "eval", "apex.minimize()"]) },
+            // green: full screen, on a desktop of its own (as on a Mac; apex.lua moves it). Double-click the
+            // title bar to maximize instead (TitleDrag).
             { sym: "+", col: Theme.green, run: () => Quickshell.execDetached(["hyprctl", "dispatch",
-                  'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']) },
+                  'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })']) },
         ]
         delegate: Rectangle {
             required property var modelData
