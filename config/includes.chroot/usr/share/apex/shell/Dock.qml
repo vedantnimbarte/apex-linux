@@ -75,6 +75,7 @@ PanelWindow {
         if (items.length) items.push({ sep: true })
         if (app.entry) {
             items.push({ text: app.windows.length ? "New Window" : "Open", action: () => Apps.launch(app.entry) })
+            if (Apps.hybrid) items.push({ text: I18n.tr("Open on Dedicated GPU"), action: () => Apps.launch(app.entry, true) })
             const pinned = Apps.isPinned(app.key)
             items.push({ text: I18n.tr("Keep in Dock"), checked: pinned, action: () => Apps.setPinned(app.key, !pinned) })
         }
