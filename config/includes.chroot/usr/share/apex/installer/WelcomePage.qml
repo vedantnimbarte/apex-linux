@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Step 1: language. (The installer itself is in English for now; this sets the installed system's language.)
+// Step 1: language. Sets the installed system's language, and the installer's own where a translation exists.
 ColumnLayout {
-    readonly property string title: "Welcome to Apex"
-    readonly property string subtitle: "Choose your language. You can try Apex first without changing anything on this computer."
+    readonly property string title: I18n.tr("Welcome to Apex")
+    readonly property string subtitle: I18n.tr("Choose your language. You can try Apex first without changing anything on this computer.")
     readonly property bool ready: true
 
     readonly property var languages: [
@@ -29,7 +29,7 @@ ColumnLayout {
             implicitHeight: 40
             title: modelData[0]
             selected: Plan.locale === modelData[1]
-            onClicked: { Plan.language = modelData[0]; Plan.locale = modelData[1] }
+            onClicked: { Plan.language = modelData[0]; Plan.locale = modelData[1]; I18n.lang = modelData[1].split(".")[0] }
         }
     }
 }

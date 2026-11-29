@@ -309,54 +309,54 @@ FloatingWindow {
     function itemMenu(px, py) {
         const s = selected, one = s.length === 1 ? s[0] : null
         if (inTrash) return menu.show(px, py, [
-            { text: "Put Back", run: putBack },
-            { text: "Delete Immediately…", run: deleteSelection },
+            { text: I18n.tr("Put Back"), run: putBack },
+            { text: I18n.tr("Delete Immediately…"), run: deleteSelection },
             "-",
-            { text: "Empty Trash…", run: emptyTrash },
+            { text: I18n.tr("Empty Trash…"), run: emptyTrash },
         ])
         const show = () => menu.show(px, py, [
-            { text: "Open", key: "↵", run: openSelection },
-            { text: "Open With", visible: !!one && !one.dir && openWith.length > 0,
+            { text: I18n.tr("Open"), key: "↵", run: openSelection },
+            { text: I18n.tr("Open With"), visible: !!one && !one.dir && openWith.length > 0,
               sub: openWith.map((a, i) => ({ text: a.name + (i === 0 ? " (default)" : ""), run: () => openEntry(one, a.id) })) },
-            { text: "Open in New Window", visible: !!one && one.dir, run: () => app.openWindow(one.path) },
-            { text: "Show in Enclosing Folder", visible: results !== null && !!one, run: () => reveal(app.parentOf(one.path), one.path) },
+            { text: I18n.tr("Open in New Window"), visible: !!one && one.dir, run: () => app.openWindow(one.path) },
+            { text: I18n.tr("Show in Enclosing Folder"), visible: results !== null && !!one, run: () => reveal(app.parentOf(one.path), one.path) },
             "-",
-            { text: "Move to Trash", key: "Delete", run: trashSelection, visible: writable || results !== null },
+            { text: I18n.tr("Move to Trash"), key: "Delete", run: trashSelection, visible: writable || results !== null },
             "-",
-            { text: "Get Info", key: "Ctrl+I", run: () => showInfo(one ?? s[0]) },
-            { text: "Rename…", key: "F2", visible: !!one && writable, run: startRename },
-            { text: "Preview", key: "Space", visible: !!one, run: quickLook },
+            { text: I18n.tr("Get Info"), key: "Ctrl+I", run: () => showInfo(one ?? s[0]) },
+            { text: I18n.tr("Rename…"), key: "F2", visible: !!one && writable, run: startRename },
+            { text: I18n.tr("Preview"), key: "Space", visible: !!one, run: quickLook },
             { text: one ? "Compress “" + one.name + "”" : "Compress " + s.length + " Items", visible: writable, run: compress },
-            { text: "Extract Here", visible: !!one && isArchive(one) && writable, run: () => extract(one) },
+            { text: I18n.tr("Extract Here"), visible: !!one && isArchive(one) && writable, run: () => extract(one) },
             "-",
-            { text: "Copy", key: "Ctrl+C", run: () => copy(false) },
-            { text: "Cut", key: "Ctrl+X", visible: writable, run: () => copy(true) },
-            { text: "Copy Path", run: () => app.call("clipset", { text: paths().join("\n") }) },
+            { text: I18n.tr("Copy"), key: "Ctrl+C", run: () => copy(false) },
+            { text: I18n.tr("Cut"), key: "Ctrl+X", visible: writable, run: () => copy(true) },
+            { text: I18n.tr("Copy Path"), run: () => app.call("clipset", { text: paths().join("\n") }) },
             "-",
-            { text: "Set as Desktop Picture", visible: !!one && one.image,
+            { text: I18n.tr("Set as Desktop Picture"), visible: !!one && one.image,
               run: () => Quickshell.execDetached(["apex-settings", "set", "wallpaper", JSON.stringify(one.path)]) },
-            { text: "Open in Terminal", visible: !!one && one.dir, run: () => terminal(one.path) },
+            { text: I18n.tr("Open in Terminal"), visible: !!one && one.dir, run: () => terminal(one.path) },
         ])
         if (one && !one.dir) app.call("apps", { path: one.path }, r => { win.openWith = r.apps ?? []; show() })
         else show()
     }
     function backgroundMenu(px, py) {
-        if (inTrash) return menu.show(px, py, [{ text: "Empty Trash…", run: emptyTrash, enabled: shown.length > 0 }])
+        if (inTrash) return menu.show(px, py, [{ text: I18n.tr("Empty Trash…"), run: emptyTrash, enabled: shown.length > 0 }])
         const sorts = [["name", "Name"], ["date", "Date Modified"], ["size", "Size"], ["kind", "Kind"]]
         menu.show(px, py, [
-            { text: "New Folder", key: "Shift+Ctrl+N", visible: writable && results === null, run: newFolder },
-            { text: "Paste", key: "Ctrl+V", visible: writable && results === null, run: paste },
+            { text: I18n.tr("New Folder"), key: "Shift+Ctrl+N", visible: writable && results === null, run: newFolder },
+            { text: I18n.tr("Paste"), key: "Ctrl+V", visible: writable && results === null, run: paste },
             "-",
-            { text: "as Icons", key: "Ctrl+1", checked: viewMode === "grid", run: () => setPref("view", "grid") },
-            { text: "as List", key: "Ctrl+2", checked: viewMode === "list", run: () => setPref("view", "list") },
-            { text: "as Columns", key: "Ctrl+3", checked: viewMode === "columns", run: () => setPref("view", "columns") },
-            { text: "Sort By", sub: sorts.map(s => ({ text: s[1], checked: sortBy === s[0], run: () => setPref("sort", s[0]) }))
-                                     .concat(["-", { text: "Descending", checked: sortDesc, run: () => setPref("desc", !sortDesc) }]) },
-            { text: "Show Hidden Files", key: "Ctrl+H", checked: showHidden, run: () => setPref("hidden", !showHidden) },
+            { text: I18n.tr("as Icons"), key: "Ctrl+1", checked: viewMode === "grid", run: () => setPref("view", "grid") },
+            { text: I18n.tr("as List"), key: "Ctrl+2", checked: viewMode === "list", run: () => setPref("view", "list") },
+            { text: I18n.tr("as Columns"), key: "Ctrl+3", checked: viewMode === "columns", run: () => setPref("view", "columns") },
+            { text: I18n.tr("Sort By"), sub: sorts.map(s => ({ text: s[1], checked: sortBy === s[0], run: () => setPref("sort", s[0]) }))
+                                     .concat(["-", { text: I18n.tr("Descending"), checked: sortDesc, run: () => setPref("desc", !sortDesc) }]) },
+            { text: I18n.tr("Show Hidden Files"), key: "Ctrl+H", checked: showHidden, run: () => setPref("hidden", !showHidden) },
             "-",
-            { text: "Go to Folder…", key: "Shift+Ctrl+G", run: () => goingTo = true },
-            { text: "Open in Terminal", visible: results === null, run: () => terminal(path) },
-            { text: "Get Info", visible: results === null, run: () => showInfo(null) },
+            { text: I18n.tr("Go to Folder…"), key: "Shift+Ctrl+G", run: () => goingTo = true },
+            { text: I18n.tr("Open in Terminal"), visible: results === null, run: () => terminal(path) },
+            { text: I18n.tr("Get Info"), visible: results === null, run: () => showInfo(null) },
         ])
     }
 
@@ -628,7 +628,7 @@ FloatingWindow {
                         Text {
                             visible: !searchInput.text
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Search"
+                            text: I18n.tr("Search")
                             color: Theme.textDim
                             font: searchInput.font
                         }
@@ -648,12 +648,12 @@ FloatingWindow {
                 anchors { fill: parent; leftMargin: 14; rightMargin: 8 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Items stay in the Trash, ready to put back, until you empty it."
+                    text: I18n.tr("Items stay in the Trash, ready to put back, until you empty it.")
                     color: Theme.textDim
                     elide: Text.ElideRight
                     font { family: Theme.font; pixelSize: 12 }
                 }
-                Button { text: "Empty"; enabled: win.shown.length > 0; onClicked: win.emptyTrash() }
+                Button { text: I18n.tr("Empty"); enabled: win.shown.length > 0; onClicked: win.emptyTrash() }
             }
         }
 
@@ -1199,7 +1199,7 @@ FloatingWindow {
                 id: goCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                 spacing: 10
-                Text { text: "Go to Folder"; color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
+                Text { text: I18n.tr("Go to Folder"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 30
@@ -1236,9 +1236,9 @@ FloatingWindow {
                     }
                 }
                 RowLayout {
-                    Text { Layout.fillWidth: true; text: "A folder or a file. ~ is your home folder."; color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 11 } }
-                    Button { text: "Cancel"; onClicked: { win.goingTo = false; pane.forceActiveFocus() } }
-                    Button { text: "Go"; primary: true; onClicked: location.submit() }
+                    Text { Layout.fillWidth: true; text: I18n.tr("A folder or a file. ~ is your home folder."); color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 11 } }
+                    Button { text: I18n.tr("Cancel"); onClicked: { win.goingTo = false; pane.forceActiveFocus() } }
+                    Button { text: I18n.tr("Go"); primary: true; onClicked: location.submit() }
                 }
             }
         }
@@ -1284,7 +1284,7 @@ FloatingWindow {
                 RowLayout {
                     Layout.topMargin: 6
                     Item { Layout.fillWidth: true }
-                    Button { text: "Cancel"; onClicked: { win.asking = null; pane.forceActiveFocus() } }
+                    Button { text: I18n.tr("Cancel"); onClicked: { win.asking = null; pane.forceActiveFocus() } }
                     Button {
                         id: askOk
                         text: win.asking?.ok ?? "OK"
@@ -1331,7 +1331,7 @@ FloatingWindow {
                 InfoRows { entry: win.info; size: win.infoSize }
                 RowLayout {
                     Item { Layout.fillWidth: true }
-                    Button { text: "Done"; primary: true; onClicked: { win.info = null; pane.forceActiveFocus() } }
+                    Button { text: I18n.tr("Done"); primary: true; onClicked: { win.info = null; pane.forceActiveFocus() } }
                 }
             }
         }

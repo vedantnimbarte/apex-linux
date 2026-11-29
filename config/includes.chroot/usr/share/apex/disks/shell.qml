@@ -134,7 +134,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         visible: true
-        title: "Disk Utility"
+        title: I18n.tr("Disk Utility")
         implicitWidth: 960
         implicitHeight: 640
         minimumSize: Qt.size(780, 480)
@@ -232,7 +232,7 @@ ShellRoot {
                     Text {
                         visible: root.disks.length === 0
                         Layout.leftMargin: 8
-                        text: "No disks"
+                        text: I18n.tr("No disks")
                         color: Theme.textDim
                         font { family: Theme.font; pixelSize: 12 }
                     }
@@ -264,13 +264,13 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.topMargin: 4
                     spacing: 8
-                    Button { visible: root.canMount; text: "Mount"; enabled: !root.busy; onClicked: root.run("mount", "Mounting…", ["udisksctl", "mount", "-b", root.v.path]) }
-                    Button { visible: root.canUnmount; text: "Unmount"; enabled: !root.busy; onClicked: root.run("unmount", "Unmounting…", ["udisksctl", "unmount", "-b", root.v.path]) }
-                    Button { visible: !!root.v && root.v.mounts.length > 0; text: "Open in Files"; onClicked: Quickshell.execDetached(["xdg-open", root.v.mounts[0]]) }
-                    Button { visible: root.canEject; text: "Eject"; enabled: !root.busy; onClicked: root.run("eject", "Ejecting…", ["apex-disks", "eject", root.d.path]) }
-                    Button { visible: root.canCheck; text: "Check…"; enabled: !root.busy; onClicked: root.admin("check", "Checking " + root.volName(root.v) + "… (nothing is changed)", ["check", root.v.path]) }
-                    Button { visible: root.canRename; text: "Rename…"; enabled: !root.busy; onClicked: root.startRename() }
-                    Button { visible: root.canErase; text: "Erase…"; destructive: true; enabled: !root.busy; onClicked: root.startErase() }
+                    Button { visible: root.canMount; text: I18n.tr("Mount"); enabled: !root.busy; onClicked: root.run("mount", "Mounting…", ["udisksctl", "mount", "-b", root.v.path]) }
+                    Button { visible: root.canUnmount; text: I18n.tr("Unmount"); enabled: !root.busy; onClicked: root.run("unmount", "Unmounting…", ["udisksctl", "unmount", "-b", root.v.path]) }
+                    Button { visible: !!root.v && root.v.mounts.length > 0; text: I18n.tr("Open in Files"); onClicked: Quickshell.execDetached(["xdg-open", root.v.mounts[0]]) }
+                    Button { visible: root.canEject; text: I18n.tr("Eject"); enabled: !root.busy; onClicked: root.run("eject", "Ejecting…", ["apex-disks", "eject", root.d.path]) }
+                    Button { visible: root.canCheck; text: I18n.tr("Check…"); enabled: !root.busy; onClicked: root.admin("check", "Checking " + root.volName(root.v) + "… (nothing is changed)", ["check", root.v.path]) }
+                    Button { visible: root.canRename; text: I18n.tr("Rename…"); enabled: !root.busy; onClicked: root.startRename() }
+                    Button { visible: root.canErase; text: I18n.tr("Erase…"); destructive: true; enabled: !root.busy; onClicked: root.startErase() }
                 }
 
                 // -------------------------------------------------------- progress and results
@@ -312,14 +312,14 @@ ShellRoot {
                 Group {
                     visible: root.renaming && !!root.v
                     SRow {
-                        label: "New name"
+                        label: I18n.tr("New name")
                         detail: root.v ? "Up to " + (root.nameMax[root.formatOf(root.v.fstype)] ?? 0) + " letters, digits, spaces and . _ -"
                                        + (["vfat", "exfat", "ntfs"].includes(root.v.fstype) && root.v.mounts.length ? ". Unmount it first." : "") : ""
                         Field { id: renameName; implicitWidth: 200; onAccepted: renameOk.clicked() }
-                        Button { text: "Cancel"; onClicked: root.renaming = false }
+                        Button { text: I18n.tr("Cancel"); onClicked: root.renaming = false }
                         Button {
                             id: renameOk
-                            text: "Rename"
+                            text: I18n.tr("Rename")
                             primary: true
                             enabled: !!root.v && root.nameOk(root.formatOf(root.v.fstype), renameName.text)
                             onClicked: if (enabled) root.admin("rename", "Renaming…", ["label", root.v.path, renameName.text])
@@ -343,26 +343,26 @@ ShellRoot {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Erase “" + (root.wholeDisk ? (root.d ? root.diskName(root.d) : "") : (root.v ? root.volName(root.v) : "")) + "”?"
+                            text: I18n.tr("Erase “") + (root.wholeDisk ? (root.d ? root.diskName(root.d) : "") : (root.v ? root.volName(root.v) : "")) + "”?"
                             color: Theme.text
                             font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
                         }
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Everything on " + root.eraseTarget + " will be deleted and can't be recovered."
+                            text: I18n.tr("Everything on ") + root.eraseTarget + " will be deleted and can't be recovered."
                                 + (root.wholeDisk ? " The disk gets a new GUID partition table with one volume." : "")
                             color: Theme.textDim
                             font { family: Theme.font; pixelSize: 12 }
                         }
                         RowLayout {
                             spacing: 10
-                            Text { Layout.preferredWidth: 56; text: "Name"; color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+                            Text { Layout.preferredWidth: 56; text: I18n.tr("Name"); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
                             Field { id: eraseName; implicitWidth: 220 }
                         }
                         RowLayout {
                             spacing: 10
-                            Text { Layout.preferredWidth: 56; text: "Format"; color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+                            Text { Layout.preferredWidth: 56; text: I18n.tr("Format"); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
                             Select {
                                 implicitWidth: 220
                                 options: root.formats.map(f => [f, root.formatNames[f] ?? f])
@@ -373,16 +373,16 @@ ShellRoot {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Up to " + (root.nameMax[root.eraseFs] ?? 0) + " letters, digits, spaces and . _ -"
+                            text: I18n.tr("Up to ") + (root.nameMax[root.eraseFs] ?? 0) + " letters, digits, spaces and . _ -"
                                 + (root.eraseFs === "fat32" ? " (shown in capitals)." : ".")
                             color: root.nameOk(root.eraseFs, eraseName.text) ? Theme.textDim : Theme.red
                             font { family: Theme.font; pixelSize: 11 }
                         }
                         RowLayout {
                             Item { Layout.fillWidth: true }
-                            Button { text: "Cancel"; onClicked: root.erasing = false }
+                            Button { text: I18n.tr("Cancel"); onClicked: root.erasing = false }
                             Button {
-                                text: "Erase"
+                                text: I18n.tr("Erase")
                                 destructive: true
                                 enabled: root.nameOk(root.eraseFs, eraseName.text)
                                 onClicked: root.admin("erase", "Erasing " + root.eraseTarget + "…", ["erase", root.eraseTarget, root.eraseFs, eraseName.text])
@@ -476,7 +476,7 @@ ShellRoot {
                     }
                     SRow {
                         visible: !root.v && !!root.d && !root.d.rom
-                        label: "S.M.A.R.T. status"
+                        label: I18n.tr("S.M.A.R.T. status")
                         detail: root.smartTool ? "The disk's own health report." : "Install smartmontools to read the disk's health report."
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -484,12 +484,12 @@ ShellRoot {
                             color: (root.d && root.smart[root.d.path] === "Failing") ? Theme.red : Theme.textDim
                             font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold }
                         }
-                        Button { visible: root.smartTool; text: "Check"; enabled: !smartProc.running; onClicked: root.checkSmart() }
+                        Button { visible: root.smartTool; text: I18n.tr("Check"); enabled: !smartProc.running; onClicked: root.checkSmart() }
                     }
                 }
                 Caption {
                     visible: !!root.d && root.d.system
-                    text: "Apex runs from this disk, so it can't be erased or renamed here."
+                    text: I18n.tr("Apex runs from this disk, so it can't be erased or renamed here.")
                 }
             }
         }

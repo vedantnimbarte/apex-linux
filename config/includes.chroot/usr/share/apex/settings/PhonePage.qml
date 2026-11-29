@@ -8,7 +8,7 @@ import "ui"
 // files, find my phone. LocalSend: AirDrop-style sharing with any device on the network.
 Page {
     id: page
-    title: "Phone"
+    title: I18n.tr("Phone")
 
     property bool hasConnect: false
     property bool hasLocalSend: false
@@ -41,10 +41,10 @@ Page {
     Group {
         SRow {
             visible: !page.hasConnect
-            label: "Phone Link"
+            label: I18n.tr("Phone Link")
             icon: "phone-symbolic"
-            detail: "See your phone's notifications here, share the clipboard and files, ring a lost phone. Install KDE Connect on the phone too."
-            Button { text: "Install"; primary: true; onClicked: Quickshell.execDetached(["apex-get", "install", "phone"]) }
+            detail: I18n.tr("See your phone's notifications here, share the clipboard and files, ring a lost phone. Install KDE Connect on the phone too.")
+            Button { text: I18n.tr("Install"); primary: true; onClicked: Quickshell.execDetached(["apex-get", "install", "phone"]) }
         }
         Repeater {
             model: page.hasConnect ? page.devices : []
@@ -53,30 +53,30 @@ Page {
                 label: modelData.name
                 icon: "phone-symbolic"
                 detail: modelData.paired ? (modelData.reachable ? "Connected" : "Paired · not nearby") : "Available to pair"
-                Button { visible: modelData.paired && modelData.reachable; text: "Ring"; onClicked: page.kc(["-d", modelData.id, "--ring"]) }
-                Button { visible: modelData.paired && modelData.reachable; text: "Send Clipboard"; onClicked: page.kc(["-d", modelData.id, "--send-clipboard"]) }
-                Button { visible: !modelData.paired; text: "Pair"; primary: true; onClicked: page.kc(["-d", modelData.id, "--pair"]) }
-                Button { visible: modelData.paired; text: "Unpair"; destructive: true; onClicked: page.kc(["-d", modelData.id, "--unpair"]) }
+                Button { visible: modelData.paired && modelData.reachable; text: I18n.tr("Ring"); onClicked: page.kc(["-d", modelData.id, "--ring"]) }
+                Button { visible: modelData.paired && modelData.reachable; text: I18n.tr("Send Clipboard"); onClicked: page.kc(["-d", modelData.id, "--send-clipboard"]) }
+                Button { visible: !modelData.paired; text: I18n.tr("Pair"); primary: true; onClicked: page.kc(["-d", modelData.id, "--pair"]) }
+                Button { visible: modelData.paired; text: I18n.tr("Unpair"); destructive: true; onClicked: page.kc(["-d", modelData.id, "--unpair"]) }
             }
         }
         SRow {
             visible: page.hasConnect && page.devices.length === 0
-            label: "Looking for phones…"
-            detail: "Open KDE Connect on your phone, on the same Wi-Fi network."
+            label: I18n.tr("Looking for phones…")
+            detail: I18n.tr("Open KDE Connect on your phone, on the same Wi-Fi network.")
         }
         SRow {
             visible: page.hasConnect
-            label: "More options"
-            Button { text: "Open KDE Connect"; onClicked: Quickshell.execDetached(["kdeconnect-app"]) }
+            label: I18n.tr("More options")
+            Button { text: I18n.tr("Open KDE Connect"); onClicked: Quickshell.execDetached(["kdeconnect-app"]) }
         }
     }
 
-    Header { text: "Share Nearby" }
+    Header { text: I18n.tr("Share Nearby") }
     Group {
         SRow {
-            label: "LocalSend"
+            label: I18n.tr("LocalSend")
             icon: "network-transmit-receive-symbolic"
-            detail: "Send files to and from phones and computers on the same network. Free apps for iPhone, Android, Mac and Windows."
+            detail: I18n.tr("Send files to and from phones and computers on the same network. Free apps for iPhone, Android, Mac and Windows.")
             Button {
                 text: page.hasLocalSend ? "Open" : "Install"
                 primary: !page.hasLocalSend

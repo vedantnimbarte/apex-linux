@@ -5,8 +5,8 @@ import QtQuick.Layouts
 // the background after setup (apex-install-apps). Keys go to the login keyring at the first login.
 Flickable {
     id: page
-    readonly property string title: "Set Up for Development"
-    readonly property string subtitle: "Optional. Everything installs in the background after setup."
+    readonly property string title: I18n.tr("Set Up for Development")
+    readonly property string subtitle: I18n.tr("Optional. Everything installs in the background after setup.")
     readonly property bool ready: true
 
     contentHeight: col.implicitHeight
@@ -28,8 +28,8 @@ Flickable {
         Choice {
             Layout.fillWidth: true
             icon: "applications-development"
-            title: "Developer Tools"
-            detail: "Docker, mise (Node, Ruby, Go…), uv (Python), build tools, lazydocker"
+            title: I18n.tr("Developer Tools")
+            detail: I18n.tr("Docker, mise (Node, Ruby, Go…), uv (Python), build tools, lazydocker")
             selected: SetupState.dev
             note: selected ? "✓ Selected" : ""
             onClicked: SetupState.dev = !SetupState.dev
@@ -37,7 +37,7 @@ Flickable {
 
         Text {
             Layout.topMargin: 8
-            text: "Coding agents (run with a in a terminal, or ⌘⌃A)"
+            text: I18n.tr("Coding agents (run with a in a terminal, or ⌘⌃A)")
             color: Style.dim
             font { family: Style.font; pixelSize: 12; weight: Font.DemiBold }
         }
@@ -57,15 +57,15 @@ Flickable {
 
         Text {
             Layout.topMargin: 8
-            text: "On this computer"
+            text: I18n.tr("On this computer")
             color: Style.dim
             font { family: Style.font; pixelSize: 12; weight: Font.DemiBold }
         }
         Choice {
             Layout.fillWidth: true
             icon: "starred"
-            title: "Local AI"
-            detail: "Ollama with Gemma 3 (about 4 GB). Search can answer without the internet."
+            title: I18n.tr("Local AI")
+            detail: I18n.tr("Ollama with Gemma 3 (about 4 GB). Search can answer without the internet.")
             selected: SetupState.apps.includes("ollama")
             note: selected ? "✓ Selected" : ""
             onClicked: SetupState.toggleApp("ollama")
@@ -73,8 +73,8 @@ Flickable {
         Choice {
             Layout.fillWidth: true
             icon: "audio-input-microphone"
-            title: "Dictation"
-            detail: "Press ⌘⌃D and speak; Whisper types it for you, privately (about 300 MB)."
+            title: I18n.tr("Dictation")
+            detail: I18n.tr("Press ⌘⌃D and speak; Whisper types it for you, privately (about 300 MB).")
             selected: SetupState.apps.includes("dictation")
             note: selected ? "✓ Selected" : ""
             onClicked: SetupState.toggleApp("dictation")
@@ -82,7 +82,7 @@ Flickable {
 
         Text {
             Layout.topMargin: 8
-            text: "API keys (optional; stored in your keychain, change them later with “API Keys” in Search)"
+            text: I18n.tr("API keys (optional; stored in your keychain, change them later with “API Keys” in Search)")
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Style.dim
@@ -90,19 +90,19 @@ Flickable {
         }
         Field {
             Layout.fillWidth: true
-            placeholder: "Anthropic API key (Claude: Ask in Search, Claude Code)"
+            placeholder: I18n.tr("Anthropic API key (Claude: Ask in Search, Claude Code)")
             password: true
             onTextChanged: SetupState.keys = Object.assign({}, SetupState.keys, { ANTHROPIC_API_KEY: text })
         }
         Field {
             Layout.fillWidth: true
-            placeholder: "OpenAI API key (Codex)"
+            placeholder: I18n.tr("OpenAI API key (Codex)")
             password: true
             onTextChanged: SetupState.keys = Object.assign({}, SetupState.keys, { OPENAI_API_KEY: text })
         }
         Field {
             Layout.fillWidth: true
-            placeholder: "Gemini API key (Gemini CLI)"
+            placeholder: I18n.tr("Gemini API key (Gemini CLI)")
             password: true
             onTextChanged: SetupState.keys = Object.assign({}, SetupState.keys, { GEMINI_API_KEY: text })
         }

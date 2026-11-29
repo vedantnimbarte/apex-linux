@@ -8,7 +8,7 @@ import "ui"
 // units), from /usr/share/i18n/SUPPORTED. settings-root generates a locale that isn't there yet.
 Page {
     id: page
-    title: "Language & Region"
+    title: I18n.tr("Language & Region")
 
     property var supported: []    // UTF-8 locale names
     property var cur: ({})        // localectl status: LANG, LC_TIME…
@@ -49,12 +49,12 @@ Page {
 
     Group {
         SRow {
-            label: "Language"
-            detail: "Menus and messages in apps that are translated."
+            label: I18n.tr("Language")
+            detail: I18n.tr("Menus and messages in apps that are translated.")
             Select { implicitWidth: 260; options: page.options; value: page.lang; onPicked: v => page.lang = v }
         }
         SRow {
-            label: "Region"
+            label: I18n.tr("Region")
             detail: {
                 const l = page.qtLocale(page.region || "C")
                 return "Dates, times, numbers and currency, e.g. " + new Date().toLocaleString(l, Locale.ShortFormat) + " · " + Number(1234.5).toLocaleString(l)
@@ -63,7 +63,7 @@ Page {
         }
         SRow {
             label: ""
-            Button { text: "Revert"; visible: page.changed; onClicked: status.running = true }
+            Button { text: I18n.tr("Revert"); visible: page.changed; onClicked: status.running = true }
             Button {
                 text: helper.running ? "Applying…" : "Apply"
                 primary: true
@@ -74,12 +74,12 @@ Page {
     }
     Caption { text: helper.error || "Changes take effect the next time you log in." ; color: helper.error ? Theme.red : Theme.textDim }
 
-    Header { text: "Keyboard" }
+    Header { text: I18n.tr("Keyboard") }
     Group {
         SRow {
-            label: "Input sources"
-            detail: "Keyboard layouts are set in Keyboard settings."
-            Button { text: "Keyboard Settings…"; onClicked: Quickshell.execDetached(["apex-settings", "open", "keyboard"]) }
+            label: I18n.tr("Input sources")
+            detail: I18n.tr("Keyboard layouts are set in Keyboard settings.")
+            Button { text: I18n.tr("Keyboard Settings…"); onClicked: Quickshell.execDetached(["apex-settings", "open", "keyboard"]) }
         }
     }
 }

@@ -6,7 +6,7 @@ import "ui"
 
 Page {
     id: page
-    title: "Sound"
+    title: I18n.tr("Sound")
 
     readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
     readonly property var outputs: devices.filter(n => n.isSink)
@@ -18,11 +18,11 @@ Page {
 
     function label(n) { return n.description || n.nickname || n.name }
 
-    Header { text: "Output" }
+    Header { text: I18n.tr("Output") }
     Group {
         SRow {
             visible: page.sink !== null
-            label: "Output volume"
+            label: I18n.tr("Output volume")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "audio-volume-low-symbolic" }
             SliderControl {
                 value: page.sink?.audio?.volume ?? 0
@@ -49,14 +49,14 @@ Page {
                 }
             }
         }
-        SRow { visible: page.outputs.length === 0; label: "No output devices found" }
+        SRow { visible: page.outputs.length === 0; label: I18n.tr("No output devices found") }
     }
 
-    Header { text: "Input" }
+    Header { text: I18n.tr("Input") }
     Group {
         SRow {
             visible: page.source !== null
-            label: "Input volume"
+            label: I18n.tr("Input volume")
             Icon { anchors.verticalCenter: parent.verticalCenter; name: "microphone-sensitivity-low-symbolic" }
             SliderControl {
                 value: page.source?.audio?.volume ?? 0
@@ -83,7 +83,7 @@ Page {
                 }
             }
         }
-        SRow { visible: page.inputs.length === 0; label: "No input devices found" }
+        SRow { visible: page.inputs.length === 0; label: I18n.tr("No input devices found") }
     }
-    Caption { text: "Click a device to use it. Bluetooth headphones appear here once connected." }
+    Caption { text: I18n.tr("Click a device to use it. Bluetooth headphones appear here once connected.") }
 }

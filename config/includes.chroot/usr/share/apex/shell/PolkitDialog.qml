@@ -100,8 +100,8 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                PushButton { Layout.fillWidth: true; text: "Cancel"; onClicked: dlg.flow.cancelAuthenticationRequest() }
-                PushButton { Layout.fillWidth: true; text: "OK"; primary: true; onClicked: dlg.flow.submit(pw.text) }
+                PushButton { Layout.fillWidth: true; text: I18n.tr("Cancel"); onClicked: dlg.flow.cancelAuthenticationRequest() }
+                PushButton { Layout.fillWidth: true; text: I18n.tr("OK"); primary: true; onClicked: dlg.flow.submit(pw.text) }
             }
         }
     }

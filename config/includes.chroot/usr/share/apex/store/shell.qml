@@ -13,13 +13,13 @@ ShellRoot {
     id: root
 
     readonly property var sections: [
-        { id: "Apps", title: "Apps", icon: "applications-other-symbolic", color: "#0a84ff" },
-        { id: "Development", title: "Develop", icon: "applications-engineering-symbolic", color: "#30b0c7" },
-        { id: "AI", title: "AI", icon: "starred-symbolic", color: "#bf5af2" },
-        { id: "GPU", title: "GPU", icon: "video-display-symbolic", color: "#30d158" },
+        { id: "Apps", title: I18n.tr("Apps"), icon: "applications-other-symbolic", color: "#0a84ff" },
+        { id: "Development", title: I18n.tr("Develop"), icon: "applications-engineering-symbolic", color: "#30b0c7" },
+        { id: "AI", title: I18n.tr("AI"), icon: "starred-symbolic", color: "#bf5af2" },
+        { id: "GPU", title: I18n.tr("GPU"), icon: "video-display-symbolic", color: "#30d158" },
         { sep: true },
-        { id: "flathub", title: "Flathub", icon: "system-search-symbolic", color: "#ff9f0a" },
-        { id: "installed", title: "Installed", icon: "emblem-ok-symbolic", color: "#8e8e93" },
+        { id: "flathub", title: I18n.tr("Flathub"), icon: "system-search-symbolic", color: "#ff9f0a" },
+        { id: "installed", title: I18n.tr("Installed"), icon: "emblem-ok-symbolic", color: "#8e8e93" },
     ]
     property string section: Quickshell.env("APEX_STORE_SEARCH") ? "flathub" : "Apps"
     property string search: Quickshell.env("APEX_STORE_SEARCH") || ""
@@ -54,7 +54,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         visible: true
-        title: "App Store"
+        title: I18n.tr("App Store")
         implicitWidth: 1000
         implicitHeight: 680
         minimumSize: Qt.size(760, 480)
@@ -80,7 +80,7 @@ ShellRoot {
                     Field {
                         Layout.fillWidth: true
                         Layout.bottomMargin: 8
-                        placeholder: "Search Flathub"
+                        placeholder: I18n.tr("Search Flathub")
                         text: root.search
                         onAccepted: t => { root.search = t.trim(); root.section = "flathub" }
                     }

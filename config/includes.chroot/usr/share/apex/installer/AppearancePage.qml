@@ -3,8 +3,8 @@ import QtQuick.Layouts
 
 // Setup Assistant: pick a theme (colours, window style and wallpaper).
 ColumnLayout {
-    readonly property string title: "Choose Your Look"
-    readonly property string subtitle: "Themes colour the desktop, windows, terminal and editors. You can change this later."
+    readonly property string title: I18n.tr("Choose Your Look")
+    readonly property string subtitle: I18n.tr("Themes colour the desktop, windows, terminal and editors. You can change this later.")
     readonly property bool ready: true
 
     spacing: 14

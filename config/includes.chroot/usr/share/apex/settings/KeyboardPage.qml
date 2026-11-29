@@ -7,7 +7,7 @@ import "shortcuts.js" as K
 
 Page {
     id: page
-    title: "Keyboard"
+    title: I18n.tr("Keyboard")
 
     property string layout: ""
     property string variant: ""
@@ -23,20 +23,20 @@ Page {
 
     Group {
         SRow {
-            label: "Key repeat rate"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Slow"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            label: I18n.tr("Key repeat rate")
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Slow"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             SliderControl { from: 10; to: 80; stepSize: 5; value: Theme.prefs.repeatRate; onReleased: v => Theme.set("repeatRate", Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Fast"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Fast"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
         SRow {
-            label: "Delay until repeat"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Long"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            label: I18n.tr("Delay until repeat")
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Long"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             SliderControl { from: -800; to: -150; stepSize: 50; value: -Theme.prefs.repeatDelay; onReleased: v => Theme.set("repeatDelay", -Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Short"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Short"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
         SRow {
-            label: "⌘ Command key"
-            detail: "Alt sits right next to the space bar, so ⌘ shortcuts are under your thumb."
+            label: I18n.tr("⌘ Command key")
+            detail: I18n.tr("Alt sits right next to the space bar, so ⌘ shortcuts are under your thumb.")
             Segmented {
                 options: [["super", "Windows key"], ["alt", "Alt key"]]
                 value: Theme.prefs.cmdKey
@@ -45,15 +45,15 @@ Page {
         }
     }
 
-    Header { text: "Input Source" }
+    Header { text: I18n.tr("Input Source") }
     Group {
         SRow {
-            label: "Layout"
-            detail: "XKB layout and variant, e.g. us, gb, de, fr · dvorak, colemak. Applies to the login screen too."
+            label: I18n.tr("Layout")
+            detail: I18n.tr("XKB layout and variant, e.g. us, gb, de, fr · dvorak, colemak. Applies to the login screen too.")
             Field { id: lay; implicitWidth: 70; text: page.layout }
             Field { id: vari; implicitWidth: 100; text: page.variant; placeholder: "variant" }
             Button {
-                text: "Apply"
+                text: I18n.tr("Apply")
                 enabled: lay.text.trim() !== page.layout || vari.text.trim() !== page.variant
                 onClicked: Quickshell.execDetached(["apex-settings", "keyboard", lay.text.trim(), vari.text.trim()])
             }
@@ -183,17 +183,17 @@ Page {
         Text {
             Layout.fillWidth: true
             leftPadding: 4
-            text: "Keyboard Shortcuts"
+            text: I18n.tr("Keyboard Shortcuts")
             color: Theme.text
             font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
         }
         Field {
             implicitWidth: 200
-            placeholder: "Search shortcuts"
+            placeholder: I18n.tr("Search shortcuts")
             onTextChanged: page.query = text
         }
         Button {
-            text: "Restore Defaults"
+            text: I18n.tr("Restore Defaults")
             enabled: Object.keys(page.mine).length > 0
             onClicked: { page.pending = null; Theme.set("shortcuts", {}) }
         }
@@ -201,7 +201,7 @@ Page {
 
     Caption {
         visible: page.cats.length === 0
-        text: "No shortcuts match “" + page.query.trim() + "”."
+        text: I18n.tr("No shortcuts match “") + page.query.trim() + "”."
     }
 
     Repeater {
@@ -323,8 +323,8 @@ Page {
                         spacing: 6
 
                         // conflict: Replace / Cancel
-                        Button { visible: row.asking; text: "Cancel"; onClicked: page.pending = null }
-                        Button { visible: row.asking; text: "Replace"; primary: true; onClicked: page.replace() }
+                        Button { visible: row.asking; text: I18n.tr("Cancel"); onClicked: page.pending = null }
+                        Button { visible: row.asking; text: I18n.tr("Replace"); primary: true; onClicked: page.replace() }
 
                         // keys: click to record
                         Rectangle {
@@ -349,7 +349,7 @@ Page {
                                 Text {
                                     visible: !row.rec && row.keys.trim() === ""
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "None"
+                                    text: I18n.tr("None")
                                     color: Theme.textDim
                                     font { family: Theme.font; pixelSize: 12 }
                                 }
@@ -443,7 +443,7 @@ Page {
     }
 
     Caption {
-        text: "Click a shortcut and press the new keys. ⌘ is the Windows key (or Alt, above). Apps receive ⌘ shortcuts as Ctrl "
+        text: I18n.tr("Click a shortcut and press the new keys. ⌘ is the Windows key (or Alt, above). Apps receive ⌘ shortcuts as Ctrl ")
               + "(Ctrl+Shift in terminals), and every other ⌘ letter is passed on to them too."
     }
     Caption {

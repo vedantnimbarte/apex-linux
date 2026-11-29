@@ -13,39 +13,39 @@ ShellRoot {
     id: root
 
     readonly property var pages: [
-        { id: "wifi", title: "Wi-Fi", icon: "network-wireless-symbolic", color: "#0a84ff" },
-        { id: "bluetooth", title: "Bluetooth", icon: "bluetooth-active-symbolic", color: "#0a84ff" },
-        { id: "network", title: "Network", icon: "network-wired-symbolic", color: "#0a84ff" },
-        { id: "phone", title: "Phone", icon: "phone-symbolic", color: "#30d158" },
+        { id: "wifi", title: I18n.tr("Wi-Fi"), icon: "network-wireless-symbolic", color: "#0a84ff" },
+        { id: "bluetooth", title: I18n.tr("Bluetooth"), icon: "bluetooth-active-symbolic", color: "#0a84ff" },
+        { id: "network", title: I18n.tr("Network"), icon: "network-wired-symbolic", color: "#0a84ff" },
+        { id: "phone", title: I18n.tr("Phone"), icon: "phone-symbolic", color: "#30d158" },
         { sep: true },
-        { id: "appearance", title: "Appearance", icon: "applications-graphics-symbolic", color: "#5e5ce6" },
-        { id: "accessibility", title: "Accessibility", icon: "preferences-desktop-accessibility-symbolic", color: "#0a84ff" },
-        { id: "desktop", title: "Desktop & Dock", icon: "user-desktop-symbolic", color: "#48484a" },
-        { id: "displays", title: "Displays", icon: "video-display-symbolic", color: "#0a84ff" },
-        { id: "battery", title: "Battery", icon: "battery-full-symbolic", color: "#30d158" },
-        { id: "sound", title: "Sound", icon: "audio-volume-high-symbolic", color: "#ff375f" },
+        { id: "appearance", title: I18n.tr("Appearance"), icon: "applications-graphics-symbolic", color: "#5e5ce6" },
+        { id: "accessibility", title: I18n.tr("Accessibility"), icon: "preferences-desktop-accessibility-symbolic", color: "#0a84ff" },
+        { id: "desktop", title: I18n.tr("Desktop & Dock"), icon: "user-desktop-symbolic", color: "#48484a" },
+        { id: "displays", title: I18n.tr("Displays"), icon: "video-display-symbolic", color: "#0a84ff" },
+        { id: "battery", title: I18n.tr("Battery"), icon: "battery-full-symbolic", color: "#30d158" },
+        { id: "sound", title: I18n.tr("Sound"), icon: "audio-volume-high-symbolic", color: "#ff375f" },
         { sep: true },
-        { id: "notifications", title: "Notifications", icon: "preferences-system-notifications-symbolic", color: "#ff453a" },
-        { id: "focus", title: "Focus", icon: "weather-clear-night-symbolic", color: "#5e5ce6" },
+        { id: "notifications", title: I18n.tr("Notifications"), icon: "preferences-system-notifications-symbolic", color: "#ff453a" },
+        { id: "focus", title: I18n.tr("Focus"), icon: "weather-clear-night-symbolic", color: "#5e5ce6" },
         { sep: true },
-        { id: "keyboard", title: "Keyboard", icon: "input-keyboard-symbolic", color: "#8e8e93" },
-        { id: "trackpad", title: "Trackpad & Mouse", icon: "input-touchpad-symbolic", color: "#8e8e93" },
-        { id: "printers", title: "Printers & Scanners", icon: "printer-symbolic", color: "#8e8e93" },
+        { id: "keyboard", title: I18n.tr("Keyboard"), icon: "input-keyboard-symbolic", color: "#8e8e93" },
+        { id: "trackpad", title: I18n.tr("Trackpad & Mouse"), icon: "input-touchpad-symbolic", color: "#8e8e93" },
+        { id: "printers", title: I18n.tr("Printers & Scanners"), icon: "printer-symbolic", color: "#8e8e93" },
         { sep: true },
-        { id: "users", title: "Users", icon: "system-users-symbolic", color: "#0a84ff" },
-        { id: "password", title: "Fingerprint & Password", icon: "dialog-password-symbolic", color: "#ff453a" },
-        { id: "firewall", title: "Firewall", icon: "security-high-symbolic", color: "#0a84ff" },
+        { id: "users", title: I18n.tr("Users"), icon: "system-users-symbolic", color: "#0a84ff" },
+        { id: "password", title: I18n.tr("Fingerprint & Password"), icon: "dialog-password-symbolic", color: "#ff453a" },
+        { id: "firewall", title: I18n.tr("Firewall"), icon: "security-high-symbolic", color: "#0a84ff" },
         { sep: true },
-        { id: "datetime", title: "Date & Time", icon: "preferences-system-time-symbolic", color: "#8e8e93" },
-        { id: "language", title: "Language & Region", icon: "preferences-desktop-locale-symbolic", color: "#0a84ff" },
-        { id: "defaults", title: "Default Apps", icon: "applications-system-symbolic", color: "#8e8e93" },
-        { id: "login", title: "Login Items", icon: "system-run-symbolic", color: "#8e8e93" },
+        { id: "datetime", title: I18n.tr("Date & Time"), icon: "preferences-system-time-symbolic", color: "#8e8e93" },
+        { id: "language", title: I18n.tr("Language & Region"), icon: "preferences-desktop-locale-symbolic", color: "#0a84ff" },
+        { id: "defaults", title: I18n.tr("Default Apps"), icon: "applications-system-symbolic", color: "#8e8e93" },
+        { id: "login", title: I18n.tr("Login Items"), icon: "system-run-symbolic", color: "#8e8e93" },
         { sep: true },
-        { id: "ai", title: "AI", icon: "starred-symbolic", color: "#bf5af2" },
-        { id: "backup", title: "Backups", icon: "document-open-recent-symbolic", color: "#30b0c7" },
-        { id: "snapshots", title: "Snapshots", icon: "drive-harddisk-symbolic", color: "#ff9f0a" },
-        { id: "update", title: "Software Update", icon: "system-software-update-symbolic", color: "#8e8e93" },
-        { id: "about", title: "About", icon: "help-about-symbolic", color: "#8e8e93" },
+        { id: "ai", title: I18n.tr("AI"), icon: "starred-symbolic", color: "#bf5af2" },
+        { id: "backup", title: I18n.tr("Backups"), icon: "document-open-recent-symbolic", color: "#30b0c7" },
+        { id: "snapshots", title: I18n.tr("Snapshots"), icon: "drive-harddisk-symbolic", color: "#ff9f0a" },
+        { id: "update", title: I18n.tr("Software Update"), icon: "system-software-update-symbolic", color: "#8e8e93" },
+        { id: "about", title: I18n.tr("About"), icon: "help-about-symbolic", color: "#8e8e93" },
     ]
     readonly property var pageIds: pages.filter(p => !p.sep).map(p => p.id)
     property string page: pageIds.includes(Quickshell.env("APEX_SETTINGS_PAGE")) ? Quickshell.env("APEX_SETTINGS_PAGE") : "wifi"
@@ -61,7 +61,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         visible: true
-        title: "System Settings"
+        title: I18n.tr("System Settings")
         implicitWidth: 960
         implicitHeight: 660
         minimumSize: Qt.size(780, 480)
@@ -88,7 +88,7 @@ ShellRoot {
                     WindowDots { window: win; Layout.leftMargin: 4; Layout.bottomMargin: 6 }
                     Field {
                         Layout.fillWidth: true
-                        placeholder: "Search"
+                        placeholder: I18n.tr("Search")
                         onTextChanged: root.filter = text.trim().toLowerCase()
                         onAccepted: {
                             const hit = root.pages.find(p => !p.sep && p.title.toLowerCase().includes(root.filter))

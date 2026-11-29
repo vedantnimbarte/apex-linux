@@ -73,7 +73,7 @@ PanelWindow {
             Text {
                 visible: !field.text
                 anchors.centerIn: parent
-                text: "Search"
+                text: I18n.tr("Search")
                 color: Theme.textDim
                 font: field.font
             }

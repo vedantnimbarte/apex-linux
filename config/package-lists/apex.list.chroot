@@ -162,6 +162,19 @@ loupe
 papers
 mpv
 btop
+# More apps, out of the box (Apex names some: packaging/postinst rename_apps)
+gnome-calendar
+gnome-contacts
+thunderbird
+amberol
+gnome-snapshot
+seahorse
+gnome-logs
+gnome-font-viewer
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gtk3
 fd-find
 xdg-utils
 

@@ -6,8 +6,8 @@ import Quickshell.Io
 // Step 2: keyboard layout, applied live so the test field shows what you'll get.
 ColumnLayout {
     id: page
-    readonly property string title: "Keyboard"
-    readonly property string subtitle: "Choose your keyboard layout, then type below to check it."
+    readonly property string title: I18n.tr("Keyboard")
+    readonly property string subtitle: I18n.tr("Choose your keyboard layout, then type below to check it.")
     readonly property bool ready: Plan.layout !== ""
 
     property var layouts: []          // [[code, name]]
@@ -37,7 +37,7 @@ ColumnLayout {
 
     Field {
         Layout.fillWidth: true
-        placeholder: "Search layouts"
+        placeholder: I18n.tr("Search layouts")
         onTextChanged: page.filter = text.toLowerCase()
     }
 
@@ -60,6 +60,6 @@ ColumnLayout {
 
     Field {
         Layout.fillWidth: true
-        placeholder: "Type here to test your keyboard"
+        placeholder: I18n.tr("Type here to test your keyboard")
     }
 }

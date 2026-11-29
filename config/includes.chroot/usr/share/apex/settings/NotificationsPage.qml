@@ -7,7 +7,7 @@ import "ui"
 // time it sends a notification, and honours these choices.
 Page {
     id: page
-    title: "Notifications"
+    title: I18n.tr("Notifications")
 
     readonly property var apps: Theme.prefs.notifyApps ?? {}
     readonly property var ids: Object.keys(apps).sort((a, b) => (apps[a].name ?? a).localeCompare(apps[b].name ?? b))
@@ -23,7 +23,7 @@ Page {
         return i && !i.startsWith("image:") ? i : "preferences-system-notifications-symbolic"
     }
 
-    Caption { visible: page.ids.length === 0; text: "Apps appear here after they send their first notification." }
+    Caption { visible: page.ids.length === 0; text: I18n.tr("Apps appear here after they send their first notification.") }
 
     Repeater {
         model: page.ids
@@ -39,15 +39,15 @@ Page {
             }
             SRow {
                 visible: app.a.allow !== false
-                label: "Show banners"
+                label: I18n.tr("Show banners")
                 Toggle { checked: app.a.banners !== false; onToggled: on => page.setApp(app.modelData, "banners", on) }
             }
             SRow {
                 visible: app.a.allow !== false
-                label: "Play sound"
+                label: I18n.tr("Play sound")
                 Toggle { checked: app.a.sound !== false; onToggled: on => page.setApp(app.modelData, "sound", on) }
             }
         }
     }
-    Caption { text: "With banners off, notifications go straight to Notification Center. Do Not Disturb is in Focus." }
+    Caption { text: I18n.tr("With banners off, notifications go straight to Notification Center. Do Not Disturb is in Focus.") }
 }
