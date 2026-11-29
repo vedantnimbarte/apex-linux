@@ -1,6 +1,8 @@
 """Checks Files' helper: names, sorting, copy/move (never overwriting), archives and Put Back.
 Run: python3 tests/test_files.py"""
 import os
+import subprocess
+import shutil
 import tempfile
 from importlib.machinery import SourceFileLoader
 
@@ -111,5 +113,19 @@ with tempfile.TemporaryDirectory() as t:
     names = [e["name"] for e in f.list_dir(src)["entries"]]
     assert ".secret" not in names and "Archive" not in names and names[0] == "pics"
     assert ".secret" in [e["name"] for e in f.list_dir(src, hidden=True)["entries"]]
+
+    # Git: the branch and how many files changed, from the repository's folder or one inside it; None outside.
+    assert f.list_dir(src)["git"] is None
+    if shutil.which("git"):
+        repo = os.path.join(t, "repo")
+        os.makedirs(repo)
+        tree(repo, {"a.txt": "A", "sub": {"b.txt": "B"}})
+        run = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True)
+        run("init", "-q", "-b", "main")
+        assert f.git_state(repo) == {"branch": "main", "changed": 2}, f.git_state(repo)     # untracked count too
+        run("add", "."); run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+        assert f.git_state(os.path.join(repo, "sub")) == {"branch": "main", "changed": 0}
+        open(os.path.join(repo, "a.txt"), "w").write("changed")
+        assert f.git_state(repo)["changed"] == 1
 
 print("ok")
