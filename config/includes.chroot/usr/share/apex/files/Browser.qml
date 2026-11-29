@@ -49,6 +49,7 @@ FloatingWindow {
     property int anchor: -1                 // where a Shift-selection starts
     property string renaming: ""            // path being renamed
     property real free: 0
+    property var git: null                  // {branch, changed} when this folder is in a Git repository
     property bool writable: true
     property string notice: ""
     property var pendingSelect: []
@@ -56,6 +57,11 @@ FloatingWindow {
     property string pendingRename: ""
     property var dragging: ({})
     property bool goingTo: false            // the Go to Folder sheet (⇧⌘G)
+    property bool connecting: false         // the Connect to Server sheet (⌘K)
+    // Tabs (⌘T): each remembers its folder and its back/forward history; the open tab's live state is
+    // path/back/fwd above, copied into `tabs` when you switch away. The tab bar shows from two tabs on.
+    property var tabs: [{}]
+    property int tab: 0
     readonly property bool inTrash: path === app.trash
     readonly property var shown: results ?? entries
     readonly property var selected: shown.filter(e => sel[e.path])
@@ -100,6 +106,28 @@ FloatingWindow {
         fwd = fwd.slice(1)
         go(p, false)
     }
+    // ------------------------------------------------------------ tabs
+    function keepTab() { const t = tabs.slice(); t[tab] = { path: path, back: back, fwd: fwd }; tabs = t }
+    function newTab(p) {
+        keepTab()
+        tabs = tabs.concat([{ path: p, back: [], fwd: [] }])
+        showTab(tabs.length - 1)
+    }
+    function showTab(i) {
+        if (i < 0 || i >= tabs.length) return
+        if (i !== tab) keepTab()
+        tab = i
+        const t = tabs[i]
+        back = t.back; fwd = t.fwd
+        go(t.path, false)
+    }
+    function switchTab(by) { if (tabs.length > 1) showTab((tab + by + tabs.length) % tabs.length) }
+    function closeTab(i) {
+        if (tabs.length <= 1) { win.visible = false; return }
+        tabs = tabs.filter((_, j) => j !== i)
+        if (i < tab) tab--
+        else if (i === tab) { tab = Math.min(tab, tabs.length - 1); const t = tabs[tab]; back = t.back; fwd = t.fwd; go(t.path, false) }
+    }
     function goUp() {
         if (inTrash || path === "/") return
         pendingSelect = [path]
@@ -121,7 +149,7 @@ FloatingWindow {
                 notice = r.error
                 return
             }
-            entries = r.entries; free = r.free; writable = r.writable
+            entries = r.entries; free = r.free; writable = r.writable; git = r.git ?? null
             const want = pendingSelect.length ? pendingSelect : Object.keys(sel)
             const scroll = pendingSelect.length > 0
             pendingSelect = []
@@ -318,6 +346,7 @@ FloatingWindow {
             { text: I18n.tr("Open"), key: "↵", run: openSelection },
             { text: I18n.tr("Open With"), visible: !!one && !one.dir && openWith.length > 0,
               sub: openWith.map((a, i) => ({ text: a.name + (i === 0 ? " (default)" : ""), run: () => openEntry(one, a.id) })) },
+            { text: I18n.tr("Open in New Tab"), key: "Ctrl+T", visible: !!one && one.dir, run: () => newTab(one.path) },
             { text: I18n.tr("Open in New Window"), visible: !!one && one.dir, run: () => app.openWindow(one.path) },
             { text: I18n.tr("Show in Enclosing Folder"), visible: results !== null && !!one, run: () => reveal(app.parentOf(one.path), one.path) },
             "-",
@@ -355,6 +384,8 @@ FloatingWindow {
             { text: I18n.tr("Show Hidden Files"), key: "Ctrl+H", checked: showHidden, run: () => setPref("hidden", !showHidden) },
             "-",
             { text: I18n.tr("Go to Folder…"), key: "Shift+Ctrl+G", run: () => goingTo = true },
+            { text: I18n.tr("Connect to Server…"), key: "Ctrl+K", run: () => connecting = true },
+            { text: I18n.tr("New Tab"), key: "Ctrl+T", run: () => newTab(inTrash ? app.home : path) },
             { text: I18n.tr("Open in Terminal"), visible: results === null, run: () => terminal(path) },
             { text: I18n.tr("Get Info"), visible: results === null, run: () => showInfo(null) },
         ])
@@ -392,6 +423,10 @@ FloatingWindow {
         else if (ctrl && shift && k === Qt.Key_L) goPlace("Downloads")
         else if (ctrl && (k === Qt.Key_H || k === Qt.Key_Period || k === Qt.Key_Greater)) setPref("hidden", !showHidden)
         else if (ctrl && k === Qt.Key_N) app.openWindow(inTrash ? app.home : path)
+        else if (ctrl && k === Qt.Key_T) newTab(one && one.dir ? one.path : inTrash ? app.home : path)
+        else if (ctrl && k === Qt.Key_W) closeTab(tab)
+        else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) switchTab(shift || k === Qt.Key_Backtab ? -1 : 1)
+        else if (ctrl && k === Qt.Key_K) connecting = true
         else if (ctrl && k === Qt.Key_A) { const s = {}; for (const x of shown) s[x.path] = true; sel = s }
         else if (ctrl && k === Qt.Key_C) copy(false)
         else if (ctrl && k === Qt.Key_X) copy(true)
@@ -637,6 +672,53 @@ FloatingWindow {
             }
         }
 
+        // ---- tabs (from two on): equal widths, × on the one you point at, + for another
+        RowLayout {
+            visible: win.tabs.length > 1
+            Layout.fillWidth: true
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 6
+            spacing: 4
+            Repeater {
+                model: win.tabs.length
+                delegate: Rectangle {
+                    id: tabItem
+                    required property int index
+                    readonly property bool on: index === win.tab
+                    readonly property string where: on ? win.path : (win.tabs[index].path ?? "")
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 28
+                    radius: Theme.r(7)
+                    color: on ? Theme.a(Theme.text, Theme.dark ? 0.12 : 0.08) : tabHover.hovered ? Theme.hover : "transparent"
+                    border.color: on ? Theme.stroke : "transparent"
+                    HoverHandler { id: tabHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        onClicked: m => m.button === Qt.MiddleButton ? win.closeTab(tabItem.index) : win.showTab(tabItem.index)
+                    }
+                    Text {
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 26; rightMargin: 26 }
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideMiddle
+                        text: win.app.label(tabItem.where)
+                        color: tabItem.on ? Theme.text : Theme.textDim
+                        font { family: Theme.font; pixelSize: 12; weight: tabItem.on ? Font.DemiBold : Font.Normal }
+                    }
+                    Text {
+                        visible: tabHover.hovered
+                        anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                        text: "×"
+                        color: Theme.textDim
+                        font { family: Theme.font; pixelSize: 15 }
+                        MouseArea { anchors { fill: parent; margins: -5 } onClicked: win.closeTab(tabItem.index) }
+                    }
+                }
+            }
+            IconButton { icon: "list-add-symbolic"; onClicked: win.newTab(win.inTrash ? win.app.home : win.path) }
+        }
+
         // ---- Trash: what it is, and Empty
         Rectangle {
             visible: win.inTrash
@@ -728,11 +810,27 @@ FloatingWindow {
                     band.x2 = from.x; band.y2 = from.y
                     banding = true
                 }
+                property point last                 // where the pointer is, for scrolling at the edges
                 onPositionChanged: m => {
                     if (!banding) return
-                    const p = mapToItem(win.flick.contentItem, m.x, m.y)
+                    last = Qt.point(m.x, m.y)
+                    bandTo(m.x, m.y)
+                }
+                // Dragging the band near the top or bottom edge scrolls, faster the further past it you go.
+                Timer {
+                    interval: 30
+                    repeat: true
+                    running: bg.banding && (bg.last.y < 30 || bg.last.y > bg.height - 30)
+                    onTriggered: {
+                        const f = win.flick, dy = bg.last.y < 30 ? bg.last.y - 30 : bg.last.y - (bg.height - 30)
+                        const top = f.originY, bottom = Math.max(top, f.originY + f.contentHeight - f.height)
+                        f.contentY = Math.max(top, Math.min(bottom, f.contentY + Math.max(-40, Math.min(40, dy / 2))))
+                        bg.bandTo(bg.last.x, bg.last.y)
+                    }
+                }
+                function bandTo(mx, my) {
+                    const p = mapToItem(win.flick.contentItem, mx, my)
                     band.x2 = p.x; band.y2 = p.y
-                    // ponytail: no autoscroll while dragging the band past the edge; scroll with the wheel meanwhile.
                     const x1 = Math.min(from.x, p.x), x2 = Math.max(from.x, p.x), y1 = Math.min(from.y, p.y), y2 = Math.max(from.y, p.y)
                     const s = Object.assign({}, base)
                     const icons = win.view === "grid", cw = grid.cellWidth, ch = grid.cellHeight
@@ -1167,6 +1265,8 @@ FloatingWindow {
                     : (win.selected.length ? win.selected.length + " of " + win.app.items(win.shown.length) + " selected" : win.app.items(win.shown.length))
                       + (win.free && !win.inTrash && win.results === null ? ", " + win.app.size(win.free) + " available" : "")
                       + (!win.writable && !win.inTrash ? " (read-only)" : "")
+                      + (win.git && win.results === null ? "   ·   ⎇ " + win.git.branch
+                         + (win.git.changed ? ", " + win.git.changed + " " + I18n.tr("changed") : ", " + I18n.tr("no changes")) : "")
             }
         }
     }
@@ -1239,6 +1339,120 @@ FloatingWindow {
                     Text { Layout.fillWidth: true; text: I18n.tr("A folder or a file. ~ is your home folder."); color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 11 } }
                     Button { text: I18n.tr("Cancel"); onClicked: { win.goingTo = false; pane.forceActiveFocus() } }
                     Button { text: I18n.tr("Go"); primary: true; onClicked: location.submit() }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Connect to Server (⌘K): smb, sftp, ftp, WebDAV
+    // The helper mounts it with GIO; a password or a question (an unknown host key) comes back here to ask.
+    property var server: ({})               // the last reply: { need, message, user, anonymous, domain, choices, refused, error }
+    property bool mounting: false
+    function connectTo(extra) {
+        const uri = serverAddress.text.trim().replace(/^\\\\([^\\]+)\\?/, "smb://$1/").replace(/\\/g, "/")
+        if (!uri) return
+        mounting = true
+        app.call("connect", Object.assign({ uri: /^[a-z]+:\/\//.test(uri) ? uri : "smb://" + uri }, extra || {}), r => {
+            win.mounting = false
+            if (r.path) { win.server = ({}); win.connecting = false; return win.go(r.path) }
+            win.server = r
+            if (r.need === "password") { serverUser.text = serverUser.text || r.user; serverPassword.text = ""; serverPassword.input.forceActiveFocus() }
+        })
+    }
+    onConnectingChanged: if (connecting) { server = ({}); serverAddress.input.forceActiveFocus(); serverAddress.input.selectAll() }
+    Rectangle {
+        anchors.fill: parent
+        visible: win.connecting
+        color: Qt.rgba(0, 0, 0, 0.18)
+        z: 50
+        MouseArea { anchors.fill: parent; onClicked: { win.connecting = false; pane.forceActiveFocus() } }
+        Rectangle {
+            anchors { horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: sidebar.width / 2; top: parent.top; topMargin: 52 }
+            width: 460
+            height: serverCol.implicitHeight + 32
+            radius: Theme.r(12)
+            color: Theme.dark ? Theme.c.surface : "white"
+            border.color: Theme.stroke
+            MouseArea { anchors.fill: parent }
+            ColumnLayout {
+                id: serverCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                spacing: 10
+                Text { text: I18n.tr("Connect to Server"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
+                Field {
+                    id: serverAddress
+                    Layout.fillWidth: true
+                    placeholder: "smb://nas.local/share"
+                    input.onAccepted: win.connectTo()
+                    Keys.onEscapePressed: { win.connecting = false; pane.forceActiveFocus() }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: !win.server.need
+                    wrapMode: Text.Wrap
+                    text: win.server.error ? win.server.error
+                        : I18n.tr("Windows and NAS shares (smb://), SSH (sftp://), FTP (ftp://) and WebDAV (davs://). The server appears under Locations until you eject it.")
+                    color: win.server.error ? Theme.red : Theme.textDim
+                    font { family: Theme.font; pixelSize: 11 }
+                }
+                // the server wants a name and password
+                ColumnLayout {
+                    visible: win.server.need === "password"
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: win.server.refused ? I18n.tr("The name or password wasn't accepted. Try again.") : (win.server.message ?? "")
+                        color: win.server.refused ? Theme.red : Theme.textDim
+                        font { family: Theme.font; pixelSize: 11 }
+                    }
+                    Field { id: serverUser; Layout.fillWidth: true; placeholder: I18n.tr("Name") }
+                    Field { id: serverDomain; Layout.fillWidth: true; visible: !!win.server.domain; placeholder: I18n.tr("Domain (Workgroup)") }
+                    Field {
+                        id: serverPassword
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholder: I18n.tr("Password")
+                        input.onAccepted: win.connectTo({ user: serverUser.text, domain: serverDomain.text, password: serverPassword.text })
+                    }
+                }
+                // the server asks a question (e.g. an SSH server this computer hasn't seen before)
+                ColumnLayout {
+                    visible: win.server.need === "question"
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: win.server.message ?? ""; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: win.server.choices ?? []
+                            delegate: Button {
+                                required property string modelData
+                                required property int index
+                                text: modelData
+                                onClicked: win.connectTo({ answer: index })
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Item { Layout.fillWidth: true }
+                    Button {
+                        visible: win.server.need === "password" && !!win.server.anonymous
+                        text: I18n.tr("Connect as Guest")
+                        onClicked: win.connectTo({ anonymous: true })
+                    }
+                    Button { text: I18n.tr("Cancel"); onClicked: { win.connecting = false; pane.forceActiveFocus() } }
+                    Button {
+                        text: win.mounting ? I18n.tr("Connecting…") : I18n.tr("Connect")
+                        primary: true
+                        enabled: !win.mounting && serverAddress.text.trim() !== ""
+                        onClicked: win.server.need === "password"
+                            ? win.connectTo({ user: serverUser.text, domain: serverDomain.text, password: serverPassword.text })
+                            : win.connectTo()
+                    }
                 }
             }
         }

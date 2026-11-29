@@ -39,15 +39,18 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: { try { appMenus = JSON.parse(text) } catch (e) { appMenus = [] } } }
     }
     function clickAppMenu(id) { Quickshell.execDetached(["apex-appmenu", "click", String(activePid), String(id)]) }
-    // Submenus are shown inline, indented under their title.
-    // ponytail: flattened submenus; real cascading menus if apps with deep menus need them.
-    function appMenuItems(menu, indent) {
+    // A submenu opens beside its title (Menu.qml); one inside that is shown inline, indented under its title.
+    function appMenuItems(menu, indent, deep) {
         const out = []
         for (const c of (menu.children ?? [])) {
             if (c.sep) { out.push({ sep: true }); continue }
+            if (c.children && !deep) {
+                out.push({ text: c.label, enabled: c.enabled !== false, sub: appMenuItems(c, "", true) })
+                continue
+            }
             if (c.children) {
                 out.push({ text: (indent ?? "") + c.label, enabled: false })
-                for (const i of appMenuItems(c, (indent ?? "") + "    ")) out.push(i)
+                for (const i of appMenuItems(c, (indent ?? "") + "    ", true)) out.push(i)
                 continue
             }
             const id = c.id
@@ -187,6 +190,9 @@ Singleton {
         return [
             { text: I18n.tr("Search"), hint: I18n.tr("⌘Space"), action: () => Hypr.sh(Theme.ipc + "spotlight toggle") },
             { text: I18n.tr("Keyboard Shortcuts"), action: () => Quickshell.execDetached(["apex-settings", "keyboard"]) },
+            { text: I18n.tr("Welcome Tour"), action: () => Quickshell.execDetached(["apex-welcome"]) },
+            { sep: true },
+            { text: I18n.tr("Report a Problem…"), action: () => Quickshell.execDetached(["apex-report"]) },
         ]
     }
 }
