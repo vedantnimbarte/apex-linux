@@ -91,7 +91,9 @@ const QT_KEYS = {
     0x010000b3: "XF86MonBrightnessDown", 0x01000113: "XF86AudioMicMute",
 }
 // Symbols to xkb names; shifted symbols to the key they're on (US layout).
-// ponytail: US positions only; on other layouts Hyprland-grabbed combos still come back exact (via apex.lua).
+// ponytail: US positions only for shifted symbols; on other layouts Hyprland-grabbed combos still come back
+// exact (via apex.lua). Letters of other scripts (Cyrillic, Greek…) aren't recordable; their keysyms aren't
+// their code points. Use the keycode (code:N) if that's needed.
 const SYMBOLS = {
     "`": "grave", "-": "minus", "=": "equal", "[": "bracketleft", "]": "bracketright", "\\": "backslash",
     ";": "semicolon", "'": "apostrophe", ",": "comma", ".": "period", "/": "slash",
@@ -99,12 +101,28 @@ const SYMBOLS = {
     ":": "semicolon", "\"": "apostrophe", "<": "comma", ">": "period", "?": "slash",
     "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
 }
+// Latin-1 keys (ö, ß, é, ñ, å, ç, §, °…: German, French, Spanish, Nordic, Italian, Portuguese layouts): their xkb
+// keysym is their code point, and these are the names, from 0xA1. Qt reports a letter as its capital, so
+// capitals are recorded by their small letter, which is what the key types.
+const LATIN1 = ("exclamdown cent sterling currency yen brokenbar section diaeresis copyright ordfeminine guillemotleft "
+    + "notsign hyphen registered macron degree plusminus twosuperior threesuperior acute mu paragraph periodcentered "
+    + "cedilla onesuperior masculine guillemotright onequarter onehalf threequarters questiondown Agrave Aacute "
+    + "Acircumflex Atilde Adiaeresis Aring AE Ccedilla Egrave Eacute Ecircumflex Ediaeresis Igrave Iacute Icircumflex "
+    + "Idiaeresis ETH Ntilde Ograve Oacute Ocircumflex Otilde Odiaeresis multiply Oslash Ugrave Uacute Ucircumflex "
+    + "Udiaeresis Yacute THORN ssharp agrave aacute acircumflex atilde adiaeresis aring ae ccedilla egrave eacute "
+    + "ecircumflex ediaeresis igrave iacute icircumflex idiaeresis eth ntilde ograve oacute ocircumflex otilde "
+    + "odiaeresis division oslash ugrave uacute ucircumflex udiaeresis yacute thorn ydiaeresis").split(" ")
+function latin1Name(code) {
+    if (code >= 0xc0 && code <= 0xde && code !== 0xd7) code += 0x20       // capital -> its small letter
+    return code >= 0xa1 && code <= 0xff ? LATIN1[code - 0xa1] : ""
+}
 // Qt key event -> combo, or "" for a modifier on its own (or a key with no name).
 function fromQt(key, modifiers) {
     let name = QT_KEYS[key] || ""
     if (!name && key >= 0x01000030 && key <= 0x01000047) name = "F" + (key - 0x01000030 + 1)
     else if (!name && ((key >= 0x41 && key <= 0x5a) || (key >= 0x30 && key <= 0x39))) name = String.fromCharCode(key)
     else if (!name && key > 0x20 && key < 0x7f) name = SYMBOLS[String.fromCharCode(key)] || ""
+    else if (!name) name = latin1Name(key)
     if (!name) return ""
     const mods = []
     if (modifiers & QT_META) mods.push("SUPER")
@@ -136,11 +154,15 @@ const KEY_CAPS = {
     xf86audioplay: "Play", xf86audiopause: "Pause", xf86audionext: "Next Track", xf86audioprev: "Previous Track",
     xf86audiostop: "Stop", xf86launcha: "Overview key", xf86launchb: "Apps key",
 }
+// A letter as a capital, unless that isn't one letter ("ß" would become "SS").
+function upper1(c) { const u = c.toUpperCase(); return u.length === 1 ? u : c }
 // One combo -> keycap labels in Mac order: "SUPER + SHIFT + 3" -> ["⇧", "⌘", "3"].
 function caps(combo) {
     const p = parts(combo)
     const k = p.key.toLowerCase()
+    const latin = LATIN1.indexOf(p.key)
     const label = KEY_CAPS[k] || (k.startsWith("xf86") ? p.key.slice(4).replace(/([a-z])([A-Z])/g, "$1 $2")
+                                  : latin >= 0 ? upper1(String.fromCharCode(0xa1 + latin))
                                   : p.key.length === 1 ? p.key.toUpperCase() : p.key)
     return MAC_ORDER.filter(m => p.mods.includes(m)).map(m => MOD_CAPS[m]).concat(label ? [label] : [])
 }
