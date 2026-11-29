@@ -120,6 +120,10 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
 fi
 
+# Apex's own files as a package (package.sh), so installed systems update them through apt.
+mkdir -p config/packages.chroot
+bash "$SRC/package.sh" config/packages.chroot
+
 lb config "${LB_ARGS[@]}"
 lb build 2>&1 | tee build.log
 iso=$(ls -t "$WORK"/*.iso | head -1)

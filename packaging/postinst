@@ -1,0 +1,46 @@
+#!/bin/sh
+# apex-desktop's postinst: runs when the ISO is built (in the image chroot) and after every Apex update.
+# Everything here is safe to run again.
+set -e
+[ "$1" = configure ] || exit 0
+version=$(cat /usr/share/apex/version)
+
+# Branding: Apex's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades).
+dpkg-divert --quiet --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+cat > /usr/lib/os-release <<EOF
+PRETTY_NAME="Apex $version"
+NAME="Apex"
+VERSION_ID="$version"
+VERSION="$version (trixie)"
+VERSION_CODENAME=trixie
+ID=apex
+ID_LIKE=debian
+HOME_URL="https://github.com/vedantnimbarte/apex-linux"
+BUG_REPORT_URL="https://github.com/vedantnimbarte/apex-linux/issues"
+EOF
+ln -sf ../usr/lib/os-release /etc/os-release
+
+# Files is the file manager: Nautilus stays installed only because Preview (gnome-sushi) depends on it, so its
+# launcher moves aside, and Files answers "Show in Folder" (org.freedesktop.FileManager1) instead.
+dpkg-divert --quiet --local --rename --divert /usr/share/apex/org.gnome.Nautilus.desktop.hidden \
+	--add /usr/share/applications/org.gnome.Nautilus.desktop
+dpkg-divert --quiet --local --rename --divert /usr/share/apex/org.freedesktop.FileManager1.service.nautilus \
+	--add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
+mkdir -p /usr/share/dbus-1/services
+cp /usr/share/apex/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
+
+# Apex's services: enabled on first install; one the user turned off stays off.
+for unit in apex-firstboot.service apex-power.service apex-update-check.timer apex-atomic-merge.service; do
+	if deb-systemd-helper --quiet was-enabled "$unit"; then
+		deb-systemd-helper enable "$unit" >/dev/null || true
+	else
+		deb-systemd-helper update-state "$unit" >/dev/null || true
+	fi
+done
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload || true
+	udevadm control --reload-rules 2>/dev/null || true
+fi
+
+# GTK defaults (etc/dconf/db/local.d).
+command -v dconf >/dev/null && dconf update || true

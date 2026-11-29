@@ -1,0 +1,93 @@
+#!/bin/bash
+# Build apex-desktop_VERSION_all.deb: Apex's own files from config/includes.chroot, so installed systems get
+# Apex updates through apt (the "apt" release on GitHub, see .github/workflows/apt.yml). build.sh puts the
+# same package in the ISO.
+#
+#   ./package.sh OUTDIR        # -> OUTDIR/apex-desktop_<version>_all.deb (needs dpkg-deb)
+#
+# Version: VERSION + the commit's UTC time, so every commit on main is newer than the one before.
+set -euo pipefail
+SRC=$(cd "$(dirname "$0")" && pwd)
+OUT=$(mkdir -p "${1:?usage: package.sh OUTDIR}" && cd "$1" && pwd)
+TREE=$SRC/config/includes.chroot
+
+stamp=$(TZ=UTC git -c safe.directory='*' -C "$SRC" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S 2>/dev/null ||
+	date -u +%Y%m%d%H%M%S)
+base=$(tr -d '[:space:]' < "$SRC/VERSION")
+version=$base+$stamp
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+pkg=$stage/pkg
+mkdir -p "$pkg/DEBIAN"
+
+# Everything except files other Debian packages own (they stay in the image only, via includes.chroot)
+# and the live session's own bits (postinstall removes them from installed systems).
+tar -C "$TREE" -c \
+	--exclude=__pycache__ \
+	--exclude=./etc/greetd/config.toml \
+	--exclude=./etc/default/earlyoom \
+	--exclude=./etc/dconf/profile/user \
+	--exclude=./etc/skel/.face \
+	--exclude=./usr/lib/live \
+	--exclude=./usr/bin/apex-install \
+	--exclude=./usr/bin/apex-live-session \
+	--exclude=./usr/share/applications/apex-install.desktop \
+	. | tar -C "$pkg" -x
+
+# Same modes and line endings as build.sh gives the image (a Windows checkout has 0777 and maybe CRLF).
+find "$pkg" -type d -exec chmod 755 {} +
+find "$pkg" -type f -exec chmod 644 {} +
+chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
+sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
+
+# The apps share their controls: /usr/share/apex/ui, linked into each app's folder.
+for app in settings store monitor disks files welcome; do ln -sfn ../ui "$pkg/usr/share/apex/$app/ui"; done
+echo "$base" > "$pkg/usr/share/apex/version"
+
+# Where updates come from (unsigned for now: HTTPS from GitHub only).
+mkdir -p "$pkg/etc/apt/sources.list.d" "$pkg/etc/apt/apt.conf.d"
+cat > "$pkg/etc/apt/sources.list.d/apex.sources" <<-'EOF'
+	Types: deb
+	URIs: https://github.com/vedantnimbarte/apex-linux/releases/download/apt/
+	Suites: ./
+	Trusted: yes
+EOF
+# Updates run unattended (Software Update, atomic updates): keep a config file the user changed rather than ask.
+cat > "$pkg/etc/apt/apt.conf.d/50apex-conffiles" <<-'EOF'
+	Dpkg::Options { "--force-confdef"; "--force-confold"; };
+EOF
+
+(cd "$pkg" && find etc -type f | sed 's#^#/#' | sort) > "$pkg/DEBIAN/conffiles"
+
+# Recommends, not Depends: removing an app (say Firefox) mustn't remove Apex, and apt installs a
+# Recommends that a newer apex-desktop adds, so new default apps reach installed systems.
+# The live system, firmware and per-architecture lines (#if blocks) stay image-only.
+recommends=$(awk '
+	/^#if/ { skip = 1; next } /^#endif/ { skip = 0; next } /^#/ || !NF { next }
+	!skip && $1 !~ /^(live-|firmware-|user-setup$)/ { print $1 }' "$SRC/config/package-lists/apex.list.chroot" |
+	paste -sd, | sed 's/,/, /g')
+
+size=$(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: apex-desktop
+Version: $version
+Architecture: all
+Maintainer: Apex <apex@localhost>
+Installed-Size: $size
+Recommends: $recommends
+Section: x11
+Priority: optional
+Homepage: https://github.com/vedantnimbarte/apex-linux
+Description: Apex desktop: shell, apps, settings and system configuration
+ Menu bar, Dock, Search, Overview, System Settings, App Store, Files and the rest of Apex.
+EOF
+
+install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
+sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
+# Apex's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
+echo "activate-noawait update-initramfs" > "$pkg/DEBIAN/triggers"
+
+deb=$OUT/apex-desktop_${version}_all.deb
+dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/dev/null
+echo "$deb"
