@@ -74,8 +74,8 @@ Page {
         p.running = true
     }
 
-    Caption { visible: !view.ready; text: "Connecting to Flathub…" }
-    Caption { visible: view.ready && !view.installedOnly && !view.search; text: "Search for an app with the field in the sidebar. Apps from Flathub run in a sandbox and install for you only — no password needed." }
+    Caption { visible: !view.ready; text: I18n.tr("Connecting to Flathub…") }
+    Caption { visible: view.ready && !view.installedOnly && !view.search; text: I18n.tr("Search for an app with the field in the sidebar. Apps from Flathub run in a sandbox and install for you only — no password needed.") }
     Caption { visible: view.status !== ""; text: view.status; color: Theme.red }
 
     Group {
@@ -89,7 +89,7 @@ Page {
                 icon: view.icons + modelData.id + ".png"
                 Button {
                     visible: view.installed[modelData.id] === true && !view.working[modelData.id]
-                    text: "Open"
+                    text: I18n.tr("Open")
                     onClicked: Quickshell.execDetached(["flatpak", "run", modelData.id])
                 }
                 Button {
@@ -102,5 +102,5 @@ Page {
             }
         }
     }
-    Caption { visible: view.ready && view.search && !view.installedOnly && view.results.length === 0 && !searchProc.running; text: "No apps found." }
+    Caption { visible: view.ready && view.search && !view.installedOnly && view.results.length === 0 && !searchProc.running; text: I18n.tr("No apps found.") }
 }

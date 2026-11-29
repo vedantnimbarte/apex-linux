@@ -26,7 +26,7 @@ Singleton {
     FloatingWindow {
         id: win
         visible: false
-        title: "About This Computer"
+        title: I18n.tr("About This Computer")
         implicitWidth: 340
         implicitHeight: col.implicitHeight + 48
         color: "#1f1f21"
@@ -46,7 +46,7 @@ Singleton {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 8
-                text: "Apex"
+                text: I18n.tr("Apex")
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 26; weight: Font.Bold }
             }

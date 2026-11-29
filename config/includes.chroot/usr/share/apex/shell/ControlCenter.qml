@@ -59,7 +59,7 @@ Popover {
                 Layout.fillWidth: true
                 visible: cc.wifiDev !== null
                 icon: Quickshell.iconPath("network-wireless-symbolic", true)
-                title: "Wi-Fi"
+                title: I18n.tr("Wi-Fi")
                 subtitle: !Networking.wifiEnabled ? "Off" : (cc.connected?.name ?? "Not Connected")
                 on: Networking.wifiEnabled
                 onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
@@ -69,7 +69,7 @@ Popover {
                 Layout.fillWidth: true
                 visible: cc.bt !== null
                 icon: Quickshell.iconPath("bluetooth-active-symbolic", true)
-                title: "Bluetooth"
+                title: I18n.tr("Bluetooth")
                 subtitle: !cc.bt?.enabled ? "Off" : (cc.btDevices.find(d => d.connected)?.name ?? "On")
                 on: cc.bt?.enabled ?? false
                 onToggled: cc.bt.enabled = !cc.bt.enabled
@@ -78,7 +78,7 @@ Popover {
             Tile {
                 Layout.fillWidth: true
                 icon: Quickshell.iconPath("notifications-disabled-symbolic", true)
-                title: "Do Not Disturb"
+                title: I18n.tr("Do Not Disturb")
                 subtitle: Notifs.dnd ? "On" : "Off"
                 on: Notifs.dnd
                 onToggled: Notifs.setDnd(!Notifs.dnd)
@@ -87,7 +87,7 @@ Popover {
             Tile {
                 Layout.fillWidth: true
                 icon: Quickshell.iconPath("night-light-symbolic", "weather-clear-night-symbolic")
-                title: "Night Light"
+                title: I18n.tr("Night Light")
                 subtitle: NightShift.active ? "On" : Theme.nightShift.enabled ? "Scheduled" : "Off"
                 on: Theme.nightShift.enabled === true
                 onToggled: NightShift.toggle()
@@ -96,7 +96,7 @@ Popover {
             Tile {
                 Layout.fillWidth: true
                 icon: Quickshell.iconPath("view-grid-symbolic", true)
-                title: "Tile Desktop"
+                title: I18n.tr("Tile Desktop")
                 subtitle: Menus.tiled ? "Tiling" : "Floating"
                 on: Menus.tiled
                 onToggled: Hypr.lua("apex.toggle_tiling()")
@@ -186,7 +186,7 @@ Popover {
                                 Text {
                                     visible: !psk.text
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Password"
+                                    text: I18n.tr("Password")
                                     color: Theme.textDim
                                     font: psk.font
                                 }
@@ -211,7 +211,7 @@ Popover {
                 Text {
                     visible: cc.btDevices.length === 0
                     Layout.margins: 8
-                    text: "No paired devices"
+                    text: I18n.tr("No paired devices")
                     color: Theme.textDim
                     font { family: Theme.font; pixelSize: 12 }
                 }
@@ -254,7 +254,7 @@ Popover {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            PushButton { Layout.fillWidth: true; text: "System Settings…"; onClicked: { cc.visible = false; Quickshell.execDetached(["apex-settings"]) } }
+            PushButton { Layout.fillWidth: true; text: I18n.tr("System Settings…"); onClicked: { cc.visible = false; Quickshell.execDetached(["apex-settings"]) } }
         }
 
         // Display brightness.
@@ -262,7 +262,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.brightness >= 0
             spacing: 4
-            Text { text: "Display"; color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
+            Text { text: I18n.tr("Display"); color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
             Slider {
                 Layout.fillWidth: true
                 value: cc.brightness
@@ -279,7 +279,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.sink !== null
             spacing: 4
-            Text { text: "Sound"; color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
+            Text { text: I18n.tr("Sound"); color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
             Slider {
                 Layout.fillWidth: true
                 value: cc.sink?.audio?.muted ? 0 : (cc.sink?.audio?.volume ?? 0)

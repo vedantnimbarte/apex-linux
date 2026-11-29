@@ -104,7 +104,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 3
                     SymIcon { Layout.alignment: Qt.AlignHCenter; implicitSize: 20; source: Quickshell.iconPath(cap.mic ? "audio-input-microphone-symbolic" : "microphone-disabled-symbolic", true); color: cap.mic ? Theme.onAccent : Theme.text }
-                    Text { Layout.alignment: Qt.AlignHCenter; text: "Microphone"; color: cap.mic ? Theme.onAccent : Theme.text; font { family: Theme.font; pixelSize: 11 } }
+                    Text { Layout.alignment: Qt.AlignHCenter; text: I18n.tr("Microphone"); color: cap.mic ? Theme.onAccent : Theme.text; font { family: Theme.font; pixelSize: 11 } }
                 }
                 MouseArea { id: micMouse; anchors.fill: parent; hoverEnabled: true; onClicked: cap.mic = !cap.mic }
             }

@@ -76,11 +76,11 @@ PanelWindow {
         if (app.entry) {
             items.push({ text: app.windows.length ? "New Window" : "Open", action: () => Apps.launch(app.entry) })
             const pinned = Apps.isPinned(app.key)
-            items.push({ text: "Keep in Dock", checked: pinned, action: () => Apps.setPinned(app.key, !pinned) })
+            items.push({ text: I18n.tr("Keep in Dock"), checked: pinned, action: () => Apps.setPinned(app.key, !pinned) })
         }
         if (app.windows.length) {
             items.push({ sep: true })
-            items.push({ text: "Quit", action: () => app.windows.forEach(t => Hypr.close(t)) })
+            items.push({ text: I18n.tr("Quit"), action: () => app.windows.forEach(t => Hypr.close(t)) })
         }
         menu.open(item, items)
     }
@@ -148,7 +148,7 @@ PanelWindow {
                 label: modelData.title
                 source: ""
                 onClicked: Hypr.focus(modelData)
-                onRightClicked: menu.open(mini, [{ text: "Close", action: () => Hypr.close(modelData) }])
+                onRightClicked: menu.open(mini, [{ text: I18n.tr("Close"), action: () => Hypr.close(modelData) }])
                 ScreencopyView {
                     anchors.fill: parent
                     captureSource: mini.modelData.wayland
@@ -167,7 +167,7 @@ PanelWindow {
             id: trash
             size: dock.iconSize(dock.count - 1)
             source: Quickshell.iconPath("user-trash", "user-trash-full")
-            label: "Trash"
+            label: I18n.tr("Trash")
             onClicked: Quickshell.execDetached(["apex-files", "trash:///"])
         }
     }

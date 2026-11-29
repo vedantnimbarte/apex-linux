@@ -119,7 +119,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             Btn {
                                 visible: root.step > 0 && (root.step < root.count - 1 || SetupState.error !== "")
-                                text: "Back"
+                                text: I18n.tr("Back")
                                 onClicked: { root.step--; SetupState.error = "" }
                             }
                             Item { Layout.fillWidth: true }

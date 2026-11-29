@@ -15,36 +15,36 @@ ShellRoot {
 
     readonly property string ipc: "qs ipc -p /usr/share/apex/shell call "
     readonly property var pages: [
-        { icon: "/usr/share/apex/branding/logo.svg", title: "Welcome to Apex",
-          text: "A quick tour of what's different here. It takes a minute, and every page has a button to try it out.",
+        { icon: "/usr/share/apex/branding/logo.svg", title: I18n.tr("Welcome to Apex"),
+          text: I18n.tr("A quick tour of what's different here. It takes a minute, and every page has a button to try it out."),
           keys: [] },
-        { icon: "system-search-symbolic", color: "#0a84ff", title: "Search finds everything",
-          text: "Apps, files in your home folder, settings and actions. It also does maths, installs apps from the catalog, "
+        { icon: "system-search-symbolic", color: "#0a84ff", title: I18n.tr("Search finds everything"),
+          text: I18n.tr("Apps, files in your home folder, settings and actions. It also does maths, installs apps from the catalog, ")
               + "searches the web and asks AI.",
           keys: [["⌘", "Space"]], try: "Open Search", run: () => root.sh(root.ipc + "spotlight toggle") },
-        { icon: "view-app-grid-symbolic", color: "#bf5af2", title: "See every window at once",
-          text: "Overview shows all your windows side by side. Drag one onto another desktop at the top, or add a desktop with +.",
+        { icon: "view-app-grid-symbolic", color: "#bf5af2", title: I18n.tr("See every window at once"),
+          text: I18n.tr("Overview shows all your windows side by side. Drag one onto another desktop at the top, or add a desktop with +."),
           keys: [["⌃", "↑"], ["F3"], ["Swipe up with three fingers"]], try: "Open Overview", run: () => root.sh(root.ipc + "mission toggle") },
-        { icon: "window-restore-symbolic", color: "#30d158", title: "Windows, your way",
-          text: "⌘Tab switches apps. Drag a window to a screen edge to fill half of it, or tile the whole desktop and let Apex arrange the windows.",
-          keys: [["⌘", "Tab"], ["⌃", "⌘", "T"], ["⌘", "M"]], hint: "Switch apps · Tile this desktop · Minimize" },
-        { icon: "open-menu-symbolic", color: "#ff9f0a", title: "The menu bar",
-          text: "File, Edit, View and Window menus for every app, and ⌘C, ⌘V, ⌘Z everywhere. On the right: Wi-Fi, Bluetooth, sound "
+        { icon: "window-restore-symbolic", color: "#30d158", title: I18n.tr("Windows, your way"),
+          text: I18n.tr("⌘Tab switches apps. Drag a window to a screen edge to fill half of it, or tile the whole desktop and let Apex arrange the windows."),
+          keys: [["⌘", "Tab"], ["⌃", "⌘", "T"], ["⌘", "M"]], hint: I18n.tr("Switch apps · Tile this desktop · Minimize") },
+        { icon: "open-menu-symbolic", color: "#ff9f0a", title: I18n.tr("The menu bar"),
+          text: I18n.tr("File, Edit, View and Window menus for every app, and ⌘C, ⌘V, ⌘Z everywhere. On the right: Wi-Fi, Bluetooth, sound ")
               + "and Quick Settings, with Do Not Disturb, Night Light, screen recording and energy mode.",
-          keys: [["⌘", "C"], ["⌘", "V"], ["⌘", "Q"]], hint: "Copy · Paste · Quit" },
-        { icon: "preferences-desktop-theme-symbolic", color: "#ff375f", title: "Make it yours",
-          text: "Eight themes colour the whole desktop, the terminal, GTK apps and your editors, and bring their own wallpapers. "
+          keys: [["⌘", "C"], ["⌘", "V"], ["⌘", "Q"]], hint: I18n.tr("Copy · Paste · Quit") },
+        { icon: "preferences-desktop-theme-symbolic", color: "#ff375f", title: I18n.tr("Make it yours"),
+          text: I18n.tr("Eight themes colour the whole desktop, the terminal, GTK apps and your editors, and bring their own wallpapers. ")
               + "Auto switches between light and dark with the time of day.",
           keys: [["⌃", "⇧", "⌘", "Space"]], try: "Choose a Theme", run: () => root.run(["apex-settings", "appearance"]) },
-        { icon: "system-file-manager-symbolic", color: "#64d2ff", title: "Files",
-          text: "Your folders, disks and the Trash. Press Space to preview a file, drag files to copy or move them, "
+        { icon: "system-file-manager-symbolic", color: "#64d2ff", title: I18n.tr("Files"),
+          text: I18n.tr("Your folders, disks and the Trash. Press Space to preview a file, drag files to copy or move them, ")
               + "and right-click for Compress, Open With and more.",
           keys: [["⌘", "⌥", "Space"]], try: "Open Files", run: () => root.run(["apex-files"]) },
-        { icon: "system-software-install-symbolic", color: "#5e5ce6", title: "Get more apps",
-          text: "The App Store installs apps with one click: browsers, editors, games, developer tools. Updates arrive in the background.",
+        { icon: "system-software-install-symbolic", color: "#5e5ce6", title: I18n.tr("Get more apps"),
+          text: I18n.tr("The App Store installs apps with one click: browsers, editors, games, developer tools. Updates arrive in the background."),
           keys: [], try: "Open the App Store", run: () => root.run(["apex-store"]) },
-        { icon: "input-keyboard-symbolic", color: "#8e8e93", title: "You're all set",
-          text: "Every shortcut is listed in System Settings › Keyboard, where you can change them too. "
+        { icon: "input-keyboard-symbolic", color: "#8e8e93", title: I18n.tr("You're all set"),
+          text: I18n.tr("Every shortcut is listed in System Settings › Keyboard, where you can change them too. ")
               + "Open this tour again from Apps or Search: search for “Welcome”.",
           keys: [], try: "See All Shortcuts", run: () => root.run(["apex-settings", "keyboard"]) },
     ]
@@ -64,7 +64,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         visible: true
-        title: "Welcome to Apex"
+        title: I18n.tr("Welcome to Apex")
         implicitWidth: 720
         implicitHeight: 500
         minimumSize: Qt.size(620, 460)
@@ -202,7 +202,7 @@ ShellRoot {
             // ---- page dots and buttons
             RowLayout {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 20 }
-                Button { text: "Back"; opacity: root.page > 0 ? 1 : 0; enabled: root.page > 0; onClicked: root.prev() }   // keeps its space: the dots stay put
+                Button { text: I18n.tr("Back"); opacity: root.page > 0 ? 1 : 0; enabled: root.page > 0; onClicked: root.prev() }   // keeps its space: the dots stay put
                 Item { Layout.fillWidth: true }
                 Row {
                     spacing: 7

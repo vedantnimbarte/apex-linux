@@ -6,7 +6,7 @@ import "ui"
 
 Page {
     id: page
-    title: "Bluetooth"
+    title: I18n.tr("Bluetooth")
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var devices: (adapter?.devices.values ?? []).filter(d => d.name)
@@ -17,12 +17,12 @@ Page {
     Component.onCompleted: if (adapter?.enabled) adapter.discovering = true
     Component.onDestruction: if (adapter) adapter.discovering = false
 
-    Caption { visible: page.adapter === null; text: "No Bluetooth hardware found." }
+    Caption { visible: page.adapter === null; text: I18n.tr("No Bluetooth hardware found.") }
 
     Group {
         visible: page.adapter !== null
         SRow {
-            label: "Bluetooth"
+            label: I18n.tr("Bluetooth")
             icon: "bluetooth-active-symbolic"
             detail: page.adapter?.enabled ? "This computer is visible as “" + (page.adapter?.name ?? "") + "” while this page is open." : "Off"
             Toggle {
@@ -32,7 +32,7 @@ Page {
         }
     }
 
-    Header { visible: page.mine.length > 0; text: "My Devices" }
+    Header { visible: page.mine.length > 0; text: I18n.tr("My Devices") }
     Group {
         visible: page.mine.length > 0
         Repeater {
@@ -42,13 +42,13 @@ Page {
                 label: modelData.name
                 icon: (modelData.icon || "bluetooth") + "-symbolic"
                 detail: (modelData.connected ? "Connected" : "Not connected") + (modelData.batteryAvailable ? " · Battery " + Math.round(modelData.battery * 100) + "%" : "")
-                Button { text: "Forget"; destructive: true; onClicked: modelData.forget() }
+                Button { text: I18n.tr("Forget"); destructive: true; onClicked: modelData.forget() }
                 Button { text: modelData.connected ? "Disconnect" : "Connect"; onClicked: modelData.connected ? modelData.disconnect() : modelData.connect() }
             }
         }
     }
 
-    Header { visible: page.adapter?.enabled ?? false; text: "Nearby Devices" }
+    Header { visible: page.adapter?.enabled ?? false; text: I18n.tr("Nearby Devices") }
     Group {
         visible: page.adapter?.enabled ?? false
         Repeater {
@@ -69,6 +69,6 @@ Page {
                 }
             }
         }
-        SRow { visible: page.nearby.length === 0; label: "Searching…" }
+        SRow { visible: page.nearby.length === 0; label: I18n.tr("Searching…") }
     }
 }

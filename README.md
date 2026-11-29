@@ -172,6 +172,15 @@ runs them on every push (`.github/workflows/tests.yml`); every push to `main` pu
 boots the amd64 one in QEMU as a smoke test (`tests/smoke-vm.sh`) and publishes a release with SHA256SUMS
 (`.github/workflows/iso.yml`).
 
+## Translating Apex
+
+Every text in the shell and Apex's apps goes through `I18n.tr("…")` (`usr/share/apex/ui/I18n.qml`), which reads
+`/usr/share/apex/i18n/<lang>.json` for the user's language (`pt_BR.json`, then `pt.json`) and falls back to
+English. To add a language, copy `config/includes.chroot/usr/share/apex/i18n/template.json` to `LANG.json` and
+fill in the values (an empty one stays English). After changing texts, run `python3 tools/i18n.py template`
+(CI checks it's current); `python3 tools/i18n.py check LANG` lists what a translation is missing. The
+installer switches language as soon as you pick one.
+
 ## Test in a VM (Windows)
 
 ```powershell

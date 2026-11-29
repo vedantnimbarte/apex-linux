@@ -5,8 +5,8 @@ import Quickshell.Io
 // Setup Assistant: time zone.
 ColumnLayout {
     id: page
-    readonly property string title: "Time Zone"
-    readonly property string subtitle: "Choose the city closest to you."
+    readonly property string title: I18n.tr("Time Zone")
+    readonly property string subtitle: I18n.tr("Choose the city closest to you.")
     readonly property bool ready: SetupState.timezone !== ""
 
     property var zones: []
@@ -22,7 +22,7 @@ ColumnLayout {
 
     Field {
         Layout.fillWidth: true
-        placeholder: "Search for a city or region"
+        placeholder: I18n.tr("Search for a city or region")
         onTextChanged: page.filter = text.toLowerCase().replace(/ /g, "_")
     }
 

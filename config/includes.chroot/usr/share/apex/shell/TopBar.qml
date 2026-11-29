@@ -113,7 +113,7 @@ PanelWindow {
         BarButton {
             visible: Recorder.active
             icon: Quickshell.iconPath("media-playback-stop-symbolic", true)
-            text: "Recording"
+            text: I18n.tr("Recording")
             onClicked: Recorder.stop()
         }
 

@@ -6,7 +6,7 @@ import "ui"
 
 Page {
     id: page
-    title: "Software Update"
+    title: I18n.tr("Software Update")
 
     property var pending: []       // upgradable packages
     property var atomic: ({})      // apex-atomic status --json
@@ -33,7 +33,7 @@ Page {
                     page.pending.length ? page.pending.slice(0, 12).join(", ") + (page.pending.length > 12 ? "…" : "") : "Checked daily."
             Button {
                 visible: page.atomic.staged ?? false
-                text: "Restart Now"
+                text: I18n.tr("Restart Now")
                 primary: true
                 onClicked: Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "session", "restart"])
             }
@@ -46,11 +46,11 @@ Page {
         }
     }
 
-    Header { text: "How updates are installed" }
+    Header { text: I18n.tr("How updates are installed") }
     Group {
         SRow {
-            label: "Atomic updates"
-            detail: "Updates are prepared in a copy of the system and switched in at the next restart, all at once. If something goes wrong, the previous system is one click away. Off: updates install directly (with a snapshot first)."
+            label: I18n.tr("Atomic updates")
+            detail: I18n.tr("Updates are prepared in a copy of the system and switched in at the next restart, all at once. If something goes wrong, the previous system is one click away. Off: updates install directly (with a snapshot first).")
             Toggle {
                 checked: page.atomic.enabled ?? false
                 onToggled: on => Quickshell.execDetached(["pkexec", "/usr/bin/apex-atomic", on ? "enable" : "disable"])
@@ -58,8 +58,8 @@ Page {
         }
         SRow {
             visible: page.atomic.enabled ?? false
-            label: "Read-only system"
-            detail: "Apps and system files can't be changed while Apex runs — not by mistake, and not by malware. Installs are prepared like updates and need a restart."
+            label: I18n.tr("Read-only system")
+            detail: I18n.tr("Apps and system files can't be changed while Apex runs — not by mistake, and not by malware. Installs are prepared like updates and need a restart.")
             Toggle {
                 checked: page.atomic.readonly ?? false
                 onToggled: on => Quickshell.execDetached(["pkexec", "/usr/bin/apex-atomic", "enable", on ? "--readonly" : "--writable"])
@@ -67,15 +67,15 @@ Page {
         }
         SRow {
             visible: page.atomic.previous ?? false
-            label: "Previous system"
-            detail: "The system as it was before the last atomic update."
-            Button { text: "Go Back…"; onClicked: Quickshell.execDetached(["apex-terminal", "--title", "Go Back", "--hold", "--", "pkexec", "/usr/bin/apex-atomic", "rollback"]) }
+            label: I18n.tr("Previous system")
+            detail: I18n.tr("The system as it was before the last atomic update.")
+            Button { text: I18n.tr("Go Back…"); onClicked: Quickshell.execDetached(["apex-terminal", "--title", "Go Back", "--hold", "--", "pkexec", "/usr/bin/apex-atomic", "rollback"]) }
         }
         SRow {
             visible: (page.atomic.old ?? 0) > 0
-            label: "Free up space: delete older systems"
+            label: I18n.tr("Free up space: delete older systems")
             detail: page.atomic.old + (page.atomic.old === 1 ? " older system is" : " older systems are") + " kept from going back or restoring snapshots. The previous system stays."
-            Button { text: "Delete"; destructive: true; onClicked: Quickshell.execDetached(["pkexec", "/usr/bin/apex-atomic", "cleanup"]) }
+            Button { text: I18n.tr("Delete"); destructive: true; onClicked: Quickshell.execDetached(["pkexec", "/usr/bin/apex-atomic", "cleanup"]) }
         }
     }
 }
