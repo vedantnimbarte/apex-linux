@@ -50,18 +50,7 @@ done
 grep -q apex/bashrc.sh /etc/bash.bashrc || echo '[ -r /usr/share/apex/bashrc.sh ] && . /usr/share/apex/bashrc.sh' >> /etc/bash.bashrc
 
 # --- System Settings, App Store, backups, updates, printing --------------------
-# Some apps show their project's name ("Ptyxis", "mpv Media Player"); Apex shows what they are, as on a Mac,
-# in the menu bar, Dock, Launchpad and Spotlight. Debian's launcher is moved aside (dpkg-divert, so upgrades
-# write there) and copied back with only the app's name changed: the names in [Desktop Entry] become one
-# Name=NEW; its actions ("New Window") keep theirs.
-# ponytail: the copy is made at image build; a newer package keeps this copy until the next Apex image.
-rename_app() {
-	dpkg-divert --local --rename --divert "/usr/share/apex/$1.desktop.orig" --add "/usr/share/applications/$1.desktop"
-	awk -v name="$2" '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=" name; next } { print }' \
-		"/usr/share/apex/$1.desktop.orig" > "/usr/share/applications/$1.desktop"
-}
-rename_app org.gnome.Ptyxis Terminal
-rename_app mpv "Video Player"
+# Apps get Apex's names (Ptyxis -> Terminal…) from the apex-desktop package (packaging/postinst).
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
 systemctl enable cups.service avahi-daemon.service
