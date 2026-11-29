@@ -41,8 +41,13 @@ jobs:
             esac
           done
           bash -n build.sh || fail=1
+          bash -n package.sh || fail=1
+          sh -n packaging/postinst || fail=1
           for f in tests/*.sh; do [ -f "$f" ] && { bash -n "$f" || fail=1; }; done
           exit $fail
+
+      - name: apex-desktop package builds
+        run: bash package.sh dist && dpkg-deb -I dist/*.deb | grep -E 'Package|Version'
 
       # Error severity only (real bugs, not style). Not blocking until the existing scripts are known clean.
       - name: shellcheck (errors)
