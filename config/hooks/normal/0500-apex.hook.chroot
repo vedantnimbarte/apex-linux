@@ -78,13 +78,18 @@ dpkg-divert --local --rename --divert /usr/share/apex/org.gnome.Nautilus.desktop
 # provides it instead (apex-files dbus), with Nautilus's service file moved aside the same way.
 dpkg-divert --local --rename --divert /usr/share/apex/org.freedesktop.FileManager1.service.nautilus --add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
 cp /usr/share/apex/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
-# Ptyxis is called "Terminal" here (menu bar, Dock, Launchpad, Spotlight), as on a Mac. Debian's launcher is
-# moved aside (dpkg-divert, so upgrades write there) and copied back with only the app's name changed: the
-# "Ptyxis" names in [Desktop Entry] become one Name=Terminal; its actions ("New Window") keep theirs.
-# ponytail: the copy is made at image build; a newer Ptyxis keeps this copy until the next Apex image.
-dpkg-divert --local --rename --divert /usr/share/apex/org.gnome.Ptyxis.desktop.orig --add /usr/share/applications/org.gnome.Ptyxis.desktop
-awk '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=Terminal"; next } { print }' \
-	/usr/share/apex/org.gnome.Ptyxis.desktop.orig > /usr/share/applications/org.gnome.Ptyxis.desktop
+# Some apps show their project's name ("Ptyxis", "mpv Media Player"); Apex shows what they are, as on a Mac,
+# in the menu bar, Dock, Launchpad and Spotlight. Debian's launcher is moved aside (dpkg-divert, so upgrades
+# write there) and copied back with only the app's name changed: the names in [Desktop Entry] become one
+# Name=NEW; its actions ("New Window") keep theirs.
+# ponytail: the copy is made at image build; a newer package keeps this copy until the next Apex image.
+rename_app() {
+	dpkg-divert --local --rename --divert "/usr/share/apex/$1.desktop.orig" --add "/usr/share/applications/$1.desktop"
+	awk -v name="$2" '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=" name; next } { print }' \
+		"/usr/share/apex/$1.desktop.orig" > "/usr/share/applications/$1.desktop"
+}
+rename_app org.gnome.Ptyxis Terminal
+rename_app mpv "Video Player"
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
 systemctl enable apex-update-check.timer apex-atomic-merge.service cups.service avahi-daemon.service
