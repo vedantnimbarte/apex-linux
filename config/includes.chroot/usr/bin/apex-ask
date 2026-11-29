@@ -2,7 +2,7 @@
 """apex-ask: answer with Claude (API key in the login keyring) or a local Ollama model.
 
   apex-ask "question"            print the answer (terminal use)
-  echo JSON | apex-ask --json     what Spotlight uses. Input:
+  echo JSON | apex-ask --json     what Search uses. Input:
       {"prompt": "...", "context": "selected text", "image": "/path/to.png", "task": "explain"}
     Output, one JSON object per line: {"source": "..."}, then {"t": "text"}..., then {"done": true} or {"error": "..."}
   apex-ask --status              {"backend": "claude|ollama|none", "key": bool, "ollama": bool, "models": [...], "loaded": [...]}
@@ -28,7 +28,7 @@ ANTHROPIC = "https://api.anthropic.com/v1/messages"
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1", "claude-sonnet-5-5"}
 MAX_IMAGE = 5 * 1024 * 1024
 
-SYSTEM = ("You are the assistant built into Apex, a Mac-like Linux desktop. Answer directly and briefly. "
+SYSTEM = ("You are the assistant built into Apex, a Linux desktop. Answer directly and briefly. "
           "Use Markdown only where it helps (lists, code blocks). The user may attach selected text or a screenshot.")
 TASKS = {
     "explain": "Explain the attached text clearly and briefly.",
@@ -40,8 +40,8 @@ TASKS = {
     "ocr": "Copy out all the text in this screenshot exactly. Reply with only the text.",
     "debug": "This screenshot shows an error or a problem. Say what it means and how to fix it.",
 }
-SETUP_HINT = ("No AI is set up yet. Add an Anthropic API key (Spotlight → “API Keys”), "
-              "or install local AI (Spotlight → “Install Ollama”).")
+SETUP_HINT = ("No AI is set up yet. Add an Anthropic API key (Search → “API Keys”), "
+              "or install local AI (Search → “Install Ollama”).")
 
 
 def settings():

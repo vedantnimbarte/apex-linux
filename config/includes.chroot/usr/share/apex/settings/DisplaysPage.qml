@@ -252,10 +252,10 @@ Page {
     }
 
     // ---------------------------------------------------------------- Night Shift
-    Header { text: "Night Shift" }
+    Header { text: "Night Light" }
     Group {
         SRow {
-            label: "Night Shift"
+            label: "Night Light"
             detail: "Warmer colours in the evening, easier on the eyes."
             Toggle { checked: Theme.prefs.nightShift?.enabled ?? false; onToggled: on => Theme.setIn("nightShift", "enabled", on) }
         }
@@ -281,5 +281,5 @@ Page {
             Text { anchors.verticalCenter: parent.verticalCenter; text: "Cooler"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
     }
-    Caption { text: "Type a time and press Return. Night Shift also has a switch in Control Center." }
+    Caption { text: "Type a time and press Return. Night Light also has a switch in Quick Settings." }
 }

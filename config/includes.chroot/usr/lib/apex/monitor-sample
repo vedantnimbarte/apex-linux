@@ -110,7 +110,7 @@ def proc_name(comm, cmdline):
 
 
 def proc_cpu(dticks, dtotal, cores):
-    """CPU % of one process (100 = one whole core, as on macOS) from its ticks and the machine's."""
+    """CPU % of one process (100 = one whole core) from its ticks and the machine's."""
     return round(100 * dticks * cores / dtotal, 1) if dtotal > 0 else 0.0
 
 

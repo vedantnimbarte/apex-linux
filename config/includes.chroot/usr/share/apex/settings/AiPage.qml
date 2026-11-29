@@ -107,7 +107,7 @@ Page {
     Group {
         SRow {
             label: "Find documents by what they're about"
-            detail: page.hasIndex ? page.index : "Spotlight also finds files in Documents, Desktop and Downloads by meaning (“tax receipts from March”). Indexed on this computer with a local model; nothing is uploaded."
+            detail: page.hasIndex ? page.index : "Search also finds files in Documents, Desktop and Downloads by meaning (“tax receipts from March”). Indexed on this computer with a local model; nothing is uploaded."
             Button {
                 visible: !page.hasIndex
                 text: "Turn On"

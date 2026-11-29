@@ -325,7 +325,7 @@ FloatingWindow {
             "-",
             { text: "Get Info", key: "Ctrl+I", run: () => showInfo(one ?? s[0]) },
             { text: "Rename…", key: "F2", visible: !!one && writable, run: startRename },
-            { text: "Quick Look", key: "Space", visible: !!one, run: quickLook },
+            { text: "Preview", key: "Space", visible: !!one, run: quickLook },
             { text: one ? "Compress “" + one.name + "”" : "Compress " + s.length + " Items", visible: writable, run: compress },
             { text: "Extract Here", visible: !!one && isArchive(one) && writable, run: () => extract(one) },
             "-",

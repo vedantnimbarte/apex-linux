@@ -65,7 +65,7 @@ Flickable {
             Layout.fillWidth: true
             icon: "starred"
             title: "Local AI"
-            detail: "Ollama with Gemma 3 (about 4 GB). Spotlight can answer without the internet."
+            detail: "Ollama with Gemma 3 (about 4 GB). Search can answer without the internet."
             selected: SetupState.apps.includes("ollama")
             note: selected ? "✓ Selected" : ""
             onClicked: SetupState.toggleApp("ollama")
@@ -82,7 +82,7 @@ Flickable {
 
         Text {
             Layout.topMargin: 8
-            text: "API keys (optional; stored in your keychain, change them later with “API Keys” in Spotlight)"
+            text: "API keys (optional; stored in your keychain, change them later with “API Keys” in Search)"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Style.dim
@@ -90,7 +90,7 @@ Flickable {
         }
         Field {
             Layout.fillWidth: true
-            placeholder: "Anthropic API key (Claude: Spotlight Ask, Claude Code)"
+            placeholder: "Anthropic API key (Claude: Ask in Search, Claude Code)"
             password: true
             onTextChanged: SetupState.keys = Object.assign({}, SetupState.keys, { ANTHROPIC_API_KEY: text })
         }

@@ -278,7 +278,7 @@ for line in sys.stdin:
 }
 
 keys() {
-	echo "API keys are saved in your login keyring (like the macOS Keychain) and given to agents and Spotlight."
+	echo "API keys are saved in your login keyring and given to agents and Search."
 	echo "Press Enter to keep a key, or type - to remove it."
 	local kv var label have k
 	for kv in "${KEYS[@]}"; do

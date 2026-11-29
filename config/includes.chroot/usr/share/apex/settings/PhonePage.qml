@@ -76,7 +76,7 @@ Page {
         SRow {
             label: "LocalSend"
             icon: "network-transmit-receive-symbolic"
-            detail: "Send files to and from phones and computers on the same network, like AirDrop. Free apps for iPhone, Android, Mac and Windows."
+            detail: "Send files to and from phones and computers on the same network. Free apps for iPhone, Android, Mac and Windows."
             Button {
                 text: page.hasLocalSend ? "Open" : "Install"
                 primary: !page.hasLocalSend

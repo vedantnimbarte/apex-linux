@@ -149,7 +149,7 @@ Singleton {
                 { text: "New Desktop", action: () => Hypr.newDesktop() },
                 { text: "Remove This Desktop", enabled: Hypr.desktops.length > 1, action: () => Hypr.removeDesktop() },
                 { sep: true },
-                { text: "Mission Control", hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "mission", "toggle"]) },
+                { text: "Overview", hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/apex/shell", "call", "mission", "toggle"]) },
             ])
     }
 
@@ -174,7 +174,7 @@ Singleton {
             { text: "Right Two Thirds", hint: "⌥⌘T", enabled: hasApp, action: () => Hypr.lua('apex.snap("r23")') },
             { sep: true },
             { text: "Tile This Desktop", hint: "⌃⌘T", checked: tiled, action: () => Hypr.lua("apex.toggle_tiling()") },
-            { text: "Mission Control", hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
+            { text: "Overview", hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
             { sep: true },
         ]
         for (const ws of Hyprland.workspaces.values.filter(w => w.id > 0 && w.id !== Hyprland.focusedWorkspace?.id))

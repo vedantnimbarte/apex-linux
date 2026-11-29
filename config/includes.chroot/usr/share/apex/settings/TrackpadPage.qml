@@ -31,7 +31,7 @@ Page {
     Header { text: "Gestures" }
     Group {
         SRow { label: "Switch desktops"; detail: "Swipe left or right with three fingers." }
-        SRow { label: "Mission Control"; detail: "Swipe up with three fingers." }
+        SRow { label: "Overview"; detail: "Swipe up with three fingers." }
         SRow { label: "Secondary click"; detail: "Click or tap with two fingers." }
     }
 }

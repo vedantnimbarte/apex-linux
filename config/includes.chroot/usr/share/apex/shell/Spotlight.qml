@@ -56,7 +56,7 @@ PanelWindow {
         { title: "Restart", icon: "system-reboot", run: () => Session.ask("restart") },
         { title: "Shut Down", icon: "system-shutdown", run: () => Session.ask("shutdown") },
         { title: "Log Out", icon: "system-log-out", run: () => Session.ask("logout") },
-        { title: "Mission Control", icon: "preferences-system-windows", run: () => mission() },
+        { title: "Overview", icon: "preferences-system-windows", run: () => mission() },
         { title: "Tile This Desktop", icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
         { title: "Next Wallpaper", icon: "preferences-desktop-wallpaper", run: () => Quickshell.execDetached(["apex-theme", "wallpaper", "next"]) },
         { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["apex-terminal", "--title", "Software Update", "--", "apex-update"]) },
@@ -76,11 +76,11 @@ PanelWindow {
     readonly property var settingsPages: [
         ["wifi", "Wi-Fi", "network internet wireless", "network-wireless"], ["bluetooth", "Bluetooth", "headphones mouse pair", "bluetooth"],
         ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "theme themes dark light mode wallpaper background colors", "preferences-desktop-theme"],
-        ["desktop", "Desktop & Dock", "hot corners windows tiling", "user-desktop"], ["displays", "Displays", "monitor resolution scale night shift", "video-display"],
+        ["desktop", "Desktop & Dock", "hot corners windows tiling", "user-desktop"], ["displays", "Displays", "monitor resolution scale night light shift", "video-display"],
         ["sound", "Sound", "volume speakers microphone output input", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
         ["keyboard", "Keyboard", "shortcuts layout repeat command key", "input-keyboard"], ["trackpad", "Trackpad & Mouse", "scroll tap pointer speed", "input-touchpad"],
         ["password", "Fingerprint & Password", "touch id login", "dialog-password"], ["printers", "Printers & Scanners", "print scan", "printer"],
-        ["ai", "AI Settings", "claude ollama agents model api keys dictation", "starred"], ["backup", "Time Machine", "backup restore external disk", "document-open-recent"],
+        ["ai", "AI Settings", "claude ollama agents model api keys dictation", "starred"], ["backup", "Backups", "backup restore external disk time machine", "document-open-recent"],
         ["snapshots", "Snapshots", "restore rollback system", "drive-harddisk"], ["update", "Software Update", "upgrade atomic", "system-software-update"],
         ["network", "Network", "vpn wireguard openvpn proxy ethernet wired", "network-vpn"], ["accessibility", "Accessibility", "zoom magnifier screen reader orca contrast larger text reduce motion cursor size", "preferences-desktop-accessibility"],
         ["battery", "Battery", "charge limit energy power saving health", "battery"], ["notifications", "Notifications", "banners alerts sounds apps", "preferences-desktop-notification"],
@@ -371,7 +371,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: spot.mode === "ask" ? (spot.context || spot.image ? "Ask about this, or pick an action" : "Ask anything")
                         : spot.mode === "clipboard" ? (spot.clips.length ? "Search earlier copies" : "Nothing copied yet")
-                        : spot.mode === "emoji" ? "Search emoji" : "Spotlight Search"
+                        : spot.mode === "emoji" ? "Search emoji" : "Search"
                     color: Theme.textDim
                     font: input.font
                 }

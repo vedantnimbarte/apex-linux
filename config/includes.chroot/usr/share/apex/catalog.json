@@ -6,7 +6,7 @@
   {"id": "zed", "name": "Zed", "detail": "Fast code editor with built-in AI (from Flathub)", "icon": "dev.zed.Zed", "category": "Apps"},
   {"id": "spotify", "name": "Spotify", "detail": "Music (from Flathub)", "icon": "spotify", "category": "Apps"},
   {"id": "phone", "name": "Phone Link (KDE Connect)", "detail": "Phone notifications, shared clipboard, files, ring your phone", "icon": "kdeconnect", "category": "Apps"},
-  {"id": "localsend", "name": "LocalSend", "detail": "Share files with nearby phones and computers, like AirDrop (from Flathub)", "icon": "org.localsend.localsend_app", "category": "Apps"},
+  {"id": "localsend", "name": "LocalSend", "detail": "Share files with nearby phones and computers (from Flathub)", "icon": "org.localsend.localsend_app", "category": "Apps"},
 
   {"id": "dev-tools", "name": "Build Tools", "detail": "Compilers, make, pkg-config and common headers", "icon": "applications-development", "category": "Development"},
   {"id": "mise", "name": "mise", "detail": "Versions of Node, Ruby, Go, Java… per project (mise use -g node)", "icon": "utilities-terminal", "category": "Development"},
@@ -26,7 +26,7 @@
   {"id": "ollama", "name": "Ollama + Gemma 3", "detail": "Run AI models on this computer (about 4 GB download)", "icon": "ollama", "category": "AI"},
   {"id": "lmstudio", "name": "LM Studio", "detail": "Desktop app to download and chat with local models", "icon": "lm-studio", "category": "AI"},
   {"id": "dictation", "name": "Dictation", "detail": "Speech to text on this computer with Whisper (about 300 MB)", "icon": "audio-input-microphone", "category": "AI"},
-  {"id": "semantic-search", "name": "Search by Meaning", "detail": "Spotlight finds documents by what they're about, indexed on this computer", "icon": "system-search", "category": "AI"},
+  {"id": "semantic-search", "name": "Search by Meaning", "detail": "Search finds documents by what they're about, indexed on this computer", "icon": "system-search", "category": "AI"},
 
   {"id": "cuda", "name": "CUDA Toolkit", "detail": "NVIDIA compiler and libraries for building GPU code (large)", "icon": "nvidia", "category": "GPU"},
   {"id": "nvidia-container", "name": "GPU in Docker (NVIDIA)", "detail": "Lets containers use the NVIDIA GPU (docker run --gpus all)", "icon": "nvidia", "category": "GPU"},

@@ -36,7 +36,7 @@ Page {
         }
         SRow {
             label: "⌘ Command key"
-            detail: "Alt sits next to the space bar, where ⌘ is on a Mac keyboard."
+            detail: "Alt sits right next to the space bar, so ⌘ shortcuts are under your thumb."
             Segmented {
                 options: [["super", "Windows key"], ["alt", "Alt key"]]
                 value: Theme.prefs.cmdKey

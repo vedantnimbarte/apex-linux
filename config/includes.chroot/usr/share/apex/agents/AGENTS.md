@@ -1,6 +1,6 @@
 # This computer runs Apex
 
-Apex is a Mac-style desktop on Debian 13 "trixie" (+ backports): the Hyprland 0.55 compositor with a Lua
+Apex is a desktop on Debian 13 "trixie" (+ backports): the Hyprland 0.55 compositor with a Lua
 config, a Quickshell (QML) shell, greetd login, Btrfs with snapper snapshots. Use this when the user asks
 you to change how their computer looks or behaves. Prefer the user's own config files below over system
 files; never edit files under /usr/share/apex (they're replaced on update).
@@ -9,7 +9,7 @@ files; never edit files under /usr/share/apex (they're replaced on update).
 
 | What | File | Notes |
 |---|---|---|
-| Theme, wallpaper, displays, input, Night Shift, Focus, hot corners, AI | `~/.config/apex/settings.json` | JSON. Change it with `apex-settings set KEY VALUE` (keeps other keys, applies live, reloads Hyprland when needed). Keys below. |
+| Theme, wallpaper, displays, input, Night Light, Focus, hot corners, AI | `~/.config/apex/settings.json` | JSON. Change it with `apex-settings set KEY VALUE` (keeps other keys, applies live, reloads Hyprland when needed). Keys below. |
 | Hyprland side of the same settings | `~/.config/apex/settings.lua` | Generated from settings.json by apex-settings; don't edit. |
 | Hyprland overrides (monitors, keybindings, window rules) | `~/.config/hypr/hyprland.lua` | Lua, runs after Apex's defaults (`/usr/share/apex/hypr/apex.lua`). Uses the `hl.*` API. |
 | Dock apps | `~/.config/apex/dock.json` | `{"pinned": ["firefox-esr.desktop", …]}` |
@@ -26,7 +26,7 @@ files; never edit files under /usr/share/apex (they're replaced on update).
 - `hotCorners`: `{"tl"|"tr"|"bl"|"br": "mission" | "spotlight" | "notifications" | "store" | "lock" | "desktop"}`
 - `windows`: `floating` | `tiling` (default for new desktops)
 - `agent`: default coding agent for `apex-agent` / `a`: `claude` | `codex` | `gemini` | `opencode`
-- `aiBackend`: `auto` | `claude` | `ollama` (Spotlight's Ask); `aiModel` (Claude model id, default `claude-opus-5-5`); `aiLocalModel` (Ollama model, default `gemma3:4b`)
+- `aiBackend`: `auto` | `claude` | `ollama` (Ask in Search); `aiModel` (Claude model id, default `claude-opus-5-5`); `aiLocalModel` (Ollama model, default `gemma3:4b`)
 - `dictationModel` (`base`, `small`, …), `dictationLanguage` (`auto`, `en`, …)
 - `mcp` (bool, default true): agents get the `apex` MCP server; `agentMemory` (`80%`, `""` = no limit), `agentCpu` (`50%` of all cores);
   `agentNetwork` for `--sandbox` sessions: `all` | `allowlist` (`~/.config/apex/agent-allow.txt`) | `none`
@@ -50,7 +50,7 @@ If the `apex` MCP server is connected, prefer its tools over editing files: `lis
 ## Apex commands
 - `apex-settings [PAGE]` opens System Settings (wifi, displays, sound, keyboard, ai, backup, snapshots, update…).
 - `apex-store [SEARCH]` App Store (catalog + Flathub). `apex-record start screen|area` / `stop`. `apex-voice "dark mode"`.
-- `apex-backup status|now|disks` (Time Machine), `apex-atomic status|update` (atomic updates), `apex-index search "…"` (search by meaning).
+- `apex-backup status|now|disks` (backups), `apex-atomic status|update` (atomic updates), `apex-index search "…"` (search by meaning).
 
 ## Installing software
 - `apex-get list` / `apex-get install ID` (catalog in `/usr/share/apex/catalog.json`: docker, mise, node, uv, databases, ollama, agents, cuda…). It asks for the password itself when needed.

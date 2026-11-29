@@ -42,7 +42,7 @@ ShellRoot {
         { id: "login", title: "Login Items", icon: "system-run-symbolic", color: "#8e8e93" },
         { sep: true },
         { id: "ai", title: "AI", icon: "starred-symbolic", color: "#bf5af2" },
-        { id: "backup", title: "Time Machine", icon: "document-open-recent-symbolic", color: "#30b0c7" },
+        { id: "backup", title: "Backups", icon: "document-open-recent-symbolic", color: "#30b0c7" },
         { id: "snapshots", title: "Snapshots", icon: "drive-harddisk-symbolic", color: "#ff9f0a" },
         { id: "update", title: "Software Update", icon: "system-software-update-symbolic", color: "#8e8e93" },
         { id: "about", title: "About", icon: "help-about-symbolic", color: "#8e8e93" },
