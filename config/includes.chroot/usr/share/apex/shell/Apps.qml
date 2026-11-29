@@ -24,10 +24,19 @@ Singleton {
         const s = (c || "").split(".").pop()
         return s.charAt(0).toUpperCase() + s.slice(1)
     }
-    function launch(entry) {
+    // dgpu: on the dedicated GPU of a laptop with two (apex-gpu; the Dock's "Open on Dedicated GPU").
+    function launch(entry, dgpu) {
         if (!entry) return
         if (entry.runInTerminal) Quickshell.execDetached(["apex-terminal", "--"].concat(entry.command))
+        else if (dgpu) Quickshell.execDetached(["apex-gpu", "run"].concat(entry.command))
         else entry.execute()
+    }
+    // A laptop with integrated and dedicated graphics (apex-gpu hybrid).
+    property bool hybrid: false
+    Process {
+        running: true
+        command: ["apex-gpu", "hybrid"]
+        onExited: code => root.hybrid = code === 0
     }
 
     function isPinned(id) { return cfg.pinned.includes(id) }
