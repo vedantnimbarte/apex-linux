@@ -8,7 +8,7 @@ import "ui"
 // Hyprland reads reduceMotion, zoom and cursorSize (apex.lua); GTK apps get the matching gsettings.
 Page {
     id: page
-    title: "Accessibility"
+    title: I18n.tr("Accessibility")
 
     readonly property var p: Theme.prefs
     property bool orcaRunning: false
@@ -29,18 +29,18 @@ Page {
         reprobe.restart()
     }
 
-    Header { text: "Vision" }
+    Header { text: I18n.tr("Vision") }
     Group {
         SRow {
-            label: "Screen reader"
+            label: I18n.tr("Screen reader")
             icon: "audio-speakers-symbolic"
-            detail: "Orca reads out what's on the screen and lets you use the computer with the keyboard. Starts at login while on."
+            detail: I18n.tr("Orca reads out what's on the screen and lets you use the computer with the keyboard. Starts at login while on.")
                     + (page.orcaRunning ? " Running now." : "")
             Toggle { checked: page.p.screenReader || page.orcaRunning; onToggled: on => page.screenReader(on) }
         }
         SRow {
-            label: "Text size"
-            detail: "Text in apps and the desktop."
+            label: I18n.tr("Text size")
+            detail: I18n.tr("Text in apps and the desktop.")
             Segmented {
                 options: [[1, "Default"], [1.15, "Large"], [1.3, "Larger"], [1.5, "Largest"]]
                 value: page.p.textScale
@@ -48,8 +48,8 @@ Page {
             }
         }
         SRow {
-            label: "Increase contrast"
-            detail: "Stronger colours and outlines in apps."
+            label: I18n.tr("Increase contrast")
+            detail: I18n.tr("Stronger colours and outlines in apps.")
             Toggle {
                 checked: page.p.increaseContrast
                 onToggled: on => {
@@ -61,8 +61,8 @@ Page {
             }
         }
         SRow {
-            label: "Pointer size"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Normal"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            label: I18n.tr("Pointer size")
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Normal"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             SliderControl {
                 from: 24; to: 96; stepSize: 8
                 value: page.p.cursorSize
@@ -73,36 +73,36 @@ Page {
                     page.gset("org.gnome.desktop.interface", "cursor-size", n)
                 }
             }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Large"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Large"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
     }
 
-    Header { text: "Zoom" }
+    Header { text: I18n.tr("Zoom") }
     Group {
         SRow {
-            label: "Zoom"
+            label: I18n.tr("Zoom")
             detail: page.p.zoom > 1 ? "Magnified " + page.p.zoom + "×, following the pointer." : "Off"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Off"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Off"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             SliderControl { from: 1; to: 4; stepSize: 0.25; value: page.p.zoom; onReleased: v => Theme.set("zoom", Math.round(v * 4) / 4) }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "4×"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
         SRow {
-            label: "Use keyboard shortcuts to zoom"
-            detail: "Zoom in and out from the keyboard. The keys are listed under Keyboard › Keyboard Shortcuts."
+            label: I18n.tr("Use keyboard shortcuts to zoom")
+            detail: I18n.tr("Zoom in and out from the keyboard. The keys are listed under Keyboard › Keyboard Shortcuts.")
             Toggle { checked: page.p.zoomKeys; onToggled: on => Theme.set("zoomKeys", on) }
         }
     }
 
-    Header { text: "Motion" }
+    Header { text: I18n.tr("Motion") }
     Group {
         SRow {
-            label: "Reduce motion"
-            detail: "Windows, desktops and menus appear without animating."
+            label: I18n.tr("Reduce motion")
+            detail: I18n.tr("Windows, desktops and menus appear without animating.")
             Toggle {
                 checked: page.p.reduceMotion
                 onToggled: on => { Theme.set("reduceMotion", on); page.gset("org.gnome.desktop.interface", "enable-animations", !on) }
             }
         }
     }
-    Caption { text: "Sticky Keys and Slow Keys aren't available yet: Hyprland doesn't support them." }
+    Caption { text: I18n.tr("Sticky Keys and Slow Keys aren't available yet: Hyprland doesn't support them.") }
 }

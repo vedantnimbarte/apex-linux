@@ -8,7 +8,7 @@ import "ui"
 // and how the menu bar clock looks (settings.json clock24, menuBarDate).
 Page {
     id: page
-    title: "Date & Time"
+    title: I18n.tr("Date & Time")
 
     property var info: ({})       // timedatectl show
     property var zones: []
@@ -44,7 +44,7 @@ Page {
 
     Group {
         SRow {
-            label: "Set time and date automatically"
+            label: I18n.tr("Set time and date automatically")
             detail: page.ntp ? (page.info.NTPSynchronized === "yes" ? "Synchronised with a time server." : "Waiting for a time server…")
                              : page.info.CanNTP === "no" ? "No time service is installed (systemd-timesyncd)." : "Off"
             Toggle {
@@ -55,8 +55,8 @@ Page {
         }
         SRow {
             visible: !page.ntp
-            label: "Date and time"
-            detail: "Year-month-day and time, e.g. " + Qt.formatDateTime(clock.date, "yyyy-MM-dd HH:mm") + ". Press Return to set."
+            label: I18n.tr("Date and time")
+            detail: I18n.tr("Year-month-day and time, e.g. ") + Qt.formatDateTime(clock.date, "yyyy-MM-dd HH:mm") + ". Press Return to set."
             Field {
                 implicitWidth: 150
                 Component.onCompleted: text = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm")   // not bound: the clock would overwrite typing
@@ -64,9 +64,9 @@ Page {
             }
         }
         SRow {
-            label: "Time zone"
+            label: I18n.tr("Time zone")
             detail: (page.info.Timezone ?? "").replace(/_/g, " ")
-            Field { implicitWidth: 110; placeholder: "Search"; onTextChanged: page.zoneFilter = text.trim() }
+            Field { implicitWidth: 110; placeholder: I18n.tr("Search"); onTextChanged: page.zoneFilter = text.trim() }
             Select {
                 implicitWidth: 220
                 options: page.zoneOptions
@@ -77,7 +77,7 @@ Page {
     }
     Caption { visible: td.error !== ""; text: td.error; color: Theme.red }
 
-    Header { text: "Menu Bar Clock" }
+    Header { text: I18n.tr("Menu Bar Clock") }
     Group {
         SRow {
             label: "24-hour time"
@@ -85,7 +85,7 @@ Page {
             Toggle { checked: Theme.prefs.clock24; onToggled: on => Theme.set("clock24", on) }
         }
         SRow {
-            label: "Show the date"
+            label: I18n.tr("Show the date")
             Toggle { checked: Theme.prefs.menuBarDate; onToggled: on => Theme.set("menuBarDate", on) }
         }
     }

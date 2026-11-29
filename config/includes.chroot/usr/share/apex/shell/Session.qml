@@ -86,7 +86,7 @@ Singleton {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "If you do nothing, the computer will " + (root.kind === "logout" ? "log out" : root.kind === "restart" ? "restart" : "shut down") + " automatically in " + root.seconds + " seconds."
+                    text: I18n.tr("If you do nothing, the computer will ") + (root.kind === "logout" ? "log out" : root.kind === "restart" ? "restart" : "shut down") + " automatically in " + root.seconds + " seconds."
                     color: Theme.textDim
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
@@ -95,7 +95,7 @@ Singleton {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    PushButton { Layout.fillWidth: true; text: "Cancel"; onClicked: root.cancel() }
+                    PushButton { Layout.fillWidth: true; text: I18n.tr("Cancel"); onClicked: root.cancel() }
                     PushButton { Layout.fillWidth: true; text: root.kind ? root.copy[root.kind][1] : ""; primary: true; onClicked: root.confirm() }
                 }
             }

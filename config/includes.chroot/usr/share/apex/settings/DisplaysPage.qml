@@ -9,7 +9,7 @@ import "ui"
 // and revert by themselves after 15 s unless kept, so a mode the screen can't show fixes itself.
 Page {
     id: page
-    title: "Displays"
+    title: I18n.tr("Displays")
 
     property var mons: []          // from hyprctl
     property string sel: ""        // selected output name
@@ -100,12 +100,12 @@ Page {
             anchors { fill: parent; leftMargin: 14; rightMargin: 8 }
             Text {
                 Layout.fillWidth: true
-                text: "Keep these display settings? Reverting in " + page.countdown + " s."
+                text: I18n.tr("Keep these display settings? Reverting in ") + page.countdown + " s."
                 color: "white"
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
-            Button { text: "Revert"; onClicked: page.revert() }
-            Button { text: "Keep"; onClicked: page.keep() }
+            Button { text: I18n.tr("Revert"); onClicked: page.revert() }
+            Button { text: I18n.tr("Keep"); onClicked: page.keep() }
         }
     }
 
@@ -189,7 +189,7 @@ Page {
             }
         }
     }
-    Caption { visible: page.mons.length > 1; text: "Drag displays to arrange them. Click one to change its settings." }
+    Caption { visible: page.mons.length > 1; text: I18n.tr("Drag displays to arrange them. Click one to change its settings.") }
 
     // ---------------------------------------------------------------- selected display
     Header { text: page.cur ? (page.cur.description || page.cur.name) : "" }
@@ -197,7 +197,7 @@ Page {
         visible: page.cur !== null
         SRow {
             visible: page.mons.length > 1
-            label: "Use as"
+            label: I18n.tr("Use as")
             Select {
                 options: [["", "Extended display"], ["off", "Off"]].concat(page.mons.filter(m => m.name !== page.cur?.name).map(m => [m.name, "Mirror " + m.name]))
                 value: page.cur?.disabled ? "off" : (page.cur?.mirrorOf && page.cur.mirrorOf !== "none" ? page.cur.mirrorOf : "")
@@ -209,7 +209,7 @@ Page {
             }
         }
         SRow {
-            label: "Resolution"
+            label: I18n.tr("Resolution")
             Select {
                 options: page.resolutions.map(r => [r, r.replace("x", " × ")])
                 value: page.cur ? page.cur.width + "x" + page.cur.height : ""
@@ -217,7 +217,7 @@ Page {
             }
         }
         SRow {
-            label: "Refresh rate"
+            label: I18n.tr("Refresh rate")
             Select {
                 readonly property string res: page.cur ? page.cur.width + "x" + page.cur.height : ""
                 options: (page.modes[res] ?? []).slice().sort((a, b) => b - a).map(r => [r.toFixed(2), Math.round(r) + " Hz"])
@@ -226,8 +226,8 @@ Page {
             }
         }
         SRow {
-            label: "Scale"
-            detail: "Larger makes text and windows bigger."
+            label: I18n.tr("Scale")
+            detail: I18n.tr("Larger makes text and windows bigger.")
             Select {
                 options: [1, 1.25, 1.5, 1.6, 1.75, 2, 2.5, 3].map(s => [s, Math.round(s * 100) + "%"])
                 value: page.cur ? [1, 1.25, 1.5, 1.6, 1.75, 2, 2.5, 3].reduce((a, b) => Math.abs(b - page.cur.scale) < Math.abs(a - page.cur.scale) ? b : a) : 1
@@ -235,7 +235,7 @@ Page {
             }
         }
         SRow {
-            label: "Rotation"
+            label: I18n.tr("Rotation")
             Select {
                 options: [[0, "Standard"], [1, "90°"], [2, "180°"], [3, "270°"]]
                 value: (page.cur?.transform ?? 0) % 4
@@ -252,15 +252,15 @@ Page {
     }
 
     // ---------------------------------------------------------------- Night Shift
-    Header { text: "Night Light" }
+    Header { text: I18n.tr("Night Light") }
     Group {
         SRow {
-            label: "Night Light"
-            detail: "Warmer colours in the evening, easier on the eyes."
+            label: I18n.tr("Night Light")
+            detail: I18n.tr("Warmer colours in the evening, easier on the eyes.")
             Toggle { checked: Theme.prefs.nightShift?.enabled ?? false; onToggled: on => Theme.setIn("nightShift", "enabled", on) }
         }
         SRow {
-            label: "Schedule"
+            label: I18n.tr("Schedule")
             Segmented {
                 options: [["schedule", "Custom"], ["always", "Always on"]]
                 value: Theme.prefs.nightShift?.mode ?? "schedule"
@@ -269,17 +269,17 @@ Page {
         }
         SRow {
             visible: (Theme.prefs.nightShift?.mode ?? "schedule") === "schedule"
-            label: "From"
+            label: I18n.tr("From")
             Field { implicitWidth: 70; text: Theme.prefs.nightShift?.from ?? "21:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("nightShift", "from", t) }
             Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } }
             Field { implicitWidth: 70; text: Theme.prefs.nightShift?.to ?? "07:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("nightShift", "to", t) }
         }
         SRow {
-            label: "Colour temperature"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Warmer"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            label: I18n.tr("Colour temperature")
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Warmer"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             SliderControl { from: 2500; to: 6000; stepSize: 100; value: Theme.prefs.nightShift?.temp ?? 4000; onReleased: v => Theme.setIn("nightShift", "temp", Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Cooler"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Cooler"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
         }
     }
-    Caption { text: "Type a time and press Return. Night Light also has a switch in Quick Settings." }
+    Caption { text: I18n.tr("Type a time and press Return. Night Light also has a switch in Quick Settings.") }
 }

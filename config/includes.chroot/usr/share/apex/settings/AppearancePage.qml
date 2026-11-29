@@ -8,7 +8,7 @@ import "ui"
 // Themes (colours, window style and wallpapers for the shell, windows and apps), and the wallpaper.
 Page {
     id: page
-    title: "Appearance"
+    title: I18n.tr("Appearance")
 
     property var themes: []          // apex-theme list --json
     property string status: ""
@@ -75,7 +75,7 @@ Page {
             Text { text: card.name; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
             Text {
                 visible: card.removable
-                text: "Remove"
+                text: I18n.tr("Remove")
                 color: Theme.red
                 font { family: Theme.font; pixelSize: 11 }
                 MouseArea { anchors.fill: parent; onClicked: { remover.command = ["apex-theme", "remove", card.tid]; remover.running = true } }
@@ -83,7 +83,7 @@ Page {
         }
     }
 
-    Header { text: "Theme" }
+    Header { text: I18n.tr("Theme") }
     Group {
         Flow {
             Layout.fillWidth: true
@@ -104,12 +104,12 @@ Page {
             }
         }
     }
-    Caption { text: "A theme sets the colours, corners, gaps and blur of the desktop and windows, and colours the terminal, GTK apps, Neovim, btop, VS Code and Zed. Auto uses Apex Light by day and Apex Dark from 7 PM. Pick one quickly with ⌃⇧⌘Space." }
+    Caption { text: I18n.tr("A theme sets the colours, corners, gaps and blur of the desktop and windows, and colours the terminal, GTK apps, Neovim, btop, VS Code and Zed. Auto uses Apex Light by day and Apex Dark from 7 PM. Pick one quickly with ⌃⇧⌘Space.") }
 
-    Header { text: "More Themes" }
+    Header { text: I18n.tr("More Themes") }
     Group {
         SRow {
-            label: "Install from a git repository"
+            label: I18n.tr("Install from a git repository")
             detail: page.status || "A repository with theme.json at the top (see /usr/share/apex/themes/README.md)."
             Field { id: urlField; implicitWidth: 260; placeholder: "https://github.com/…"; onAccepted: install.clicked() }
             Button {
@@ -121,7 +121,7 @@ Page {
         }
     }
 
-    Header { text: "Wallpaper" }
+    Header { text: I18n.tr("Wallpaper") }
     Group {
         Flow {
             Layout.fillWidth: true
@@ -161,18 +161,18 @@ Page {
                     Text {
                         visible: !parent.parent.own
                         anchors.centerIn: parent
-                        text: "Choose…"
+                        text: I18n.tr("Choose…")
                         color: Theme.text
                         font { family: Theme.font; pixelSize: 12 }
                     }
                     MouseArea { anchors.fill: parent; onClicked: picker.open() }
                 }
-                Text { text: "Your picture (kept when you change theme)"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Text { text: I18n.tr("Your picture (kept when you change theme)"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
             }
         }
         SRow {
-            label: "Change automatically"
-            detail: "Cycles through this theme's wallpapers. ⌃⌥⌘Space shows the next one now."
+            label: I18n.tr("Change automatically")
+            detail: I18n.tr("Cycles through this theme's wallpapers. ⌃⌥⌘Space shows the next one now.")
             Segmented {
                 options: [["off", "Off"], ["15m", "15 min"], ["1h", "Hourly"], ["1d", "Daily"]]
                 value: Theme.prefs.wallpaperRotate
@@ -183,7 +183,7 @@ Page {
 
     FileDialog {
         id: picker
-        title: "Choose a Wallpaper"
+        title: I18n.tr("Choose a Wallpaper")
         currentFolder: "file://" + Theme.home + "/Pictures"
         nameFilters: ["Images (*.jpg *.jpeg *.png *.webp)"]
         onAccepted: Theme.set("wallpaper", decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))

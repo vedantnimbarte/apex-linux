@@ -51,26 +51,27 @@ PanelWindow {
 
     readonly property bool live: Apps.byId("apex-install") !== null
     readonly property var actions: [
-        { title: "Lock Screen", icon: "system-lock-screen", run: () => Session.lock() },
-        { title: "Sleep", icon: "system-suspend", run: () => Session.sleep() },
-        { title: "Restart", icon: "system-reboot", run: () => Session.ask("restart") },
-        { title: "Shut Down", icon: "system-shutdown", run: () => Session.ask("shutdown") },
-        { title: "Log Out", icon: "system-log-out", run: () => Session.ask("logout") },
-        { title: "Overview", icon: "preferences-system-windows", run: () => mission() },
-        { title: "Tile This Desktop", icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
-        { title: "Next Wallpaper", icon: "preferences-desktop-wallpaper", run: () => Quickshell.execDetached(["apex-theme", "wallpaper", "next"]) },
-        { title: "Software Update", icon: "system-software-update", run: () => Quickshell.execDetached(["apex-terminal", "--title", "Software Update", "--", "apex-update"]) },
-        { title: "Ask AI", icon: "starred", keep: true, run: () => spot.open("ask") },
-        { title: "New Agent Session", icon: "utilities-terminal", run: () => Quickshell.execDetached(["apex-agent", "--here"]) },
-        { title: "Undo Last Agent Session", icon: "edit-undo", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "Undo Agent Session", "--", "apex-agent", "undo"]) },
-        { title: "API Keys", icon: "dialog-password", run: () => Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) },
-        { title: "AI Doctor", icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) },
-        { title: "About This Computer", icon: "help-about", run: () => About.show() },
-        { title: "App Store", icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
-        { title: "Screenshot and Recording", icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
-        { title: "Clipboard History", icon: "edit-paste", keep: true, run: () => spot.open("clipboard") },
-        { title: "Emoji & Symbols", icon: "face-smile", keep: true, run: () => spot.open("emoji") },
-        { title: "Pick a Colour", icon: "color-select", run: () => Quickshell.execDetached(["sh", "-c", "sleep 0.2; apex-colorpick"]) },
+        { title: I18n.tr("Lock Screen"), icon: "system-lock-screen", run: () => Session.lock() },
+        { title: I18n.tr("Sleep"), icon: "system-suspend", run: () => Session.sleep() },
+        { title: I18n.tr("Restart"), icon: "system-reboot", run: () => Session.ask("restart") },
+        { title: I18n.tr("Shut Down"), icon: "system-shutdown", run: () => Session.ask("shutdown") },
+        { title: I18n.tr("Log Out"), icon: "system-log-out", run: () => Session.ask("logout") },
+        { title: I18n.tr("Overview"), icon: "preferences-system-windows", run: () => mission() },
+        { title: I18n.tr("Tile This Desktop"), icon: "view-grid", run: () => Hypr.lua("apex.toggle_tiling()") },
+        { title: I18n.tr("Next Wallpaper"), icon: "preferences-desktop-wallpaper", run: () => Quickshell.execDetached(["apex-theme", "wallpaper", "next"]) },
+        { title: I18n.tr("Software Update"), icon: "system-software-update", run: () => Quickshell.execDetached(["apex-terminal", "--title", "Software Update", "--", "apex-update"]) },
+        { title: I18n.tr("Ask AI"), icon: "starred", keep: true, run: () => spot.open("ask") },
+        { title: I18n.tr("New Agent Session"), icon: "utilities-terminal", run: () => Quickshell.execDetached(["apex-agent", "--here"]) },
+        { title: I18n.tr("Undo Last Agent Session"), icon: "edit-undo", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "Undo Agent Session", "--", "apex-agent", "undo"]) },
+        { title: I18n.tr("API Keys"), icon: "dialog-password", run: () => Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) },
+        { title: I18n.tr("AI Doctor"), icon: "utilities-system-monitor", run: () => Quickshell.execDetached(["apex-terminal", "--hold", "--title", "AI Doctor", "--", "apex-doctor"]) },
+        { title: I18n.tr("About This Computer"), icon: "help-about", run: () => About.show() },
+        { title: I18n.tr("Report a Problem"), icon: "dialog-warning", run: () => Quickshell.execDetached(["apex-report"]) },
+        { title: I18n.tr("App Store"), icon: "system-software-install", run: () => Quickshell.execDetached(["apex-store"]) },
+        { title: I18n.tr("Screenshot and Recording"), icon: "camera-photo", run: () => Hypr.sh(Theme.ipc + "capture toggle") },
+        { title: I18n.tr("Clipboard History"), icon: "edit-paste", keep: true, run: () => spot.open("clipboard") },
+        { title: I18n.tr("Emoji & Symbols"), icon: "face-smile", keep: true, run: () => spot.open("emoji") },
+        { title: I18n.tr("Pick a Colour"), icon: "color-select", run: () => Quickshell.execDetached(["sh", "-c", "sleep 0.2; apex-colorpick"]) },
     ]
     // System Settings pages, found by name or by a few words people search for.
     readonly property var settingsPages: [
@@ -120,8 +121,8 @@ PanelWindow {
             .sort((a, b) => b.s - a.s)
             .slice(0, 3)
             .map(x => installed[x.i.id]
-                ? { title: x.i.name, subtitle: "Installed · " + x.i.detail, icon: x.i.icon, kind: "Installed", run: () => {} }
-                : { title: "Install " + x.i.name, subtitle: x.i.detail, icon: x.i.icon, kind: "Install",
+                ? { title: x.i.name, subtitle: I18n.tr("Installed · ") + x.i.detail, icon: x.i.icon, kind: "Installed", run: () => {} }
+                : { title: I18n.tr("Install ") + x.i.name, subtitle: x.i.detail, icon: x.i.icon, kind: "Install",
                     run: () => Quickshell.execDetached(["apex-get", "install", x.i.id]) })
     }
 
@@ -142,14 +143,14 @@ PanelWindow {
         if (mode === "ask") {
             if (answering) return []
             const out = []
-            if (q) out.push({ title: "Ask “" + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true, run: () => askNow("") })
+            if (q) out.push({ title: I18n.tr("Ask “") + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true, run: () => askNow("") })
             for (const t of (image ? imageTasks : context ? textTasks : []))
                 out.push({ title: t[1], subtitle: q ? "with your note" : "", icon: t[2], kind: "AI", keep: true, run: () => askNow(t[0]) })
             return out
         }
         if (!q) return []
         if (q.startsWith("?"))
-            return [{ title: "Ask “" + query.trim().slice(1).trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+            return [{ title: I18n.tr("Ask “") + query.trim().slice(1).trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
                       run: () => { mode = "ask"; askNow("") } }]
         const out = []
         const value = Logic.calc(query)
@@ -177,7 +178,7 @@ PanelWindow {
                        icon: "preferences-desktop-theme", kind: "Theme", run: () => Quickshell.execDetached(["apex-theme", "set", t.id]) })
 
         for (const p of settingsPages.filter(p => Logic.score(q, p[1]) > 0 || (q.length >= 3 && p[2].split(" ").some(w => w.startsWith(q)))).slice(0, 2))
-            out.push({ title: p[1], subtitle: "System Settings", icon: p[3], kind: "Settings", run: () => Quickshell.execDetached(["apex-settings", p[0]]) })
+            out.push({ title: p[1], subtitle: I18n.tr("System Settings"), icon: p[3], kind: "Settings", run: () => Quickshell.execDetached(["apex-settings", p[0]]) })
 
         for (const r of installRows(q)) out.push(r)
 
@@ -188,9 +189,9 @@ PanelWindow {
             out.push({ title: d.path.split("/").pop(), subtitle: d.snippet, icon: "x-office-document", kind: "Document",
                        run: () => Quickshell.execDetached(["xdg-open", d.path]) })
 
-        out.push({ title: "Ask AI “" + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+        out.push({ title: I18n.tr("Ask AI “") + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
                    run: () => { mode = "ask"; askNow("") } })
-        out.push({ title: "Search the web for “" + query.trim() + "”", subtitle: "", icon: "web-browser", kind: "Web",
+        out.push({ title: I18n.tr("Search the web for “") + query.trim() + "”", subtitle: "", icon: "web-browser", kind: "Web",
                    run: () => Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query.trim())]) })
         return out
     }
@@ -569,12 +570,12 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                PushButton { visible: Ai.needsSetup; text: "API Keys"; onClicked: { spot.close(); Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) } }
-                PushButton { visible: Ai.needsSetup; text: "Install Local AI"; onClicked: { spot.close(); Quickshell.execDetached(["apex-get", "install", "ollama"]) } }
-                PushButton { visible: Ai.busy; text: "Stop"; onClicked: Ai.stop() }
+                PushButton { visible: Ai.needsSetup; text: I18n.tr("API Keys"); onClicked: { spot.close(); Quickshell.execDetached(["apex-terminal", "--title", "API Keys", "--", "apex-agent", "keys"]) } }
+                PushButton { visible: Ai.needsSetup; text: I18n.tr("Install Local AI"); onClicked: { spot.close(); Quickshell.execDetached(["apex-get", "install", "ollama"]) } }
+                PushButton { visible: Ai.busy; text: I18n.tr("Stop"); onClicked: Ai.stop() }
                 Item { Layout.fillWidth: true }
-                PushButton { visible: !Ai.busy && Ai.answer !== "" && spot.context !== ""; text: "Replace Selection"; onClicked: spot.replaceSelection() }
-                PushButton { visible: !Ai.busy && Ai.answer !== ""; text: "Copy"; primary: true; onClicked: spot.copyAnswer() }
+                PushButton { visible: !Ai.busy && Ai.answer !== "" && spot.context !== ""; text: I18n.tr("Replace Selection"); onClicked: spot.replaceSelection() }
+                PushButton { visible: !Ai.busy && Ai.answer !== ""; text: I18n.tr("Copy"); primary: true; onClicked: spot.copyAnswer() }
             }
         }
     }

@@ -9,7 +9,7 @@ import "ui"
 // (charge_control_end_threshold, set by settings-root and re-applied at boot by apex-charge-limit.service).
 Page {
     id: page
-    title: "Battery"
+    title: I18n.tr("Battery")
 
     readonly property var bat: UPower.displayDevice
     readonly property var cell: UPower.devices.values.find(d => d.isLaptopBattery) ?? null   // a real battery, for health
@@ -43,34 +43,34 @@ Page {
         return (cell?.healthSupported ?? false) && h > 0 ? (h > 1 ? h : h * 100) : 0
     }
 
-    Caption { visible: !page.has; text: "This computer has no battery." }
+    Caption { visible: !page.has; text: I18n.tr("This computer has no battery.") }
 
     Group {
         visible: page.has
         SRow {
-            label: "Battery level " + Math.round((page.bat?.percentage ?? 0) * 100) + "%"
+            label: I18n.tr("Battery level ") + Math.round((page.bat?.percentage ?? 0) * 100) + "%"
             icon: page.bat?.iconName || "battery-good-symbolic"
             detail: page.status
         }
         SRow {
             visible: page.health > 0
-            label: "Battery health"
+            label: I18n.tr("Battery health")
             detail: page.health >= 80 ? "Normal · " + Math.round(page.health) + "% of its original capacity"
                                       : "Reduced · " + Math.round(page.health) + "% of its original capacity. It holds less charge than when new."
         }
         SRow {
             visible: page.limit !== ""
-            label: "Limit charging to 80%"
-            detail: "Keeping the battery from charging fully helps it last longer, if the computer is mostly plugged in."
+            label: I18n.tr("Limit charging to 80%")
+            detail: I18n.tr("Keeping the battery from charging fully helps it last longer, if the computer is mostly plugged in.")
             Toggle { checked: Number(page.limit) < 100; enabled: !helper.running; onToggled: on => helper.root(["charge-limit", on ? "80" : "100"]) }
         }
     }
     Caption { visible: helper.error !== ""; text: helper.error; color: Theme.red }
 
-    Header { text: "Energy Mode" }
+    Header { text: I18n.tr("Energy Mode") }
     Group {
         SRow {
-            label: "Energy mode"
+            label: I18n.tr("Energy mode")
             detail: PowerProfiles.profile === PowerProfile.PowerSaver ? "Saves energy: slower, quieter and longer on battery."
                   : PowerProfiles.profile === PowerProfile.Performance ? "Fastest, uses more energy." : "Balances speed and energy use."
             Segmented {

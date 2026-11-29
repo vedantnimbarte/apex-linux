@@ -133,7 +133,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         visible: true
-        title: "Activity Monitor"
+        title: I18n.tr("Activity Monitor")
         implicitWidth: 980
         implicitHeight: 680
         minimumSize: Qt.size(760, 480)
@@ -157,16 +157,16 @@ ShellRoot {
                 ColumnLayout {
                     Layout.leftMargin: 6
                     spacing: 0
-                    Text { text: "Activity Monitor"; color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.Bold } }
+                    Text { text: I18n.tr("Activity Monitor"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.Bold } }
                     Text { text: root.rows.length + " processes"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
                 }
-                Button { text: "Quit Process…"; enabled: root.selected !== null; onClicked: root.confirm = root.selected }
+                Button { text: I18n.tr("Quit Process…"); enabled: root.selected !== null; onClicked: root.confirm = root.selected }
                 Item { Layout.fillWidth: true }
                 Segmented { options: root.tabs; value: root.tab; onPicked: v => root.setTab(v) }
                 Item { Layout.fillWidth: true }
                 Field {
                     implicitWidth: 180
-                    placeholder: "Search"
+                    placeholder: I18n.tr("Search")
                     onTextChanged: { root.search = text.trim().toLowerCase(); root.rebuild() }
                 }
             }
@@ -191,7 +191,7 @@ ShellRoot {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Quit “" + (root.confirm?.name ?? "") + "” (PID " + (root.confirm?.pid ?? "") + ")?"
+                            text: I18n.tr("Quit “") + (root.confirm?.name ?? "") + "” (PID " + (root.confirm?.pid ?? "") + ")?"
                             color: Theme.text
                             font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
                         }
@@ -204,9 +204,9 @@ ShellRoot {
                             font { family: Theme.font; pixelSize: 12 }
                         }
                     }
-                    Button { text: "Cancel"; onClicked: root.confirm = null }
-                    Button { text: "Force Quit"; destructive: true; onClicked: root.stop(root.confirm, true) }
-                    Button { text: "Quit"; primary: true; onClicked: root.stop(root.confirm, false) }
+                    Button { text: I18n.tr("Cancel"); onClicked: root.confirm = null }
+                    Button { text: I18n.tr("Force Quit"); destructive: true; onClicked: root.stop(root.confirm, true) }
+                    Button { text: I18n.tr("Quit"); primary: true; onClicked: root.stop(root.confirm, false) }
                 }
             }
 
@@ -287,7 +287,7 @@ ShellRoot {
                                 Text {
                                     id: agentText
                                     anchors.centerIn: parent
-                                    text: "Agent · " + row.model.agent
+                                    text: I18n.tr("Agent · ") + row.model.agent
                                     color: row.sel ? Theme.onAccent : Theme.text
                                     font { family: Theme.font; pixelSize: 10 }
                                 }
@@ -357,7 +357,7 @@ ShellRoot {
                     Graph {
                         Layout.preferredWidth: 220
                         Layout.fillHeight: true
-                        title: "MEMORY PRESSURE"
+                        title: I18n.tr("MEMORY PRESSURE")
                         max: 100
                         // Green while nothing waits for memory, yellow, then red as programs stall on it (PSI).
                         series: [{ values: root.hist.mem, color: parent.pressure < 5 ? Theme.green : parent.pressure < 25 ? (Theme.c.yellow ?? "#ffd60a") : Theme.red }]

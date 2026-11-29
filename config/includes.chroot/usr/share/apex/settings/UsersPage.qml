@@ -8,7 +8,7 @@ import "ui"
 // deleting accounts, and automatic login (greetd). Changes go through settings-root.
 Page {
     id: page
-    title: "Users"
+    title: I18n.tr("Users")
 
     readonly property string me: Quickshell.env("USER")
     property var users: []          // {name, full, admin}
@@ -52,36 +52,36 @@ Page {
                 label: modelData.full + (self ? " (you)" : "")
                 icon: "avatar-default-symbolic"
                 detail: modelData.name + " · " + (modelData.admin ? "Admin" : "Standard")
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "Admin"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Admin"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
                 Toggle {
                     checked: modelData.admin
                     enabled: !helper.running
                     onToggled: on => helper.root(["user-admin", modelData.name, on ? "on" : "off"])
                 }
-                Button { visible: !self; text: "Delete…"; destructive: true; onClicked: { page.keepHome = true; page.confirmDelete = modelData } }
+                Button { visible: !self; text: I18n.tr("Delete…"); destructive: true; onClicked: { page.keepHome = true; page.confirmDelete = modelData } }
             }
         }
         SRow {
             label: ""
-            Button { text: "Add User…"; enabled: !page.adding; onClicked: page.adding = true }
+            Button { text: I18n.tr("Add User…"); enabled: !page.adding; onClicked: page.adding = true }
         }
     }
     Caption { visible: helper.error !== ""; text: helper.error; color: Theme.red }
 
     // ---------------------------------------------------------------- new user
-    Header { visible: page.adding; text: "New User" }
+    Header { visible: page.adding; text: I18n.tr("New User") }
     Group {
         visible: page.adding
-        SRow { label: "Full name"; Field { id: fullName; implicitWidth: 240 } }
+        SRow { label: I18n.tr("Full name"); Field { id: fullName; implicitWidth: 240 } }
         SRow {
-            label: "Account name"
-            detail: "Used for the home folder. Lowercase letters and digits."
+            label: I18n.tr("Account name")
+            detail: I18n.tr("Used for the home folder. Lowercase letters and digits.")
             Field { id: accName; implicitWidth: 240; placeholder: page.accountName(fullName.text) }
         }
-        SRow { label: "Password"; Field { id: pw; implicitWidth: 240; echoMode: TextInput.Password } }
-        SRow { label: "Verify"; Field { id: pw2; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow { label: I18n.tr("Password"); Field { id: pw; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow { label: I18n.tr("Verify"); Field { id: pw2; implicitWidth: 240; echoMode: TextInput.Password } }
         SRow {
-            label: "Allow this user to administer this computer"
+            label: I18n.tr("Allow this user to administer this computer")
             Toggle { id: makeAdmin; checked: false; onToggled: on => checked = on }
         }
         SRow {
@@ -92,7 +92,7 @@ Page {
                                             : pw.text === "" ? "Enter a password." : pw.text !== pw2.text ? "The passwords don't match." : ""
             label: ""
             detail: problem
-            Button { text: "Cancel"; onClicked: { page.adding = false; pw.text = ""; pw2.text = "" } }
+            Button { text: I18n.tr("Cancel"); onClicked: { page.adding = false; pw.text = ""; pw2.text = "" } }
             Button {
                 text: helper.running ? "Creating…" : "Create User"
                 primary: true
@@ -120,7 +120,7 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: "Delete the account “" + (page.confirmDelete?.full ?? "") + "”?"
+                text: I18n.tr("Delete the account “") + (page.confirmDelete?.full ?? "") + "”?"
                 color: Theme.text
                 font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
             }
@@ -137,9 +137,9 @@ Page {
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
-                Button { text: "Cancel"; onClicked: page.confirmDelete = null }
+                Button { text: I18n.tr("Cancel"); onClicked: page.confirmDelete = null }
                 Button {
-                    text: "Delete User"
+                    text: I18n.tr("Delete User")
                     destructive: true
                     onClicked: { helper.root(["user-delete", page.confirmDelete.name, page.keepHome ? "keep" : "erase"]); page.confirmDelete = null }
                 }
@@ -148,10 +148,10 @@ Page {
     }
 
     // ---------------------------------------------------------------- automatic login
-    Header { text: "Login" }
+    Header { text: I18n.tr("Login") }
     Group {
         SRow {
-            label: "Log in automatically as"
+            label: I18n.tr("Log in automatically as")
             Select {
                 options: [["off", "Off"]].concat(page.users.map(u => [u.name, u.full]))
                 value: page.autologin || "off"
@@ -160,5 +160,5 @@ Page {
             }
         }
     }
-    Caption { text: "With automatic login, the keyring (saved Wi-Fi passwords and API keys) stays locked until you type your password." }
+    Caption { text: I18n.tr("With automatic login, the keyring (saved Wi-Fi passwords and API keys) stays locked until you type your password.") }
 }

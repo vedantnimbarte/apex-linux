@@ -4,8 +4,8 @@ import QtQuick.Layouts
 // Setup Assistant: create the first account (an administrator).
 ColumnLayout {
     id: page
-    readonly property string title: "Create Your Account"
-    readonly property string subtitle: "This account can install apps and change settings."
+    readonly property string title: I18n.tr("Create Your Account")
+    readonly property string subtitle: I18n.tr("This account can install apps and change settings.")
     readonly property bool ready: SetupState.fullName.trim() !== "" && nameOk && SetupState.password.length >= 4 && SetupState.password === confirm.text
     readonly property bool nameOk: /^[a-z_][a-z0-9_-]{0,31}$/.test(SetupState.userName) && !["root", "admin", "_greetd"].includes(SetupState.userName)
     property bool nameEdited: false
@@ -25,17 +25,17 @@ ColumnLayout {
         }
     }
 
-    Text { text: "Full name"; color: Style.dim; font { family: Style.font; pixelSize: 12 } }
+    Text { text: I18n.tr("Full name"); color: Style.dim; font { family: Style.font; pixelSize: 12 } }
     Field {
         Layout.fillWidth: true
-        placeholder: "Ada Lovelace"
+        placeholder: I18n.tr("Ada Lovelace")
         Component.onCompleted: focusField()
         onTextChanged: {
             SetupState.fullName = text
             if (!page.nameEdited) { account.text = SetupState.suggestName(text) }
         }
     }
-    Text { text: "Account name"; color: Style.dim; font { family: Style.font; pixelSize: 12 } }
+    Text { text: I18n.tr("Account name"); color: Style.dim; font { family: Style.font; pixelSize: 12 } }
     Field {
         id: account
         Layout.fillWidth: true
@@ -47,20 +47,20 @@ ColumnLayout {
     }
     Text {
         visible: SetupState.userName !== "" && !page.nameOk
-        text: "Use lowercase letters and numbers, starting with a letter."
+        text: I18n.tr("Use lowercase letters and numbers, starting with a letter.")
         color: Style.red
         font { family: Style.font; pixelSize: 12 }
     }
-    Text { text: "Password"; color: Style.dim; font { family: Style.font; pixelSize: 12 } }
+    Text { text: I18n.tr("Password"); color: Style.dim; font { family: Style.font; pixelSize: 12 } }
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        Field { Layout.fillWidth: true; password: true; placeholder: "Password"; onTextChanged: SetupState.password = text }
-        Field { id: confirm; Layout.fillWidth: true; password: true; placeholder: "Verify" }
+        Field { Layout.fillWidth: true; password: true; placeholder: I18n.tr("Password"); onTextChanged: SetupState.password = text }
+        Field { id: confirm; Layout.fillWidth: true; password: true; placeholder: I18n.tr("Verify") }
     }
     Text {
         visible: confirm.text !== "" && confirm.text !== SetupState.password
-        text: "The passwords don't match."
+        text: I18n.tr("The passwords don't match.")
         color: Style.red
         font { family: Style.font; pixelSize: 12 }
     }
@@ -68,8 +68,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 6
         implicitHeight: 44
-        title: "Log in automatically"
-        detail: "Skip the login screen when the computer starts."
+        title: I18n.tr("Log in automatically")
+        detail: I18n.tr("Skip the login screen when the computer starts.")
         selected: SetupState.autologin
         onClicked: SetupState.autologin = !SetupState.autologin
     }

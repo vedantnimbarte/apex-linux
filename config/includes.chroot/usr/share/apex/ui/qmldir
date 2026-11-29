@@ -15,3 +15,4 @@ Page 1.0 Page.qml
 WindowDots 1.0 WindowDots.qml
 TitleDrag 1.0 TitleDrag.qml
 Command 1.0 Command.qml
+singleton I18n 1.0 I18n.qml

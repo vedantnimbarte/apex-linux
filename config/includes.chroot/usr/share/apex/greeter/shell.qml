@@ -169,7 +169,7 @@ ShellRoot {
                         Text {
                             visible: !pw.text
                             anchors.centerIn: parent
-                            text: "Enter Password"
+                            text: I18n.tr("Enter Password")
                             color: Qt.rgba(1, 1, 1, 0.6)
                             font: pw.font
                         }
