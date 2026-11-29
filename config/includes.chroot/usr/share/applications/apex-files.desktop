@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse, open and organise your files, disks and the Trash
+Exec=apex-files %U
+Icon=system-file-manager
+StartupWMClass=apex-files
+Terminal=false
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;Utility;Core;
+Keywords=folder;manager;explore;disk;filesystem;finder;nautilus;trash;
+Actions=new-window;trash;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=apex-files
+
+[Desktop Action trash]
+Name=Open Trash
+Exec=apex-files trash:///

@@ -44,7 +44,7 @@ Singleton {
         onAdapterUpdated: writeAdapter()
         JsonAdapter {
             id: cfg
-            property list<string> pinned: ["apex-launchpad", "firefox-esr", "org.gnome.Nautilus", "org.gnome.Ptyxis", "org.gnome.TextEditor"]
+            property list<string> pinned: ["apex-launchpad", "firefox-esr", "apex-files", "org.gnome.Ptyxis", "org.gnome.TextEditor"]
         }
     }
 }

@@ -52,7 +52,7 @@ stop() {
 	action=$(notify-send -a "Screen Recording" -i video-x-generic -A open=Open -A folder="Show in Files" "Screen recording saved" "$(basename "$file")")
 	case "$action" in
 	open) xdg-open "$file" ;;
-	folder) nautilus --select "$file" >/dev/null 2>&1 & ;;
+	folder) apex-files "$file" >/dev/null 2>&1 & ;;
 	esac
 }
 

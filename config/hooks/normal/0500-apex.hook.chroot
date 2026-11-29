@@ -69,6 +69,8 @@ ln -sfn ../ui /usr/share/apex/settings/ui
 ln -sfn ../ui /usr/share/apex/store/ui
 ln -sfn ../ui /usr/share/apex/monitor/ui
 ln -sfn ../ui /usr/share/apex/disks/ui
+ln -sfn ../ui /usr/share/apex/files/ui
+ln -sfn ../ui /usr/share/apex/welcome/ui
 # Daily check for updates (lists only), settings carried into a freshly switched atomic system,
 # network printers and scanners (mDNS). Time Machine's timer starts once a backup disk is chosen.
 systemctl enable apex-update-check.timer apex-atomic-merge.service cups.service avahi-daemon.service

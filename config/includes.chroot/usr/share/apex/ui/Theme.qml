@@ -115,6 +115,8 @@ Singleton {
             property bool menuBarDate: true
             // Notifications per app, learned as they arrive: {"firefox": {"name", "allow", "banners", "sound"}}
             property var notifyApps: ({})
+            // Files: {"view": "grid"|"list", "sort": "name"|"date"|"size"|"kind", "desc", "hidden"}
+            property var files: ({})
         }
     }
 }

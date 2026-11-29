@@ -168,7 +168,7 @@ PanelWindow {
             size: dock.iconSize(dock.count - 1)
             source: Quickshell.iconPath("user-trash", "user-trash-full")
             label: "Trash"
-            onClicked: Quickshell.execDetached(["nautilus", "--new-window", "trash:///"])
+            onClicked: Quickshell.execDetached(["apex-files", "trash:///"])
         }
     }
 }
