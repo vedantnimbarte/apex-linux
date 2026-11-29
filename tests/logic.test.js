@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/apex/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -22,6 +22,28 @@ assert.strictEqual(L.calc("firefox"), null)
 assert.strictEqual(L.calc("2+"), null)
 assert.strictEqual(L.calc("(2+3"), null)
 assert.strictEqual(L.calc("alert(1)"), null)
+
+// evaluate (the Calculator app): functions, constants, degrees, factorial, implicit multiplication
+assert.strictEqual(L.evaluate("42"), 42)
+assert.strictEqual(L.evaluate("2×3÷4−1"), 0.5)
+assert.strictEqual(L.evaluate("sqrt(16)+√9"), 7)
+assert.strictEqual(L.evaluate("sin(30)", true), 0.5)
+assert.strictEqual(L.evaluate("sin(pi/2)"), 1)
+assert.strictEqual(L.evaluate("cos(0)"), 1)
+assert.strictEqual(L.evaluate("atan(1)", true), 45)
+assert.strictEqual(L.evaluate("2π"), Math.round(2 * Math.PI * 1e10) / 1e10)
+assert.strictEqual(L.evaluate("2(3+4)"), 14)
+assert.strictEqual(L.evaluate("5!"), 120)
+assert.strictEqual(L.evaluate("3!^2"), 36)
+assert.strictEqual(L.evaluate("-2^2"), -4)
+assert.strictEqual(L.evaluate("2^-1"), 0.5)
+assert.strictEqual(L.evaluate("log(1000)"), 3)
+assert.strictEqual(L.evaluate("ln(e)"), 1)
+assert.strictEqual(L.evaluate("(-1)!"), null)
+assert.strictEqual(L.evaluate("foo(2)"), null)
+assert.strictEqual(L.evaluate("sqrt(-1)"), null)
+assert.strictEqual(L.evaluate("2+"), null)
+assert.strictEqual(L.evaluate(""), null)
 
 // score: exact > prefix > word prefix > substring > subsequence > none
 const s = q => t => L.score(q, t)
@@ -137,6 +159,16 @@ assert.deepStrictEqual(K.caps("SUPER + CTRL + ALT + Space"), ["⌃", "⌥", "⌘
 assert.deepStrictEqual(K.caps("ALT + Left"), ["⌥", "←"])
 assert.deepStrictEqual(K.caps("XF86AudioRaiseVolume"), ["Volume Up"])
 assert.deepStrictEqual(K.caps("XF86KbdLightOnOff"), ["Kbd Light On Off"])
+// Latin-1 keys (German, French, Nordic… layouts): recorded by their xkb name, shown as the letter
+const QT_CTRL = 0x04000000, QT_META = 0x10000000
+assert.strictEqual(K.fromQt(0xd6, QT_META), "SUPER + odiaeresis")      // ö (Qt reports the capital)
+assert.strictEqual(K.fromQt(0xdf, QT_CTRL), "CTRL + ssharp")           // ß
+assert.strictEqual(K.fromQt(0xa7, QT_META), "SUPER + section")         // §
+assert.strictEqual(K.fromQt(0xd7, QT_META), "SUPER + multiply")        // × stays itself
+assert.strictEqual(K.fromQt(0x41a, QT_META), "")                       // Cyrillic: not recordable (yet)
+assert.deepStrictEqual(K.caps("SUPER + odiaeresis"), ["⌘", "Ö"])
+assert.deepStrictEqual(K.caps("CTRL + ssharp"), ["⌃", "ß"])
+assert.deepStrictEqual(K.caps("SUPER + section"), ["⌘", "§"])
 assert.ok(K.isMouse(cat.find(e => e.id === "move-window")))
 
 // recording: Qt key codes and modifiers -> Hyprland combos

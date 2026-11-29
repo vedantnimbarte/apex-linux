@@ -45,6 +45,8 @@ sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-too
 for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/apex/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done
 # The shell, installer and greeter are Quickshell configs of their own: they get the translations as a link.
 for dir in shell installer greeter; do ln -sfn ../ui/I18n.qml "$pkg/usr/share/apex/$dir/I18n.qml"; done
+# Quickshell only loads files inside an app's folder: the Calculator gets the shell's maths as a link.
+ln -sfn ../shell/logic.js "$pkg/usr/share/apex/calculator/logic.js"
 echo "$base" > "$pkg/usr/share/apex/version"
 
 # Where updates come from (unsigned for now: HTTPS from GitHub only).
@@ -88,7 +90,10 @@ EOF
 install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
 sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
 # Apex's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
-echo "activate-noawait update-initramfs" > "$pkg/DEBIAN/triggers"
+# …and give apps Apex's names again whenever a package changes a launcher (postinst); /usr/share/apex too,
+# where the renamed apps' own launchers go (dpkg sees their removal there).
+printf '%s\n' "activate-noawait update-initramfs" "interest-noawait /usr/share/applications" \
+	"interest-noawait /usr/share/apex" > "$pkg/DEBIAN/triggers"
 
 deb=$OUT/apex-desktop_${version}_all.deb
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/dev/null
