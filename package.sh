@@ -45,6 +45,8 @@ sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/apex/* "$pkg"/etc/initramfs-too
 for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/apex/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done
 # The shell, installer and greeter are Quickshell configs of their own: they get the translations as a link.
 for dir in shell installer greeter; do ln -sfn ../ui/I18n.qml "$pkg/usr/share/apex/$dir/I18n.qml"; done
+# Quickshell only loads files inside an app's folder: the Calculator gets the shell's maths as a link.
+ln -sfn ../shell/logic.js "$pkg/usr/share/apex/calculator/logic.js"
 echo "$base" > "$pkg/usr/share/apex/version"
 
 # Where updates come from (unsigned for now: HTTPS from GitHub only).
