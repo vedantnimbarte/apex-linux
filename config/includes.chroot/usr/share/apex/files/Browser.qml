@@ -63,7 +63,7 @@ FloatingWindow {
     readonly property int cols: Math.max(1, Math.floor(grid.width / grid.cellWidth))
 
     Component.onCompleted: {
-        pendingSelect = start.select ? [start.select] : []
+        pendingSelect = start.select ?? []
         go(start.path || app.home, false)
     }
     Connections {

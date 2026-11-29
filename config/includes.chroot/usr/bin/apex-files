@@ -4,6 +4,7 @@
                              without PATH, the home folder. trash:/// opens the Trash.
   apex-files serve           the app's helper: one JSON request per line on stdin, one JSON reply or event
                              per line on stdout. Runs until stdin closes.
+  apex-files dbus            "Show in Folder" for other apps (org.freedesktop.FileManager1), started by D-Bus.
 Listing, the Trash, volumes and "Open With" go through GIO (gvfs); copying, moving and archives are plain Python,
 with progress. Nothing is ever overwritten: a name that's taken gets " 2", " 3"… ("Keep Both")."""
 import errno
@@ -815,24 +816,83 @@ class Server:
 
 # ---------------------------------------------------------------- command line
 
-def open_windows(args):
-    paths = [to_path(a) for a in args] or [HOME]
-    if subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", paths[0]], capture_output=True).returncode == 0:
-        for p in paths[1:]:
-            subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", p], capture_output=True)
+def open_windows(targets, detach=False):
+    """A Files window for each target: a folder, or a file (its folder opens with it selected). A target can be
+    several files of one folder joined by newlines, which open in one window, all selected. Goes through the
+    running Files (IPC), or starts it: in place of this process, or beside it when DETACH."""
+    targets = targets or [HOME]
+    if subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", targets[0]], capture_output=True).returncode == 0:
+        for t in targets[1:]:
+            subprocess.run(["qs", "ipc", "-p", APP, "call", "files", "open", t], capture_output=True)
         return 0
-    os.environ["APEX_FILES_OPEN"] = "\n".join(paths)
-    os.execvp("qs", ["qs", "-p", APP])
+    env = dict(os.environ, APEX_FILES_OPEN=json.dumps(targets))
+    if detach:
+        subprocess.Popen(["qs", "-p", APP], env=env, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+    os.execvpe("qs", ["qs", "-p", APP], env)
+
+
+# ---------------------------------------------------------------- "Show in Folder" (org.freedesktop.FileManager1)
+
+FM1 = """<node><interface name="org.freedesktop.FileManager1">
+  <method name="ShowFolders"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+  <method name="ShowItems"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+  <method name="ShowItemProperties"><arg type="as" name="URIs" direction="in"/><arg type="s" name="StartupId" direction="in"/></method>
+</interface></node>"""
+
+
+def fm1_targets(uris, folders=False):
+    """The windows a FileManager1 call opens: each folder (ShowFolders), or one window per folder with its items
+    selected (ShowItems, ShowItemProperties). Only local files; other URIs are skipped."""
+    paths = [to_path(u, "/") for u in uris if u.startswith(("file://", "/"))]
+    if folders:
+        return paths
+    groups = {}
+    for p in paths:
+        groups.setdefault(os.path.dirname(p), []).append(p)
+    return ["\n".join(g) for g in groups.values()]
+
+
+def file_manager1(idle=30):
+    """Serve org.freedesktop.FileManager1 on the session bus: "Show in Folder" in Firefox, Chromium, Thunderbird,
+    download managers… D-Bus starts this on demand; it quits after IDLE seconds without a call."""
+    g = gi()
+    loop = GLib.MainLoop()
+    timer = [0]
+
+    def rest():
+        if timer[0]:
+            GLib.source_remove(timer[0])
+        timer[0] = GLib.timeout_add_seconds(idle, lambda: loop.quit() or False)
+
+    def call(conn, sender, path, iface, method, params, invocation):
+        uris = params.unpack()[0]
+        targets = fm1_targets(uris, folders=method == "ShowFolders")
+        if targets:
+            open_windows(targets, detach=True)
+        invocation.return_value(None)
+        rest()
+
+    node = g.DBusNodeInfo.new_for_xml(FM1)
+    g.bus_own_name(g.BusType.SESSION, "org.freedesktop.FileManager1", g.BusNameOwnerFlags.REPLACE,
+                   lambda conn, name: conn.register_object("/org/freedesktop/FileManager1", node.interfaces[0], call, None, None),
+                   None, lambda *a: loop.quit())
+    rest()
+    loop.run()
+    return 0
 
 
 def main(argv):
     if argv[1:2] == ["serve"]:
         Server().run()
         return 0
+    if argv[1:2] == ["dbus"]:
+        return file_manager1()
     if argv[1:2] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
-    return open_windows([a for a in argv[1:] if not a.startswith("--")])
+    return open_windows([to_path(a) for a in argv[1:] if not a.startswith("--")])
 
 
 if __name__ == "__main__":
