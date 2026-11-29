@@ -356,6 +356,129 @@ function apex.show_desktop()
 	end
 end
 
+------------------------------------------------------------------- desktops
+-- Desktops are workspaces 1, 2, 3…; the shell numbers them by position (Desktop 1, 2, 3…), so a gap left by
+-- a removed desktop never shows, and ⌃1…⌃9 go to the first…ninth. As on a Mac, a window that goes full screen
+-- (⌃⌘F, the green button, or the app itself: a video, a game) gets a desktop of its own right after the one
+-- it was on, and goes back there when it leaves full screen or closes.
+-- ponytail: one row of desktops for all screens; per-screen rows like the Mac's if multi-monitor needs it.
+apex.fs = apex.fs or {}          -- full-screen window address -> the desktop it came from (kept across reloads)
+local moving = false             -- our own moves fire window.fullscreen too: ignore those
+
+local function desktop_ids()
+	local ids = {}
+	for _, ws in ipairs(hl.get_workspaces()) do
+		if ws.id > 0 then ids[#ids + 1] = ws.id end
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- Desktop number `n` (by position). Past the last one: new desktops after it, as ⌃5 always made desktop 5.
+local function desktop_at(n)
+	local ids = desktop_ids()
+	return ids[n] or (ids[#ids] or 0) + n - #ids
+end
+
+-- A desktop's tiling choice moves with it when desktops shift along.
+local function move_tiling(from, to)
+	local t = apex.tiled[from]
+	apex.tiled[from] = nil
+	if wsRules[from] then wsRules[from]:set_enabled(false) end
+	apex.tiled[to] = t
+	local on = t == nil and tileDefault or t
+	if wsRules[to] then
+		wsRules[to]:set_enabled(on ~= tileDefault)
+	elseif on ~= tileDefault then
+		ws_rule(to)
+		float_overrides()
+	end
+end
+
+-- Free the number after `id`: the desktops right after it move one along, with their windows.
+local function make_room(id)
+	local taken = {}
+	for _, i in ipairs(desktop_ids()) do taken[i] = true end
+	local last = id
+	while taken[last + 1] do last = last + 1 end
+	for i = last, id + 1, -1 do
+		for _, w in ipairs(hl.get_workspace_windows(i)) do
+			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(i + 1), follow = false }))
+		end
+		move_tiling(i, i + 1)
+		for a, from in pairs(apex.fs) do
+			if from == i then apex.fs[a] = i + 1 end
+		end
+	end
+end
+
+hl.on("window.fullscreen", function(w)
+	if moving or not w or not w.workspace or w.workspace.special or w.workspace.id < 1 then return end
+	local full, from = w.fullscreen >= 2, apex.fs[w.address]
+	if full and not from then
+		local ws = w.workspace
+		if ws.windows <= 1 then return end            -- alone already: this is its own desktop
+		moving = true
+		make_room(ws.id)
+		apex.fs[w.address] = ws.id
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id + 1) }))
+		local now = hl.get_window(sel(w))             -- moving can drop full screen: keep it
+		if now and now.fullscreen < 2 then
+			hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "set" }))
+		end
+		moving = false
+	elseif not full and from then
+		apex.fs[w.address] = nil
+		moving = true
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(from) }))
+		moving = false
+	end
+end)
+
+-- Closing a full-screen app goes back to the desktop it came from (its own one then disappears).
+hl.on("window.close", function(w)
+	local from = w and apex.fs[w.address]
+	if not from then return end
+	apex.fs[w.address] = nil
+	local active = hl.get_active_workspace()
+	if active and w.workspace and active.id == w.workspace.id then
+		hl.dispatch(hl.dsp.focus({ workspace = tostring(from) }))
+	end
+end)
+
+-- Remove a desktop (Mission Control's ×, the menu bar's desktop menu). Its windows move to the desktop before
+-- it (after it, for the first one), out of full screen; nothing closes. The last desktop stays.
+function apex.remove_desktop(id)
+	local ids = desktop_ids()
+	if #ids < 2 then return end
+	local active = hl.get_active_workspace()
+	id = id or (active and active.id)
+	local to
+	for k, i in ipairs(ids) do
+		if i == id then to = ids[k - 1] or ids[k + 1] end
+	end
+	if not to then return end
+	moving = true
+	for _, w in ipairs(hl.get_workspace_windows(id)) do
+		if w.fullscreen >= 2 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "unset" })) end
+		apex.fs[w.address] = nil
+		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(to), follow = false }))
+	end
+	moving = false
+	for a, from in pairs(apex.fs) do
+		if from == id then apex.fs[a] = to end
+	end
+	if active and active.id == id then hl.dispatch(hl.dsp.focus({ workspace = tostring(to) })) end
+end
+
+apex.desktop_at = desktop_at
+
+-- A new desktop after the last one (Mission Control's +, the desktop menu).
+function apex.new_desktop()
+	local ids = desktop_ids()
+	hl.dispatch(hl.dsp.focus({ workspace = tostring((ids[#ids] or 0) + 1) }))
+end
+
 -- Cmd+Tab app switcher (Switcher.qml). While it's open, Q/H/arrows/Esc act on it; releasing Cmd switches.
 apex.switching = false
 local function switcher(cmd)
@@ -451,8 +574,8 @@ local ACTIONS = {
 	launchpad = sh(IPC .. "launchpad toggle"),
 	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "e-1" }),
 	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "e+1" }),
-	["desktop-go"] = function(i) hl.dispatch(hl.dsp.focus({ workspace = i })) end,
-	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = i })) end,
+	["desktop-go"] = function(i) hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(i)) })) end,
+	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = tostring(desktop_at(i)) })) end,
 
 	spotlight = sh(IPC .. "spotlight toggle"),
 	files = sh(FILES),

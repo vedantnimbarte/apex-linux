@@ -159,3 +159,15 @@ function monthGrid(year, month, firstDay) {
     while (out.length % 7) out.push(0)
     return out
 }
+
+// Desktops as the shell shows them: workspaces with a positive id, in order, numbered by position (1, 2, 3…)
+// so a gap left by a removed desktop never shows. A desktop holding one full-screen window is that app's own
+// desktop (as on a Mac): `cls` is its app id, for its name and icon; otherwise "".
+//   workspaces: [{ id }]; windows: [{ ws, fullscreen, cls }] (fullscreen: Hyprland's 0..3; 2 and 3 are full screen)
+function desktops(workspaces, windows) {
+    return workspaces.filter(w => w.id > 0).sort((a, b) => a.id - b.id).map((w, i) => {
+        const mine = windows.filter(t => t.ws === w.id)
+        const own = mine.length === 1 && mine[0].fullscreen >= 2
+        return { id: w.id, n: i + 1, cls: own ? mine[0].cls : "" }
+    })
+}

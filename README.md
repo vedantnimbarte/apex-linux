@@ -33,8 +33,11 @@ from the catalog, searches the web, or asks AI (Claude with your key, or a local
 
 ![Mission Control: every window side by side, with the desktops strip at the top](docs/screenshots/mission-control.png)
 
-Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, or add
-a desktop with +.
+Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, add
+a desktop with +, or remove one with the × on its corner (its windows move to the desktop before it). Swipe left
+or right with three fingers to change desktops. As on a Mac, an app in full screen (the green button, ⌃⌘F, or a
+video or game going full screen) gets a desktop of its own next to yours, and the menu bar shows which desktop
+you're on: click it for a list of desktops.
 
 ### Control Center
 
@@ -82,7 +85,8 @@ Apex can replace the whole disk, or install into free space next to Windows.
 | Launchpad | F4, the Dock or Spotlight: every app on one frosted screen; type to filter |
 | Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
 | Spotlight | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `apex-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
-| Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops |
+| Mission Control | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
+| Desktops | Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position). Full-screen apps (green button, ⌃⌘F, videos, games) get a desktop of their own after the current one and go back when they leave full screen. The menu bar shows the desktop number (the app's icon on its own desktop); click for every desktop, New Desktop, Remove This Desktop |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). Every shortcut can be changed or turned off in System Settings > Keyboard (defaults: `shortcuts.txt`) |
 | Themes | Apex Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Spotlight or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Spotlight (⌃⇧⌘Space) or by voice; `apex-theme install <git URL>` adds more (format: `/usr/share/apex/themes/README.md`) |
 | System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Shift), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Time Machine, Snapshots, Software Update, About. `apex-settings get/set` does the same from a terminal |
@@ -197,12 +201,15 @@ hardware reboots normally.
 ## Known limits
 
 - **Title bars**: GTK apps (Text Editor, Ptyxis…) and Apex's own apps have Apex window buttons, and are
-  dragged by their title bar (double-click maximizes, dropping on a screen edge fills that half). Apps that leave
+  dragged by their title bar (dropping on a screen edge fills that half). The green button is full screen, as on
+  a Mac; in GTK and Qt apps a double-click on the title bar is too (both send the same request), while Apex's
+  own apps maximize on a double-click. Apps that leave
   window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
   none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet:
   move them with Cmd+drag.
 - **Patched Hyprland**: `build.sh` builds Debian's Hyprland 0.55.2 with `patches/hyprland` (title-bar
-  dragging and minimize, frames after absolute pointer motion for VMs such as Hyper-V); the first build takes
+  dragging and minimize, the green button as full screen, frames after absolute pointer motion for VMs such as
+  Hyper-V); the first build takes
   about 20 minutes more. Native builds only: an arm64 ISO built on an arm64 machine (as the release workflow
   does) gets the patches too, but cross-building arm64 under qemu-user (`--arch arm64` on amd64) keeps Debian's
   Hyprland, without these.
@@ -216,6 +223,9 @@ hardware reboots normally.
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
 - **Files** has no tabs and doesn't connect to network servers (SMB, SFTP) or phones yet: disks and USB sticks
   only. Videos and PDFs show a thumbnail once another app (Loupe, Firefox…) has made one; pictures always do.
+- **Desktops** are one row shared by all screens (a Mac has a row per screen), and a desktop moves along when a
+  full-screen app takes the place after yours, so ⌃3 can then mean the desktop that was 2. Desktops are numbered
+  by position, never by an internal number.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
   Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
   started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space

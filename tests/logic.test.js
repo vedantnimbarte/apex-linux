@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/apex/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -98,6 +98,20 @@ assert.strictEqual(nov.length % 7, 0)
 assert.deepStrictEqual(nov.slice(0, 7), [0, 0, 0, 0, 0, 0, 1], "Monday-first week")
 assert.deepStrictEqual(L.monthGrid(2026, 10, 0).slice(0, 2), [1, 2], "Sunday-first week")
 assert.strictEqual(L.monthGrid(2028, 1, 1).filter(Boolean).length, 29, "leap year")
+
+// desktops: numbered by position (gaps don't show); one full-screen window = that app's own desktop
+{
+    const ws = [{ id: 3 }, { id: 1 }, { id: -98 }, { id: 4 }]           // -98: a special workspace (minimized)
+    const wins = [{ ws: 1, fullscreen: 0, cls: "firefox" }, { ws: 1, fullscreen: 0, cls: "kitty" },
+                  { ws: 3, fullscreen: 2, cls: "mpv" }, { ws: 4, fullscreen: 2, cls: "a" }, { ws: 4, fullscreen: 0, cls: "b" }]
+    assert.deepStrictEqual(L.desktops(ws, wins), [
+        { id: 1, n: 1, cls: "" },
+        { id: 3, n: 2, cls: "mpv" },          // alone and full screen: its own desktop
+        { id: 4, n: 3, cls: "" },             // full screen, but sharing the desktop
+    ])
+    assert.deepStrictEqual(L.desktops([{ id: 2 }], [{ ws: 2, fullscreen: 1, cls: "x" }]), [{ id: 2, n: 1, cls: "" }], "maximized isn't full screen")
+    assert.deepStrictEqual(L.desktops([{ id: 1 }], []), [{ id: 1, n: 1, cls: "" }], "an empty desktop")
+}
 
 console.log("logic.js: all checks passed")
 

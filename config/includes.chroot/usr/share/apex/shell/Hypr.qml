@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "logic.js" as Logic
 
 // Bridge to Hyprland: Lua helpers from apex.lua, dispatchers, window lookups.
 Singleton {
@@ -31,6 +32,16 @@ Singleton {
     function cmd(key, shift) { lua(`apex.cmd("${key}"${shift ? ", true" : ""})`) }
 
     readonly property var toplevels: Hyprland.toplevels.values
+
+    // Desktops by position (Desktop 1, 2, 3…; cls set on a full-screen app's own desktop), and the current one.
+    // Removing and adding go through apex.lua: apex.remove_desktop(id), apex.new_desktop().
+    readonly property var desktops: Logic.desktops(
+        Hyprland.workspaces.values.map(w => ({ id: w.id })),
+        toplevels.map(t => ({ ws: t.workspace?.id ?? 0, fullscreen: t.lastIpcObject?.fullscreen ?? 0, cls: cls(t) })))
+    readonly property var desktop: desktops.find(d => d.id === (Hyprland.focusedWorkspace?.id ?? 1)) ?? desktops[0] ?? null
+    function desktopName(d) { return d.cls ? Apps.name(d.cls) : "Desktop " + d.n }
+    function removeDesktop(id) { lua(id === undefined ? "apex.remove_desktop()" : `apex.remove_desktop(${id})`) }
+    function newDesktop() { lua("apex.new_desktop()") }
 
     // Window addresses, most recently focused first (Cmd+Tab order).
     property var mru: []
