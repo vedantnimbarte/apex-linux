@@ -419,8 +419,10 @@ Page {
                             text: K.caps(K.split(row.keys)[0] || row.e.keys).slice(-1)[0]
                         }
 
-                        Text {         // reset this one
-                            visible: !row.asking && page.mine[row.e.id] !== undefined
+                        Text {         // reset this one; keeps its space so the keys don't jump when it appears
+                            readonly property bool shown: page.mine[row.e.id] !== undefined
+                            visible: !row.asking
+                            opacity: shown ? 1 : 0
                             anchors.verticalCenter: parent.verticalCenter
                             text: "↺"
                             color: resetMouse.containsMouse ? Theme.accent : Theme.textDim
@@ -428,6 +430,7 @@ Page {
                             MouseArea {
                                 id: resetMouse
                                 anchors { fill: parent; margins: -4 }
+                                enabled: parent.shown
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: Theme.set("shortcuts", K.withReset(page.mine, row.e.id))
