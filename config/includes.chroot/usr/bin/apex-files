@@ -599,6 +599,55 @@ class Server:
     def op_places(self, rid, r):
         return {"favourites": favourites(), "volumes": volumes(self.vm), "trash": trash_count()}
 
+    def op_connect(self, rid, r):
+        """Connect to Server: mount URI (smb://, sftp://, ftp://, dav(s)://…) with GIO and reply with its folder
+        (gvfs-fuse gives it a path, so Files browses it like any other). When the server wants a password, or
+        asks a question (an unknown SSH host key), the reply says so ("need") and the window asks the person,
+        then calls again with "user"/"password"/"domain" or "anonymous", or the chosen "answer"."""
+        g = gi()
+        f = g.File.new_for_uri(r["uri"])
+        op = g.MountOperation()
+        state = {"asked": 0, "question": None}
+
+        def ask_password(o, message, user, domain, flags):
+            state["asked"] += 1
+            given = r.get("password") is not None or r.get("anonymous")
+            if not given or state["asked"] > 1:      # nothing to answer with, or it was refused: ask the person
+                state["need"] = {"need": "password", "message": message, "user": user or r.get("user") or "",
+                                 "anonymous": bool(flags & g.AskPasswordFlags.ANONYMOUS_SUPPORTED),
+                                 "domain": bool(flags & g.AskPasswordFlags.NEED_DOMAIN), "refused": given}
+                return o.reply(g.MountOperationResult.ABORTED)
+            if r.get("anonymous"):
+                o.set_anonymous(True)
+            else:
+                o.set_username(r.get("user") or user or "")
+                o.set_domain(r.get("domain") or domain or "")
+                o.set_password(r["password"])
+            o.set_password_save(g.PasswordSave.NEVER)
+            o.reply(g.MountOperationResult.HANDLED)
+
+        def ask_question(o, message, choices):
+            if r.get("answer") is not None and 0 <= int(r["answer"]) < len(choices):
+                o.set_choice(int(r["answer"]))
+                return o.reply(g.MountOperationResult.HANDLED)
+            state["need"] = {"need": "question", "message": message, "choices": list(choices)}
+            o.reply(g.MountOperationResult.ABORTED)
+
+        def done(src, res):
+            try:
+                src.mount_enclosing_volume_finish(res)
+            except GLib.Error as e:
+                if "need" in state:
+                    return self.reply(rid, **state["need"])
+                if not e.matches(g.io_error_quark(), g.IOErrorEnum.ALREADY_MOUNTED):
+                    return self.reply(rid, error=e.message)
+            path = f.get_path()
+            self.reply(rid, path=path or "", error="" if path else "Mounted, but it has no folder path (gvfs-fuse isn't running).")
+
+        op.connect("ask-password", ask_password)
+        op.connect("ask-question", ask_question)
+        f.mount_enclosing_volume(g.MountMountFlags.NONE, op, None, done)
+
     def op_watch(self, rid, r):
         """Report changes in folder PATH for window WIN (one folder per window)."""
         g = gi()
