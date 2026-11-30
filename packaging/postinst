@@ -55,6 +55,13 @@ cp /usr/share/opal/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/
 
 rename_apps
 
+# Hibernate's kernel options were in opal-hibernate.cfg, which GRUB reads before opal.cfg: opal.cfg then reset
+# them and resuming never worked. Same file, read last now.
+if [ -f /etc/default/grub.d/opal-hibernate.cfg ]; then
+	mv /etc/default/grub.d/opal-hibernate.cfg /etc/default/grub.d/zz-opal-hibernate.cfg
+	command -v update-grub >/dev/null && update-grub >/dev/null 2>&1 || true
+fi
+
 # Opal's services: enabled on first install; one the user turned off stays off.
 for unit in opal-firstboot.service opal-power.service opal-update-check.timer opal-atomic-merge.service; do
 	if deb-systemd-helper --quiet was-enabled "$unit"; then

@@ -707,5 +707,6 @@ hl.on("hyprland.start", function()
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("opal-agent import-keys")
 	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.
-	hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
+	-- (xdg-desktop-autostart.target refuses a manual start: opal-session.target pulls it in.)
+	hl.exec_cmd("systemctl --user start opal-session.target")
 end)

@@ -32,6 +32,7 @@ run() {
 			continue
 		fi
 		start-hyprland
+		systemctl --user stop opal-session.target 2>/dev/null   # login items and session services end with it
 		[ -f "$SWITCH" ] || break      # a plain log out: back to the login screen
 	done
 }

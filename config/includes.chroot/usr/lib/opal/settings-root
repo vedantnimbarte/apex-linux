@@ -159,7 +159,7 @@ user_delete() {
 # The image goes to /swap/hibernate on its own subvolume (@swap, next to @ and @home): snapshots and atomic
 # updates leave it alone. Low priority, so zram stays the swap in daily use.
 SWAPFILE=/swap/hibernate
-GRUB_HIB=/etc/default/grub.d/opal-hibernate.cfg
+GRUB_HIB=/etc/default/grub.d/zz-opal-hibernate.cfg   # read after opal.cfg, which sets GRUB_CMDLINE_LINUX_DEFAULT
 RESUME_CONF=/etc/initramfs-tools/conf.d/resume
 hibernate_on() {
 	local dev uuid top size offset
