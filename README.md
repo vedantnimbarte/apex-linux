@@ -157,6 +157,7 @@ config/                   live-build tree
     usr/bin/opal-*            firstboot, session, settings, store, screenshot/record, update/atomic, backup,
                               agent/mcp/index/voice/appmenu, app installs
     usr/lib/opal/             root helpers (pkexec): opal-get-root, backup-root, snapshots; agent-proxy
+    etc/apparmor.d/           AppArmor profiles for the pkexec root helpers (complain mode; tools/apparmor-check.sh)
     etc/initramfs-tools/      overlay for booting read-only snapshots
     etc/skel/                 per-user defaults (hyprland.lua, dock, GTK, kitty)
     usr/bin/opal-terminal     opens the terminal (Ptyxis; `opal-settings set terminal kitty` for kitty)

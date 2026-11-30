@@ -50,6 +50,9 @@ jobs:
           for f in tests/*.sh; do [ -f "$f" ] && { bash -n "$f" || fail=1; }; done
           exit $fail
 
+      - name: AppArmor profiles of the root helpers parse
+        run: bash tools/apparmor-check.sh parse
+
       - name: opal-desktop package builds
         run: bash package.sh dist && dpkg-deb -I dist/*.deb | grep -E 'Package|Version'
 
