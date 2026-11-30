@@ -216,11 +216,12 @@ flatpak
 poppler-utils
 
 # Hardware: firmware updates (Software Update), Thunderbolt docks, screen rotation on 2-in-1s,
-# on-screen keyboard (Accessibility)
+# on-screen keyboard, Sticky Keys and Slow Keys (Accessibility; keyd stays off until they're turned on)
 fwupd
 bolt
 iio-sensor-proxy
 wvkbd
+keyd
 
 # Typing other scripts (Keyboard > Input Sources); the engines install on demand (catalog im-*)
 fcitx5

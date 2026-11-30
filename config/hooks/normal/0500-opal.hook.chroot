@@ -15,7 +15,8 @@ fi
 # Firmware update metadata, daily (Software Update lists what fwupd finds).
 systemctl enable fwupd-refresh.timer 2>/dev/null || true
 systemctl set-default graphical.target
-for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer; do
+# keyd (enabled by its package) runs only once Accessibility's Sticky Keys or Slow Keys write its config.
+for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer keyd.service; do
 	systemctl disable "$unit" 2>/dev/null || true
 done
 

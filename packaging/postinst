@@ -68,5 +68,12 @@ if [ -d /run/systemd/system ]; then
 	udevadm control --reload-rules 2>/dev/null || true
 fi
 
+# keyd's install enables it; Opal runs it only while a config exists (Accessibility's Sticky Keys and Slow Keys
+# write /etc/keyd/opal-a11y.conf). Someone's own /etc/keyd/*.conf keeps it on.
+if [ -e /usr/lib/systemd/system/keyd.service ] && ! ls /etc/keyd/*.conf >/dev/null 2>&1; then
+	deb-systemd-helper disable keyd.service >/dev/null || true
+	[ ! -d /run/systemd/system ] || systemctl stop keyd.service 2>/dev/null || true
+fi
+
 # GTK defaults (etc/dconf/db/local.d).
 command -v dconf >/dev/null && dconf update || true

@@ -31,7 +31,8 @@ files; never edit files under /usr/share/opal (they're replaced on update).
 - `mcp` (bool, default true): agents get the `opal` MCP server; `agentMemory` (`80%`, `""` = no limit), `agentCpu` (`50%` of all cores);
   `agentNetwork` for `--sandbox` sessions: `all` | `allowlist` (`~/.config/opal/agent-allow.txt`) | `none`
 - Accessibility: `reduceMotion` (bool: Hyprland animations off), `zoom` (1 = off … 4: screen zoom around the pointer), `zoomKeys` (bool: zoom shortcuts on),
-  `cursorSize` (24–96), `textScale` (1, 1.15, 1.3, 1.5; also GTK's text-scaling-factor), `increaseContrast` (bool; GTK HighContrast), `screenReader` (bool: Orca)
+  `cursorSize` (24–96), `textScale` (1, 1.15, 1.3, 1.5; also GTK's text-scaling-factor), `increaseContrast` (bool; GTK HighContrast), `screenReader` (bool: Orca); Sticky Keys and Slow Keys are system-wide, not settings keys:
+  `pkexec /usr/lib/opal/settings-root sticky-keys on|off`, `slow-keys 200…1000|off` (keyd, `/etc/keyd/opal-a11y.conf`)
 - `clock24` (bool, default false: 24-hour menu bar clock), `menuBarDate` (bool, default true: date in the menu bar)
 - `notifyApps`: `{"firefox-esr": {"name": "Firefox", "icon": "…", "allow": true, "banners": true, "sound": true}}` (apps are added as they notify)
 - `terminal`: `ptyxis` | `kitty` (opal-terminal); `widgets`: desktop widgets (read by shell/Widgets.qml)
