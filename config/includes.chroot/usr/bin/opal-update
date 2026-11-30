@@ -2,11 +2,15 @@
 # Software Update: refresh and upgrade everything: the system and Opal (apt; a Btrfs snapshot is taken first by
 # snapper's apt hook), then apps from Flathub (yours, no password; the system's, when there are any).
 set -e
-# Administrators use sudo; a standard account (separate administrator) can't, so polkit asks for an administrator.
-as_root() { if id -nG | tr ' ' '\n' | grep -qx sudo; then sudo "$@"; else pkexec "$@"; fi; }
 echo "Checking for updates…"
-as_root apt-get update
-as_root apt-get full-upgrade
+# Administrators use sudo; a standard account (separate administrator) can't, so polkit asks for an
+# administrator, once for both steps.
+if id -nG | tr ' ' '\n' | grep -qx sudo; then
+	sudo apt-get update
+	sudo apt-get full-upgrade
+else
+	pkexec /bin/sh -c 'apt-get update && apt-get full-upgrade'
+fi
 if command -v flatpak >/dev/null; then
 	echo
 	echo "Updating apps from Flathub…"
