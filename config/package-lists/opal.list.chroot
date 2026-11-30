@@ -66,8 +66,9 @@ btrfs-progs
 dosfstools
 cryptsetup
 cryptsetup-initramfs
-# Unlock with the TPM and a PIN (Settings › Fingerprint & Password, initramfs-tools/hooks/opal-tpm):
-# systemd's unlock tool and TPM2 plugin, and the TPM libraries it loads at run time.
+# Unlock with the TPM and a PIN (installer, Settings › Fingerprint & Password, initramfs-tools/hooks/opal-tpm):
+# systemd's unlock and enrol tools (systemd-cryptenroll) and TPM2 plugin, and the TPM libraries they load at
+# run time (libtss2-esys brings libtss2-mu and the device TCTI).
 systemd-cryptsetup
 libtss2-esys-3.0.2-0t64
 libtss2-rc0t64

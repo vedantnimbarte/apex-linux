@@ -49,8 +49,17 @@ tpm2_pcrextend "7:sha256=$(printf 'SecureBoot=1' | sha256sum | cut -d' ' -f1)"
 
 truncate -s 40M "$T/disk.img"
 printf 'recovery-pass' | cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --batch-mode "$T/disk.img" -
-PASSWORD=recovery-pass NEWPIN=482916 systemd-cryptenroll --tpm2-device="swtpm:port=$port" --tpm2-pcrs=7 \
-	--tpm2-with-pin=yes "$T/disk.img" >/dev/null
+# Enrol as the installer does (install-engine's enroll_tpm; settings-root tpm on runs the same command).
+python3 - "$SRC/config/includes.chroot/usr/lib/opal/install-engine" "$T/disk.img" "swtpm:port=$port" <<'EOF'
+import importlib.machinery, importlib.util, sys
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader("engine", sys.argv[1])
+E = importlib.util.module_from_spec(importlib.util.spec_from_loader("engine", loader))
+loader.exec_module(E)
+problem = E.enroll_tpm(sys.argv[2], "recovery-pass", "482916", tpm=sys.argv[3])
+sys.exit(f"FAIL install-engine enroll_tpm: {problem}" if problem else 0)
+EOF
+echo "ok   the installer's enrolment (install-engine enroll_tpm)"
 modprobe dm_crypt
 loop=$(losetup -f --show "$T/disk.img")
 printf 'NAME=opaltest\nUUID=%s\n' "$(cryptsetup luksUUID "$T/disk.img")" > "$T/conf"

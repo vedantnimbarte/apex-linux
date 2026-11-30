@@ -24,8 +24,10 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 
 ## Unlocking the disk with the TPM and a PIN
 
-System Settings › Fingerprint & Password › Disk Encryption › Unlock with a PIN. It needs a TPM 2.0 chip and
-Secure Boot turned on.
+In the installer (under the encryption password), or later in System Settings › Fingerprint & Password ›
+Disk Encryption › Unlock with a PIN. It needs a TPM 2.0 chip and Secure Boot turned on. The installer sets it
+up from the USB drive, which starts through the same signed shim and GRUB as the installed system, so the
+PIN works from the first start; if setting it up fails, the install carries on with the disk password.
 
 - **How it works.** A new key for the encrypted disk is sealed inside the TPM chip
   (`systemd-cryptenroll --tpm2-pcrs=7 --tpm2-with-pin=yes`). At start, Opal asks for the PIN, and the TPM

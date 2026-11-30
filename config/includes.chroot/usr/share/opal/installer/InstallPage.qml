@@ -64,6 +64,15 @@ Item {
         }
         Text {
             Layout.fillWidth: true
+            visible: Engine.warning !== "" && !Engine.error
+            text: Engine.warning
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            color: Style.text
+            font { family: Style.font; pixelSize: 13 }
+        }
+        Text {
+            Layout.fillWidth: true
             Layout.topMargin: 24
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
