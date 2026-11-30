@@ -74,7 +74,12 @@ dev-tools) apt_install build-essential pkg-config libssl-dev zlib1g-dev libffi-d
 docker)
 	apt_install docker.io docker-cli docker-compose
 	systemctl enable --now docker.service
-	if [ -n "$user" ]; then usermod -aG docker "$user"; fi ;;
+	# The docker group is as powerful as root: only administrators join it by themselves. A standard account
+	# (separate administrator, Setup Assistant) keeps that boundary; an administrator can add it on purpose.
+	if [ -n "$user" ]; then
+		if id -nG "$user" | tr ' ' '\n' | grep -qx sudo; then usermod -aG docker "$user"
+		else echo "$user is a standard account: not added to the docker group (it's as powerful as an administrator)." >&2; fi
+	fi ;;
 ollama)
 	ollama_fetch "ollama-linux-$(dpkg --print-architecture)"
 	if has_amd; then ollama_fetch ollama-linux-amd64-rocm; fi

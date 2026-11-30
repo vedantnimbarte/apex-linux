@@ -1,0 +1,6 @@
+# While keyd runs (Accessibility › Sticky Keys or Slow Keys), every key comes from its virtual keyboard:
+# count that as the built-in keyboard, so the trackpad still ignores touches while typing.
+[keyd virtual keyboard]
+MatchUdevType=keyboard
+MatchName=keyd virtual keyboard
+AttrKeyboardIntegration=internal

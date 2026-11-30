@@ -25,6 +25,14 @@ Page {
     }
     Timer { interval: 5000; running: true; repeat: true; onTriggered: { probe.running = true; atomicProbe.running = true; autoProbe.running = true } }
 
+    // The next Debian release, once Debian has released it and this system is on the one before: ["forky", "14"].
+    property var nextDebian: []
+    Process {
+        running: true
+        command: ["opal-release-upgrade", "--check"]
+        stdout: StdioCollector { onStreamFinished: page.nextDebian = text.trim().split(" ").filter(Boolean) }
+    }
+
     // Firmware (fwupd: computer, SSD, dock, keyboard…), from the metadata fwupd-refresh.timer fetches daily.
     property var firmware: []        // device names with an update
     Process {
@@ -56,6 +64,20 @@ Page {
                 text: page.pending.length ? "Update Now…" : "Check Now…"
                 primary: page.pending.length > 0
                 onClicked: Quickshell.execDetached(["opal-terminal", "--title", "Software Update", "--", "opal-update"])
+            }
+        }
+    }
+
+    Group {
+        visible: page.nextDebian.length === 2
+        SRow {
+            label: I18n.tr("Opal on Debian %1 is available", page.nextDebian[1] ?? "")
+            icon: "system-software-update-symbolic"
+            detail: I18n.tr("Debian's new release, “%1”, with newer apps, drivers and Linux. A snapshot is taken first, so you can go back.", page.nextDebian[0] ?? "")
+            Button {
+                text: I18n.tr("Upgrade…")
+                onClicked: Quickshell.execDetached(["opal-terminal", "--title", I18n.tr("Upgrade to Debian %1", page.nextDebian[1]), "--hold", "--",
+                                                    "pkexec", "/usr/bin/opal-release-upgrade"])
             }
         }
     }

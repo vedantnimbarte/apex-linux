@@ -61,10 +61,13 @@ chmod 755 auto/config config/hooks/normal/*.hook.chroot config/hooks/normal/*.ho
 	config/includes.chroot/usr/lib/opal/* \
 	config/includes.chroot/usr/lib/live/config/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* \
-	config/includes.chroot/etc/initramfs-tools/scripts/*/*
+	config/includes.chroot/etc/initramfs-tools/scripts/*/* \
+	config/includes.chroot/etc/initramfs/post-update.d/* \
+	config/includes.chroot/etc/kernel/postrm.d/*
 find config -name __pycache__ -prune -exec rm -rf {} +
 sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bin/* \
-	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/*
+	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/* \
+	config/includes.chroot/etc/initramfs/post-update.d/* config/includes.chroot/etc/kernel/postrm.d/*
 find config/includes.chroot/usr/lib/opal -type f -exec sed -i 's/\r$//' {} +
 
 if [ -n "$DEV_KEY" ]; then
@@ -100,13 +103,16 @@ fi
 
 # Hyprland with Opal's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
 # Debian's source package once per patch set and cached; live-build installs config/packages.chroot.
+# With it, the hyprbars plugin (title bars for apps that leave them to the compositor, patches/hyprbars),
+# built against the same tree: a plugin must match its Hyprland's headers and version hash exactly.
 # ponytail: native builds only (under qemu-user it would take hours: cross-builds keep Debian's) and
 # pinned to HYPR_VERSION; a newer backports Hyprland means rebasing the patch (or dropping it once
-# upstream handles these).
+# upstream handles these), and moving HYPRBARS_COMMIT to the one hyprland-plugins' hyprpm.toml pins for it.
 HYPR_VERSION=0.55.2+ds-1~bpo13+1
+HYPRBARS_COMMIT=3aa21f2e0ca72412f1b434c3126f8f1fec3c716c
 if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
-	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch | sha256sum | cut -c1-12)
-	if ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
+	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
+	if ! ls "$HYPR"/opal-hyprbars_*.deb "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
 		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
 		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
 			Types: deb-src
@@ -138,17 +144,56 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 				"$HYPR_VERSION" "$(date -R)"; cat debian/changelog; } > debian/changelog.new
 			mv debian/changelog.new debian/changelog
 			DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us
+			# hyprbars against the hyprland-dev just built (Opal's patches change class layouts), with the
+			# libraries it was built with still installed; hyprland-plugins' Makefile finds it through hyprland.pc.
+			cd "$hsrc"
+			ma=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+			dpkg-deb -x hyprland-dev_*.deb dev
+			sed -i "s|^prefix=|prefix=$hsrc/dev|" "dev/usr/lib/$ma/pkgconfig/hyprland.pc"
+			curl -fsSL -o plugins.tar.gz "https://codeload.github.com/hyprwm/hyprland-plugins/tar.gz/$HYPRBARS_COMMIT"
+			echo "8c93cd4be1be9c13227c404c0e7da0c4b16f6e482e63d61f822c8f5e6da2cc9d  plugins.tar.gz" | sha256sum -c -
+			mkdir plugins && tar -xzf plugins.tar.gz -C plugins --strip-components=1
+			cd plugins
+			for p in "$SRC"/patches/hyprbars/*.patch; do patch -p1 < "$p"; done
+			PKG_CONFIG_PATH="$hsrc/dev/usr/lib/$ma/pkgconfig" make -C hyprbars
 		)
 		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$HYPR"/
+		# The plugin as a package of its own, tied to this exact Hyprland build: both go to Opal's apt
+		# repository (iso.yml), so an installed system updates them together and never loads a plugin built
+		# for another Hyprland. opal.lua loads it when it is there.
+		hver=$(dpkg-deb -f "$HYPR"/hyprland_*.deb Version)
+		pkg=$hsrc/opal-hyprbars
+		rm -rf "$pkg" && mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/opal/hyprland"
+		install -m 644 "$hsrc"/plugins/hyprbars/hyprbars.so "$pkg/usr/lib/opal/hyprland/hyprbars.so"
+		cat > "$pkg/DEBIAN/control" <<-EOF
+			Package: opal-hyprbars
+			Version: $hver
+			Architecture: $ARCH
+			Maintainer: Opal <opal@localhost>
+			Depends: hyprland (= $hver)
+			Section: x11
+			Priority: optional
+			Homepage: https://github.com/vedantnimbarte/opal-linux
+			Description: Opal: title bars for apps that leave them to the compositor
+			 The hyprbars plugin from hyprland-plugins ($HYPRBARS_COMMIT), with Opal's patches, built against
+			 Opal's Hyprland $hver.
+		EOF
+		dpkg-deb --root-owner-group -Zxz --build "$pkg" "$HYPR/opal-hyprbars_${hver}_$ARCH.deb" >/dev/null
 	fi
 	mkdir -p config/packages.chroot
-	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
+	cp "$HYPR"/hyprland_*.deb "$HYPR"/opal-hyprbars_*.deb config/packages.chroot/
+	echo opal-hyprbars > config/package-lists/hyprbars.list.chroot
 fi
 
 # Opal's own files as a package (package.sh), so installed systems update them through apt.
 mkdir -p config/packages.chroot
 bash "$SRC/package.sh" config/packages.chroot
 
+# Bigger squashfs blocks and xz's x86 filter: about 18% smaller (2.0 GB to 1.64 GB measured), which keeps the
+# ISO under GitHub's 2 GiB limit for a release file. live-build adds its own options to these.
+MKSQUASHFS_OPTIONS="-b 1M"
+[ "$ARCH" = amd64 ] && MKSQUASHFS_OPTIONS+=" -Xbcj x86"
+export MKSQUASHFS_OPTIONS
 lb config "${LB_ARGS[@]}"
 lb build 2>&1 | tee build.log
 iso=$(ls -t "$WORK"/*.iso | head -1)

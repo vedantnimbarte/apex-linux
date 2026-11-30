@@ -19,6 +19,8 @@ lib=${plugin%/cryptsetup/*}
 
 copy_exec /usr/bin/systemd-cryptsetup
 copy_exec "$plugin"
+# Verified boot (docs/verified-boot.md): marks the boot phase in PCR 11 before and after unlocking.
+[ -x /usr/lib/systemd/systemd-pcrextend ] && copy_exec /usr/lib/systemd/systemd-pcrextend
 # Loaded with dlopen(), so copy_exec of the binary doesn't see them.
 for so in libcryptsetup.so.12 libtss2-esys.so.0 libtss2-rc.so.0 libtss2-mu.so.0 libtss2-tcti-device.so.0; do
 	[ -e "$lib/$so" ] && copy_exec "$lib/$so"

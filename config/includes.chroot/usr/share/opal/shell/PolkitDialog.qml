@@ -64,6 +64,30 @@ PanelWindow {
                 horizontalAlignment: Text.AlignHCenter
                 font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
+            // Whose password: polkit offers the administrators (the sudo group). A standard account (separate
+            // administrator, Setup Assistant) isn't one, so say who's asked for; click to switch between several.
+            Text {
+                id: who
+                readonly property var ids: dlg.flow?.identities ?? []
+                readonly property var sel: dlg.flow?.selectedIdentity ?? null
+                Layout.fillWidth: true
+                visible: sel !== null && (ids.length > 1 || sel.string !== "unix-user:" + Quickshell.env("USER"))
+                text: I18n.tr("Administrator: %1", sel?.displayName || sel?.string.replace(/^unix-user:/, "") || "") + (ids.length > 1 ? "  ▾" : "")
+                color: Theme.textDim
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                font { family: Theme.font; pixelSize: Theme.t(11) }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: who.ids.length > 1
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        const i = who.ids.findIndex(x => x.string === who.sel?.string)
+                        dlg.flow.selectedIdentity = who.ids[(i + 1) % who.ids.length]   // restarts the request for them
+                        pw.text = ""; dlg.wrong = false; pw.forceActiveFocus()
+                    }
+                }
+            }
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""

@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/opal/opal-hyprland
-          key: hyprland-${{ matrix.arch }}-${{ hashFiles('patches/hyprland/*.patch') }}
+          key: hyprland-${{ matrix.arch }}-${{ hashFiles('patches/hyprland/*.patch', 'patches/hyprbars/*.patch') }}
 
       - name: Restore live-build cache
         uses: actions/cache@v4
@@ -66,6 +66,18 @@ jobs:
           ls -l dist
           # GitHub release assets can be at most 2 GiB each.
           [ "$(stat -c %s "dist/$name")" -lt 2147483648 ] || echo "::warning::$name is over 2 GiB: too big for a GitHub release asset"
+          # Opal's Hyprland and its title-bar plugin, for the apt repository (installed systems update them
+          # together; etc/apt/preferences.d/opal-hyprland prefers them). Absent on cross-builds.
+          mkdir apt-debs
+          cp "$VARTMP"/opal-hyprland/debs-*/hyprland_*.deb "$VARTMP"/opal-hyprland/debs-*/opal-hyprbars_*.deb apt-debs/ 2>/dev/null || true
+          ls -l apt-debs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apt-${{ matrix.arch }}
+          path: apt-debs/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
@@ -143,3 +155,21 @@ jobs:
           done
           gh release create "$GITHUB_REF_NAME" *.iso *.sbom.cdx.json SHA256SUMS $(ls SHA256SUMS.asc SHA256SUMS.sig 2>/dev/null) \
             --title "Opal $GITHUB_REF_NAME" --generate-notes
+
+      # The release's Hyprland and plugin go into the apt repository; the apt workflow rebuilds its index.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apt-*
+          path: apt-debs
+          merge-multiple: true
+      - name: Publish Hyprland to the apt repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls apt-debs/*.deb >/dev/null 2>&1 || { echo "::warning::no Hyprland packages built"; exit 0; }
+          # Older builds go first, so the index never names two Hyprlands.
+          gh release view apt --json assets -q '.assets[].name' | grep -E '^(hyprland|opal-hyprbars)_.*\.deb$' |
+            while read -r old; do [ -e "apt-debs/$old" ] || gh release delete-asset apt "$old" -y; done
+          gh release upload apt apt-debs/*.deb --clobber
+          gh workflow run apt.yml --ref main

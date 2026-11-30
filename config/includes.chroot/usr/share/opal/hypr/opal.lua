@@ -15,7 +15,9 @@ local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/opal/theme.lua, written by opal-theme; Opal Dark until then).
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
-               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)" }
+               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)",
+               font = "Inter", titleBar = "rgba(2c2c2eff)", titleText = "rgba(f5f5f7ff)", red = "rgba(ff453aff)",
+               yellow = "rgba(ffd60aff)", green = "rgba(32d74bff)", buttonIcon = "rgba(1c1c1eff)", buttonIdle = "rgba(f5f5f742)" }
 do
 	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/opal/theme.lua")
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
@@ -189,6 +191,33 @@ hl.window_rule({
 	match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
 	no_focus = true,
 })
+
+------------------------------------------------------------------- title bars
+-- Apps that leave their title bar to the compositor (kitty, Qt and Electron apps with the system frame) get one
+-- from the hyprbars plugin, which build.sh builds with Opal's Hyprland: Opal's window buttons on the left,
+-- coloured on the focused window, double-click to maximize. GTK apps and Opal's own draw theirs. Without the
+-- plugin (an arm64 cross-build keeps Debian's Hyprland) these apps have none: Cmd+drag moves them.
+local HYPRBARS = "/usr/lib/opal/hyprland/hyprbars.so"
+if readable(HYPRBARS) then hl.plugin.load(HYPRBARS) end
+if hl.plugin.hyprbars then                       -- loaded (Hyprland reads this file again once it is)
+	local function hypr(cmd) return "hyprctl dispatch '" .. cmd .. "'" end
+	hl.config({ plugin = { hyprbars = {
+		bar_height = 28, bar_color = look.titleBar, col = { text = look.titleText },
+		bar_text_font = look.font, bar_text_size = 13, bar_padding = 12, bar_button_padding = 8,
+		bar_buttons_alignment = "left", icon_on_hover = true, inactive_button_color = look.buttonIdle,
+		on_double_click = hypr('hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })'),
+	} } })
+	-- Left to right, as in WindowDots.qml: close, minimize (to the Dock), full screen.
+	for _, b in ipairs({
+		{ look.red, "×", hypr("hl.dsp.window.close()") },
+		{ look.yellow, "–", "hyprctl eval 'opal.minimize()'" },
+		{ look.green, "+", hypr('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') },
+	}) do
+		hl.plugin.hyprbars.add_button({ bg_color = b[1], fg_color = look.buttonIcon, size = 13, icon = b[2], action = b[3] })
+	end
+	-- Opal's apps are Qt (Quickshell) and may ask for a server-side bar, but draw their own buttons.
+	hl.window_rule({ name = "opal-own-title-bar", match = { class = "^(opal-.*|org\\.quickshell)$" }, ["hyprbars:no_bar"] = true })
+end
 
 -- Shell surfaces (Quickshell namespaces) get the frosted-glass blur.
 hl.layer_rule({ name = "opal-glass", match = { namespace = "^opal-(bar|dock|panel|spotlight|mission|launchpad|widgets|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
@@ -366,32 +395,59 @@ function opal.show_desktop()
 end
 
 ------------------------------------------------------------------- desktops
--- Desktops are workspaces 1, 2, 3…; the shell numbers them by position (Desktop 1, 2, 3…), so a gap left by
--- a removed desktop never shows, and ⌃1…⌃9 go to the first…ninth. A window that goes full screen stays on
--- its desktop, as on other Linux desktops.
--- ponytail: one row of desktops for all screens; per-screen rows if multi-monitor needs it.
-local function desktop_ids()
+-- Desktops are workspaces 1, 2, 3…, and each screen has its own row: a workspace belongs to the screen
+-- (Hyprland monitor) it was made on. Desktops are numbered by position within their screen (Desktop 1, 2,
+-- 3…), so a gap (a removed desktop, or another screen's) never shows, and ⌃1…⌃9 go to the first…ninth of
+-- the focused screen. A window that goes full screen stays on its desktop, as on other Linux desktops.
+local function screen_name(o) return o and o.name end
+local function focused_screen() return screen_name(hl.get_active_monitor()) end
+
+-- Workspace ids of a screen's desktops (default: the focused screen), in order. Without a known screen
+-- (no monitor reported), every desktop counts, as one row.
+local function desktop_ids(screen)
+	screen = screen or focused_screen()
 	local ids = {}
 	for _, ws in ipairs(hl.get_workspaces()) do
-		if ws.id > 0 then ids[#ids + 1] = ws.id end
+		local on = screen_name(ws.monitor)
+		if ws.id > 0 and (not screen or not on or on == screen) then ids[#ids + 1] = ws.id end
 	end
 	table.sort(ids)
 	return ids
 end
 
--- Desktop number `n` (by position). Past the last one: new desktops after it, as ⌃5 always made desktop 5.
-local function desktop_at(n)
-	local ids = desktop_ids()
-	return ids[n] or (ids[#ids] or 0) + n - #ids
+-- Desktop number `n` (by position) on a screen. Past the last one: a new desktop after it (the first ids
+-- free on every screen), as ⌃5 always made a desktop. Hyprland makes it on the focused screen.
+local function desktop_at(n, screen)
+	local ids = desktop_ids(screen)
+	if ids[n] then return ids[n] end
+	local used = {}
+	for _, ws in ipairs(hl.get_workspaces()) do used[ws.id] = true end
+	local id = ids[#ids] or 0
+	for _ = 1, n - #ids do
+		repeat id = id + 1 until not used[id]
+	end
+	return id
+end
+
+-- The shell acts for the screen its Overview or menu bar is on: focus that screen first, so a new
+-- desktop is made there.
+local function on_screen(screen)
+	local now = focused_screen()
+	if screen and now and screen ~= now then hl.dispatch(hl.dsp.focus({ monitor = screen })) end
 end
 
 -- Remove a desktop (Mission Control's ×, the menu bar's desktop menu). Its windows move to the desktop before
--- it (after it, for the first one), out of full screen; nothing closes. The last desktop stays.
+-- it on the same screen (after it, for the first one), out of full screen; nothing closes. A screen's last
+-- desktop stays.
 function opal.remove_desktop(id)
-	local ids = desktop_ids()
-	if #ids < 2 then return end
 	local active = hl.get_active_workspace()
 	id = id or (active and active.id)
+	local ws
+	for _, w in ipairs(hl.get_workspaces()) do
+		if w.id == id then ws = w end
+	end
+	if not ws then return end
+	local ids = desktop_ids(screen_name(ws.monitor))
 	local to
 	for k, i in ipairs(ids) do
 		if i == id then to = ids[k - 1] or ids[k + 1] end
@@ -401,20 +457,33 @@ function opal.remove_desktop(id)
 		if w.fullscreen >= 2 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "unset" })) end
 		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(to), follow = false }))
 	end
-	if active and active.id == id then hl.dispatch(hl.dsp.focus({ workspace = tostring(to) })) end
+	-- the screen showing it shows the one its windows went to
+	local shown = ws.monitor and ws.monitor.active_workspace or active
+	if shown and shown.id == id then hl.dispatch(hl.dsp.focus({ workspace = tostring(to) })) end
 end
 
 opal.desktop_at = desktop_at
 
--- Go to desktop number `n` by position: ⌃1…⌃9 and the voice command "desktop 3".
+-- Go to desktop number `n` by position on the focused screen: ⌃1…⌃9 and the voice command "desktop 3".
 function opal.go_desktop(n)
 	hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(n)) }))
 end
 
--- A new desktop after the last one (Mission Control's +, the desktop menu).
-function opal.new_desktop()
-	local ids = desktop_ids()
-	hl.dispatch(hl.dsp.focus({ workspace = tostring((ids[#ids] or 0) + 1) }))
+-- A new desktop after a screen's last one (Mission Control's +, the desktop menu; default: the focused screen).
+function opal.new_desktop(screen)
+	on_screen(screen)
+	hl.dispatch(hl.dsp.focus({ workspace = tostring(desktop_at(#desktop_ids(screen) + 1, screen)) }))
+end
+
+-- A window to a new desktop after the last one on its screen (Mission Control's +, Move to New Desktop);
+-- you stay where you are.
+function opal.move_to_new_desktop(addr)
+	local w = addr and hl.get_window(sel({ address = addr })) or hl.get_active_window()
+	if not w then return end
+	local screen = screen_name(w.monitor) or screen_name(w.workspace and w.workspace.monitor)
+	on_screen(screen)
+	local id = desktop_at(#desktop_ids(screen) + 1, screen)
+	hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(id), follow = false }))
 end
 
 -- Cmd+Tab app switcher (Switcher.qml). While it's open, Q/H/arrows/Esc act on it; releasing Cmd switches.
@@ -510,8 +579,9 @@ local ACTIONS = {
 
 	["mission-control"] = sh(IPC .. "mission toggle"),
 	launchpad = sh(IPC .. "launchpad toggle"),
-	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "e-1" }),
-	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "e+1" }),
+	-- "m": the focused screen's desktops (the three-finger swipe uses the same)
+	["desktop-prev"] = dsp(hl.dsp.focus, { workspace = "m-1" }),
+	["desktop-next"] = dsp(hl.dsp.focus, { workspace = "m+1" }),
 	["desktop-go"] = function(i) opal.go_desktop(i) end,
 	["desktop-move"] = function(i) hl.dispatch(hl.dsp.window.move({ workspace = tostring(desktop_at(i)) })) end,
 
@@ -707,5 +777,6 @@ hl.on("hyprland.start", function()
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("opal-agent import-keys")
 	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.
-	hl.exec_cmd("systemctl --user start xdg-desktop-autostart.target")
+	-- (xdg-desktop-autostart.target refuses a manual start: opal-session.target pulls it in.)
+	hl.exec_cmd("systemctl --user start opal-session.target")
 end)

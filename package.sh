@@ -43,8 +43,10 @@ tar -C "$TREE" -c \
 # Same modes and line endings as build.sh gives the image (a Windows checkout has 0777 and maybe CRLF).
 find "$pkg" -type d -exec chmod 755 {} +
 find "$pkg" -type f -exec chmod 644 {} +
-chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
-sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
+chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/* \
+	"$pkg"/etc/initramfs/post-update.d/* "$pkg"/etc/kernel/postrm.d/*
+sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/* \
+	"$pkg"/etc/initramfs/post-update.d/* "$pkg"/etc/kernel/postrm.d/*
 
 # The apps share their controls: /usr/share/opal/ui, linked into the folder of every app that imports "ui".
 for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/opal/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done
@@ -82,6 +84,8 @@ recommends=$(awk '
 	/^#if/ { skip = 1; next } /^#endif/ { skip = 0; next } /^#/ || !NF { next }
 	!skip && $1 !~ /^(live-|firmware-|user-setup$)/ { print $1 }' "$SRC/config/package-lists/opal.list.chroot" |
 	paste -sd, | sed 's/,/, /g')
+# Title bars: built with Opal's Hyprland (build.sh), published next to it in the apt repository (iso.yml).
+recommends="$recommends, opal-hyprbars"
 
 # In KiB per file, like dpkg-gencontrol: du would depend on the file system the package is built on.
 size=$(find "$pkg" -path "$pkg/DEBIAN" -prune -o ! -path "$pkg" -printf '%y %s\n' |
@@ -104,9 +108,10 @@ install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
 sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
 # Opal's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
 # …and give apps Opal's names again whenever a package changes a launcher (postinst); /usr/share/opal too,
-# where the renamed apps' own launchers go (dpkg sees their removal there).
+# where the renamed apps' own launchers go (dpkg sees their removal there); and the os-release again when
+# base-files changes Debian's (a release upgrade: opal-release-upgrade).
 printf '%s\n' "activate-noawait update-initramfs" "interest-noawait /usr/share/applications" \
-	"interest-noawait /usr/share/opal" > "$pkg/DEBIAN/triggers"
+	"interest-noawait /usr/share/opal" "interest-noawait /usr/lib/os-release" "interest-noawait /usr/lib/os-release.debian" > "$pkg/DEBIAN/triggers"
 
 # A checkout's mtimes are when it was cloned: give every file the commit's time.
 find "$pkg" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

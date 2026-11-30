@@ -66,11 +66,18 @@ btrfs-progs
 dosfstools
 cryptsetup
 cryptsetup-initramfs
-# Unlock with the TPM and a PIN (Settings › Fingerprint & Password, initramfs-tools/hooks/opal-tpm):
-# systemd's unlock tool and TPM2 plugin, and the TPM libraries it loads at run time.
+# Unlock with the TPM and a PIN (installer, Settings › Fingerprint & Password, initramfs-tools/hooks/opal-tpm):
+# systemd's unlock and enrol tools (systemd-cryptenroll) and TPM2 plugin, and the TPM libraries they load at
+# run time (libtss2-esys brings libtss2-mu and the device TCTI).
 systemd-cryptsetup
 libtss2-esys-3.0.2-0t64
 libtss2-rc0t64
+# Verified boot, off unless turned on (docs/verified-boot.md): builds, signs and enrolls the boot image.
+systemd-ukify
+systemd-boot-efi
+sbsigntool
+mokutil
+efibootmgr
 snapper
 inotify-tools
 grub-efi
@@ -216,11 +223,12 @@ flatpak
 poppler-utils
 
 # Hardware: firmware updates (Software Update), Thunderbolt docks, screen rotation on 2-in-1s,
-# on-screen keyboard (Accessibility)
+# on-screen keyboard, Sticky Keys and Slow Keys (Accessibility; keyd stays off until they're turned on)
 fwupd
 bolt
 iio-sensor-proxy
 wvkbd
+keyd
 
 # Typing other scripts (Keyboard > Input Sources); the engines install on demand (catalog im-*)
 fcitx5

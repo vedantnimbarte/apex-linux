@@ -1,0 +1,60 @@
+# opal-get's root half: pkexec (polkit action org.opal.get), and opal-install-apps at first boot.
+# Shipped in complain mode (flags=(complain)) until tried on a booted Opal: docs/security.md, tools/apparmor-check.sh.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile opal-get-root /usr/lib/opal/opal-get-root flags=(complain) {
+  include <abstractions/opal-helper>
+  include <abstractions/dbus-strict>
+  include <abstractions/ssl_certs>
+  include <abstractions/openssl>
+
+  capability dac_override,
+  capability dac_read_search,
+  capability chown,               # tar restoring Ollama's files
+  capability fowner,
+  capability fsetid,
+
+  network inet stream,
+  network inet6 stream,
+
+  /usr/lib/opal/opal-get-root rix,  # nvidia-container runs it again for docker
+  /usr/share/opal/{,**} r,          # catalog.json
+  /etc/opal/{,**} r,                # policy.json, updates
+  /usr/bin/{opal-policy,opal-input} rix,
+
+  # Package managers run unconfined: their maintainer scripts, hooks and triggers can do anything,
+  # and confining them here would break installs. (flatpak gets Debian's own flatpak profile.)
+  /usr/bin/{apt-get,dpkg,debconf-set-selections,flatpak,opal-atomic,nvidia-ctk} PUx,
+
+  # docker group, the ollama account (opal-helper-tools)
+  /usr/{,s}bin/{useradd,usermod} Px -> opal-accounts,
+
+  # Phone Link, LocalSend: open their ports (opal-helper-tools)
+  /usr/{,s}bin/ufw Px -> opal-ufw,
+
+  # enable/restart docker and ollama
+  /usr/bin/systemctl ix,
+  @{run}/systemd/private rw,
+  @{run}/systemd/system/ r,
+  /etc/systemd/{,**} r,
+  /usr/lib/systemd/{,**} r,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+
+  # GPU detection
+  /usr/bin/lspci ix,
+  /usr/share/misc/pci.ids r,
+  /usr/share/hwdata/pci.ids r,
+  @{PROC}/bus/pci/{,**} r,
+
+  # Ollama: downloaded and unpacked into /usr/local
+  /usr/bin/{curl,zstd,tar,gzip} ix,
+  /usr/local/{,**} rwl,
+
+  # NVIDIA container toolkit: its signing key and repository
+  /usr/share/keyrings/nvidia-container-toolkit.asc rw,
+  /etc/apt/sources.list.d/nvidia-container-toolkit.list rw,
+
+  include if exists <local/usr.lib.opal.opal-get-root>
+}

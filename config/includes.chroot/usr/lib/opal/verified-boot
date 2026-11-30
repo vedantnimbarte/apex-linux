@@ -1,0 +1,67 @@
+#!/bin/bash
+# Opal verified boot (docs/verified-boot.md; turned on and off with settings-root verified-boot on|off).
+#   verified-boot build [VERSION [INITRD]]   rebuild and sign the boot image for the newest kernel
+# Run after every initramfs update (/etc/initramfs/post-update.d) and kernel removal (/etc/kernel/postrm.d).
+# The image, /boot/efi/EFI/Opal/opal.efi, is a unified kernel image: systemd's stub + Debian's signed kernel +
+# Opal's initramfs + the command line, signed with this computer's own Secure Boot key (enrolled in shim's MOK
+# list) and carrying a signed prediction of PCR 11 for the TPM (ukify). Shim starts it from its own UEFI boot
+# entry, "Opal (verified boot)". This never fails the package update that ran it: on any error the image is
+# removed, shim can't start it, the firmware goes on to GRUB's entry ("Opal") and the disk password is asked.
+set -uo pipefail
+VB=${OPAL_VB_DIR:-/etc/opal/verified-boot}
+UKI=${OPAL_VB_UKI:-/boot/efi/EFI/Opal/opal.efi}
+ERR=${OPAL_VB_ERR:-/var/lib/opal/verified-boot-error}
+
+# The kernel command line, as GRUB's 10_linux writes it for the installed system (from /etc, not from
+# grub.cfg: /boot isn't encrypted, and this line gets signed).
+cmdline() (
+	set +u
+	ROOT_UUID=""
+	# shellcheck source=/dev/null
+	. "$VB/conf"
+	# shellcheck source=/dev/null
+	for f in /etc/default/grub /etc/default/grub.d/*.cfg; do [ -r "$f" ] && . "$f"; done
+	[[ $ROOT_UUID =~ ^[0-9a-f-]{36}$ ]] || exit 1
+	echo "root=UUID=$ROOT_UUID ro rootflags=subvol=@ $GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT" | tr -s ' '
+)
+
+fail() { # MESSAGE
+	rm -f "$UKI" "$UKI.new"
+	mkdir -p "$(dirname "$ERR")"
+	echo "Couldn't build the verified boot image: $1" | tee "$ERR" >&2
+	echo "Opal will start the normal way (GRUB) and ask for the disk password until this works." >&2
+	return 0
+}
+
+build() { # [VERSION [INITRD]]
+	local ver initrd line out tmp
+	# The kernel GRUB would start; images for older ones aren't kept (the GRUB entry still starts them).
+	ver=$(find /boot -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' | sed 's/^vmlinuz-//' | sort -V | tail -1)
+	[ -n "$ver" ] || { fail "no kernel in /boot"; return 0; }
+	[ -z "${1:-}" ] || [ "$1" = "$ver" ] || return 0
+	initrd=${2:-/boot/initrd.img-$ver}
+	line=$(cmdline) || { fail "no root file system in $VB/conf"; return 0; }
+	tmp=$(mktemp -d /var/tmp/opal-uki.XXXXXX) || { fail "no room for a temporary file"; return 0; }
+	if ! out=$(ukify build --linux="/boot/vmlinuz-$ver" --initrd="$initrd" --uname="$ver" --cmdline="$line" \
+		--pcr-private-key="$VB/pcr.key" --pcr-public-key="$VB/pcr.pem" --phases=enter-initrd \
+		--signtool=sbsign --secureboot-private-key="$VB/mok.key" --secureboot-certificate="$VB/mok.crt" \
+		--no-sign-kernel --output="$tmp/opal.efi" 2>&1); then
+		fail "$(tail -1 <<<"$out")"
+	elif ! sbverify --cert "$VB/mok.crt" "$tmp/opal.efi" >/dev/null 2>&1; then
+		fail "the signature doesn't check out"
+	elif ! { cp "$tmp/opal.efi" "$UKI.new" && mv -f "$UKI.new" "$UKI"; }; then
+		fail "it doesn't fit on the EFI partition"
+	else
+		rm -f "$ERR"
+	fi
+	rm -rf "$tmp"
+	return 0
+}
+
+case "${1:-}" in
+build)
+	[ "$(id -u)" = 0 ] || { echo "verified-boot must run as root" >&2; exit 1; }
+	[ -e "$VB/conf" ] || exit 0           # verified boot is off
+	build "${2:-}" "${3:-}" ;;
+*) sed -n '2,3s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

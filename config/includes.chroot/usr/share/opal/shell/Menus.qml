@@ -143,15 +143,15 @@ Singleton {
         ]
     }
 
-    // The menu bar's desktop menu: every desktop (a full-screen app's by its name), then New / Remove.
-    function desktopMenu() {
-        const cur = Hypr.desktop?.id
-        return Hypr.desktops.map(d => ({ text: Hypr.desktopName(d), checked: d.id === cur, hint: d.n <= 9 ? "⌃" + d.n : "",
-                                         action: () => Hypr.workspace(d.id) }))
+    // The menu bar's desktop menu: the desktops of the bar's screen (a monitor name), then New / Remove.
+    function desktopMenu(screen) {
+        const ds = Hypr.desktopsOn(screen), cur = Hypr.desktopOn(screen)?.id
+        return ds.map(d => ({ text: Hypr.desktopName(d), checked: d.id === cur, hint: d.n <= 9 ? "⌃" + d.n : "",
+                              action: () => Hypr.workspace(d.id) }))
             .concat([
                 { sep: true },
-                { text: I18n.tr("New Desktop"), action: () => Hypr.newDesktop() },
-                { text: I18n.tr("Remove This Desktop"), enabled: Hypr.desktops.length > 1, action: () => Hypr.removeDesktop() },
+                { text: I18n.tr("New Desktop"), action: () => Hypr.newDesktop(screen) },
+                { text: I18n.tr("Remove This Desktop"), enabled: ds.length > 1, action: () => Hypr.removeDesktop(cur) },
                 { sep: true },
                 { text: I18n.tr("Overview"), hint: "⌃↑", action: () => Quickshell.execDetached(["qs", "ipc", "-p", "/usr/share/opal/shell", "call", "mission", "toggle"]) },
             ])
@@ -181,8 +181,8 @@ Singleton {
             { text: I18n.tr("Overview"), hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
             { sep: true },
         ]
-        // Numbered by position, like the menu bar and ⌃⇧1…9.
-        for (const d of Hypr.desktops.filter(d => d.id !== Hypr.desktop?.id))
+        // The desktops of the window's screen, numbered by position, like the menu bar and ⌃⇧1…9.
+        for (const d of Hypr.desktopsOn(active?.monitor?.name).filter(d => d.id !== (active?.workspace?.id ?? Hypr.desktop?.id)))
             list.push({ text: I18n.tr("Move to Desktop %1", d.n), hint: d.n <= 9 ? "⌃⇧" + d.n : "", enabled: hasApp, action: () => Hypr.moveTo(active, d.id) })
         list.push({ text: I18n.tr("Move to New Desktop"), enabled: hasApp, action: () => Hypr.moveToNewDesktop(active) })
         return list

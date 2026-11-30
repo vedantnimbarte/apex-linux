@@ -21,7 +21,9 @@ ColumnLayout {
             ["Language", Plan.language],
             ["Keyboard", Plan.layoutName],
             ["Install", parent.where],
-            ["Encryption", Plan.encrypt ? "On — password needed at every start" : "Off"],
+            ["Encryption", !Plan.encrypt ? "Off"
+                : Plan.usePin ? I18n.tr("On — a PIN at every start (the TPM chip checks it); the password still works")
+                : "On — password needed at every start"],
             ["Your account", "Created when Opal first starts"],
         ]
         delegate: Rectangle {

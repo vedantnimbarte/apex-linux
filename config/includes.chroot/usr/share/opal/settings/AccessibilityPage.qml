@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "ui"
 
-// Accessibility: motion, text size, contrast, the Orca screen reader, zoom and pointer size.
+// Accessibility: motion, text size, contrast, the Orca screen reader, Sticky Keys and Slow Keys, zoom and pointer size.
 // Hyprland reads reduceMotion, zoom and cursorSize (opal.lua); GTK apps get the matching gsettings.
 Page {
     id: page
@@ -17,6 +17,19 @@ Page {
 
     Process { id: orcaProbe; running: true; command: ["pgrep", "-x", "orca"]; onExited: code => page.orcaRunning = code === 0 }
     Timer { id: reprobe; interval: 1500; onTriggered: orcaProbe.running = true }
+
+    // Sticky Keys and Slow Keys are system-wide (keyd, through settings-root): the state is the first line
+    // of /etc/keyd/opal-a11y.conf, "# opal-a11y sticky=on|off slow=MS".
+    property string keyd: ""
+    readonly property bool sticky: /sticky=on/.test(keyd)
+    readonly property int slow: Number((/slow=(\d+)/.exec(keyd) || [0, 0])[1])
+    Process {
+        id: keydProbe
+        running: true
+        command: ["sh", "-c", "head -1 /etc/keyd/opal-a11y.conf 2>/dev/null"]
+        stdout: StdioCollector { onStreamFinished: page.keyd = text }
+    }
+    Command { id: keydHelper; onDone: keydProbe.running = true }
 
     function screenReader(on) {
         Theme.set("screenReader", on)
@@ -77,6 +90,26 @@ Page {
         }
     }
 
+    Header { text: I18n.tr("Keyboard") }
+    Group {
+        SRow {
+            label: I18n.tr("Sticky Keys")
+            detail: I18n.tr("Press a modifier key such as Shift or ⌘, then the other key, instead of holding them together. Press it twice to keep it down; once more to let go.")
+            Toggle { checked: page.sticky; enabled: !keydHelper.running; onToggled: on => keydHelper.root(["sticky-keys", on ? "on" : "off"]) }
+        }
+        SRow {
+            label: I18n.tr("Slow Keys")
+            detail: I18n.tr("A key counts only once it has been held down for a moment, so brief accidental presses are ignored.")
+            Segmented {
+                options: [[0, I18n.tr("Off")], [300, I18n.tr("Short")], [600, I18n.tr("Medium")], [1000, I18n.tr("Long")]]
+                value: page.slow
+                onPicked: v => { if (v !== page.slow && !keydHelper.running) keydHelper.root(["slow-keys", v ? String(v) : "off"]) }
+            }
+        }
+    }
+    Caption { visible: keydHelper.error !== ""; text: keydHelper.error; color: Theme.red }
+    Caption { text: I18n.tr("Sticky Keys and Slow Keys work on every keyboard, for every account and on the login screen. Holding Backspace, Escape and Enter together turns them off until the computer restarts. Bounce Keys isn't available.") }
+
     Header { text: I18n.tr("Touch") }
     Group {
         SRow {
@@ -120,5 +153,4 @@ Page {
             }
         }
     }
-    Caption { text: I18n.tr("Sticky Keys and Slow Keys aren't available yet: Hyprland doesn't support them.") }
 }
