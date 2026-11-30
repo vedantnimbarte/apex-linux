@@ -143,14 +143,14 @@ PanelWindow {
         if (mode === "ask") {
             if (answering) return []
             const out = []
-            if (q) out.push({ title: I18n.tr("Ask “") + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true, run: () => askNow("") })
+            if (q) out.push({ title: I18n.tr("Ask “%1”", query.trim()), subtitle: "", icon: "starred", kind: "AI", keep: true, run: () => askNow("") })
             for (const t of (image ? imageTasks : context ? textTasks : []))
                 out.push({ title: t[1], subtitle: q ? "with your note" : "", icon: t[2], kind: "AI", keep: true, run: () => askNow(t[0]) })
             return out
         }
         if (!q) return []
         if (q.startsWith("?"))
-            return [{ title: I18n.tr("Ask “") + query.trim().slice(1).trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+            return [{ title: I18n.tr("Ask “%1”", query.trim().slice(1).trim()), subtitle: "", icon: "starred", kind: "AI", keep: true,
                       run: () => { mode = "ask"; askNow("") } }]
         const out = []
         const value = Logic.calc(query)
@@ -189,9 +189,9 @@ PanelWindow {
             out.push({ title: d.path.split("/").pop(), subtitle: d.snippet, icon: "x-office-document", kind: "Document",
                        run: () => Quickshell.execDetached(["xdg-open", d.path]) })
 
-        out.push({ title: I18n.tr("Ask AI “") + query.trim() + "”", subtitle: "", icon: "starred", kind: "AI", keep: true,
+        out.push({ title: I18n.tr("Ask AI “%1”", query.trim()), subtitle: "", icon: "starred", kind: "AI", keep: true,
                    run: () => { mode = "ask"; askNow("") } })
-        out.push({ title: I18n.tr("Search the web for “") + query.trim() + "”", subtitle: "", icon: "web-browser", kind: "Web",
+        out.push({ title: I18n.tr("Search the web for “%1”", query.trim()), subtitle: "", icon: "web-browser", kind: "Web",
                    run: () => Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query.trim())]) })
         return out
     }
@@ -354,7 +354,7 @@ PanelWindow {
                 anchors { left: parent.left; leftMargin: 52; right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                 color: Theme.text
                 selectionColor: Theme.accent
-                font { family: Theme.font; pixelSize: 22 }
+                font { family: Theme.font; pixelSize: Theme.t(22) }
                 clip: true
                 onTextChanged: { spot.query = text; spot.current = 0; spot.files = []; spot.meaning = []; debounce.restart(); meaningDebounce.restart() }
                 Keys.onEscapePressed: spot.close()
@@ -409,7 +409,7 @@ PanelWindow {
                         text: spot.image ? "Screenshot" : "“" + spot.context.replace(/\s+/g, " ").slice(0, 90) + (spot.context.length > 90 ? "…" : "") + "”"
                         elide: Text.ElideRight
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                 }
             }
@@ -460,19 +460,19 @@ PanelWindow {
                         color: Theme.text
                         elide: Text.ElideRight
                         Layout.maximumWidth: 380
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.t(14) }
                     }
                     Text {
                         Layout.fillWidth: true
                         text: modelData.subtitle || ""
                         color: Theme.textDim
                         elide: Text.ElideMiddle
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                     Text {
                         text: modelData.kind
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                 }
                 MouseArea {
@@ -502,7 +502,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: spot.results[spot.current]?.title ?? ""
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
             }
             delegate: Rectangle {
@@ -514,7 +514,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     text: modelData.glyph
-                    font { family: "Noto Color Emoji"; pixelSize: 28 }
+                    font { family: "Noto Color Emoji"; pixelSize: Theme.t(28) }
                 }
                 MouseArea {
                     id: cellMouse
@@ -537,7 +537,7 @@ PanelWindow {
             Text {
                 text: Ai.busy && !Ai.answer ? "Thinking…" : Ai.source
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
             }
             Flickable {
                 Layout.fillWidth: true
@@ -556,7 +556,7 @@ PanelWindow {
                     text: Ai.answer
                     color: Theme.text
                     selectionColor: Theme.accent
-                    font { family: Theme.font; pixelSize: 14 }
+                    font { family: Theme.font; pixelSize: Theme.t(14) }
                 }
             }
             Text {
@@ -565,7 +565,7 @@ PanelWindow {
                 text: Ai.error
                 wrapMode: Text.Wrap
                 color: Theme.red
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.t(13) }
             }
             RowLayout {
                 Layout.fillWidth: true

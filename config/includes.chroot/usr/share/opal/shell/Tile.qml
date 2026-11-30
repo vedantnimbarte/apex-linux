@@ -36,7 +36,7 @@ Rectangle {
                 text: t.title
                 color: Theme.text
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
@@ -44,7 +44,7 @@ Rectangle {
                 text: t.subtitle
                 color: Theme.textDim
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.t(11) }
             }
         }
     }

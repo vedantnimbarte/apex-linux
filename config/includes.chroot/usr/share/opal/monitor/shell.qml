@@ -157,8 +157,8 @@ ShellRoot {
                 ColumnLayout {
                     Layout.leftMargin: 6
                     spacing: 0
-                    Text { text: I18n.tr("Activity Monitor"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.Bold } }
-                    Text { text: root.rows.length + " processes"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                    Text { text: I18n.tr("Activity Monitor"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.Bold } }
+                    Text { text: root.rows.length + " processes"; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
                 }
                 Button { text: I18n.tr("Quit Process…"); enabled: root.selected !== null; onClicked: root.confirm = root.selected }
                 Item { Layout.fillWidth: true }
@@ -191,9 +191,9 @@ ShellRoot {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: I18n.tr("Quit “") + (root.confirm?.name ?? "") + "” (PID " + (root.confirm?.pid ?? "") + ")?"
+                            text: I18n.tr("Quit “%1” (PID %2)?", root.confirm?.name ?? "", root.confirm?.pid ?? "")
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                         }
                         Text {
                             Layout.fillWidth: true
@@ -201,7 +201,7 @@ ShellRoot {
                             text: (root.confirm && !root.confirm.own ? "It runs as " + root.confirm.user + ", so Opal will ask for your password. " : "")
                                 + "Force Quit ends it at once: unsaved work is lost."
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.t(12) }
                         }
                     }
                     Button { text: I18n.tr("Cancel"); onClicked: root.confirm = null }
@@ -235,7 +235,7 @@ ShellRoot {
                                 text: head.modelData[1] + (root.sortKey === head.modelData[0] ? (root.sortDesc ? "  ⌄" : "  ⌃") : "")
                                 color: root.sortKey === head.modelData[0] ? Theme.text : Theme.textDim
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                             }
                             MouseArea { anchors.fill: parent; onClicked: root.sortBy(head.modelData[0]) }
                         }
@@ -276,7 +276,7 @@ ShellRoot {
                                 text: row.model.name
                                 color: row.sel ? Theme.onAccent : Theme.text
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                             Rectangle {     // processes of an opal-agent session (its systemd scope)
                                 visible: row.model.agent !== ""
@@ -289,7 +289,7 @@ ShellRoot {
                                     anchors.centerIn: parent
                                     text: I18n.tr("Agent · ") + row.model.agent
                                     color: row.sel ? Theme.onAccent : Theme.text
-                                    font { family: Theme.font; pixelSize: 10 }
+                                    font { family: Theme.font; pixelSize: Theme.t(10) }
                                 }
                             }
                         }
@@ -302,7 +302,7 @@ ShellRoot {
                                 text: root.cell(modelData[0], row.model[modelData[0]])
                                 color: row.sel ? Theme.onAccent : modelData[0] === "user" ? Theme.textDim : Theme.text
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                         }
                     }

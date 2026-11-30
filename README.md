@@ -36,8 +36,8 @@ from the catalog, searches the web, or asks AI (Claude with your key, or a local
 Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, add
 a desktop with +, or remove one with the × on its corner (its windows move to the desktop before it). Swipe left
 or right with three fingers to change desktops. An app in full screen (the green button, ⌃⌘F, or a
-video or game going full screen) gets a desktop of its own next to yours, and the menu bar shows which desktop
-you're on: click it for a list of desktops.
+video or game going full screen) stays on its desktop, and the menu bar shows which desktop you're on: click
+it for a list of desktops.
 
 ### Quick Settings
 
@@ -86,11 +86,11 @@ Opal can replace the whole disk, or install into free space next to Windows.
 | Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
 | Search | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `opal-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
 | Overview | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
-| Desktops | Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position). Full-screen apps (green button, ⌃⌘F, videos, games) get a desktop of their own after the current one and go back when they leave full screen. The menu bar shows the desktop number (the app's icon on its own desktop); click for every desktop, New Desktop, Remove This Desktop |
+| Desktops | Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position). Full-screen apps (green button, ⌃⌘F, videos, games) fill the screen on the desktop they're on. The menu bar shows the desktop number; click for every desktop, New Desktop, Remove This Desktop |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). Every shortcut can be changed or turned off in System Settings > Keyboard (defaults: `shortcuts.txt`) |
 | Themes | Opal Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Search or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Search (⌃⇧⌘Space) or by voice; `opal-theme install <git URL>` adds more (format: `/usr/share/opal/themes/README.md`) |
-| System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text, increase contrast, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, mirroring; reverts in 15 s unless kept; Night Light), Battery (health, energy mode, 80% charge limit), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard, Trackpad & Mouse, Printers & Scanners, Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Backups, Snapshots, Software Update, About. `opal-settings get/set` does the same from a terminal |
-| App Store | The Opal catalog (apps, developer tools, AI, GPU), Flathub search/install (per user, no password), and **Updates**: Opal, the system and Flathub apps in one list, with Update All |
+| System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text and increase contrast in the shell, Opal's apps and GTK apps, on-screen keyboard, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, automatic rotation on 2-in-1s, mirroring; reverts in 15 s unless kept; Night Light), Battery (health, energy mode, 80% charge limit, **Hibernate**), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard (and **Other Languages**: Chinese, Japanese, Korean, Vietnamese and Hindi input with fcitx5, ⌃Space switches), Trackpad & Mouse, Printers & Scanners, **Internet Accounts** (Google, Microsoft 365, Nextcloud, CalDAV for Calendar and Contacts), Users (add, admin, delete, automatic login), Fingerprint & Password, Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Backups, Snapshots, Software Update (and **firmware updates** through fwupd), About. `opal-settings get/set` does the same from a terminal |
+| App Store | The Opal catalog (apps including **Bottles** for Windows programs, developer tools, AI, GPU, input methods for other languages), Flathub search/install (per user, no password), and **Updates**: Opal, the system and Flathub apps in one list, with Update All |
 | Activity Monitor | Processes by CPU, memory, energy, disk and network; quit or force quit; live graphs (`opal-monitor`) |
 | Files | Opal's own file manager: icons, list (sort by name, date, size, kind) or columns with a preview of the selected file; path bar and free space at the bottom (and, in a Git repository, its branch and how many files changed); Go to Folder ⇧⌘G; **tabs** (⌘T, ⌘W, ⌃Tab; Open in New Tab); **Connect to Server** ⌘K (smb, sftp, ftp, WebDAV; asks for a password or an unknown host key, then shows the server under Locations); search in the folder and below it; sidebar with your folders, disks (mount, eject) and the Trash (Put Back, Empty). Drag to move or copy, ⌘C/⌘X/⌘V (shared with other apps), inline rename (F2), Compress/Extract, Open With, Get Info, Preview (Space), Open in Terminal, Set as Desktop Picture. "Show in Folder" in Firefox and other apps opens Files with the file selected. Never overwrites: a taken name gets " 2" (`opal-files`) |
 | Welcome | A short tour at the first login: Search, Overview, windows, the menu bar, themes, Files and the App Store, each with its keys and a Try It button; reopen it from Apps (`opal-welcome`) |
@@ -107,7 +107,7 @@ Opal can replace the whole disk, or install into free space next to Windows.
 | Coding agents | Claude Code, Codex, Gemini CLI, OpenCode: `a` (default agent) / `c` / `cx` / `gem` / `oc` in a terminal, or Cmd+Ctrl+A in the focused terminal's folder; installed on first use; keys from the keyring; **every session snapshotted** (Btrfs) so `opal-agent undo` restores the project; `--sandbox` (bubblewrap: only the project is visible; network full, allowlist-only via a filtering proxy, or none), `--yolo`; each session runs in a systemd scope with memory/CPU limits; agents get **`opal-mcp`** (MCP tools for windows, settings, notifications, screenshots, clipboard, installs, snapshots) and read an Opal guide (`/usr/share/opal/agents/AGENTS.md`) |
 | Dev tools | **Profiles**: `opal-get profile web` (build tools, Node, Docker, PostgreSQL, Redis, lazydocker), `python`, `ai`, `data` in one go; `opal-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal and editor colours follow the theme; `opal-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
-| Updates | Daily check, count in the Opal menu. Opal itself is the `opal-desktop` package: every change merged to `main` reaches installed systems through Software Update (apt repository in the [`apt` release](https://github.com/vedantnimbarte/opal-linux/releases/tag/apt); config files you changed are kept), and new default apps arrive with it. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
+| Updates | Daily check, count in the Opal menu; **Debian security updates install by themselves** (with a snapshot first, or staged for the next restart on atomic systems; off in Software Update). Opal itself is the `opal-desktop` package: every change merged to `main` reaches installed systems through Software Update (apt repository in the [`apt` release](https://github.com/vedantnimbarte/opal-linux/releases/tag/apt), signed once the archive key is in, see `tools/apt-key.sh`; config files you changed are kept), and new default apps arrive with it. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
 | Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Opal menu ("Switch to Desktop" in Steam returns) |
 | GPUs | AMD/Intel via Mesa; laptops with two GPUs get **Open on Dedicated GPU** in the Dock's right-click menu (`opal-gpu run CMD`); NVIDIA: driver (picked by `nvidia-detect`) + `nvidia-persistenced` installed on first boot; CUDA toolkit, GPU-in-Docker and ROCm tools via `opal-get`. Laptops switch to the Performance profile while plugged in (`touch /etc/opal/no-performance-on-ac` to opt out) |
 | Speed | zram (zstd), no swap partition, tuned sysctl (swappiness, BBR, max_map_count), I/O schedulers, `preempt=full`, dbus-broker, trimmed services, gamemode, VRR + direct scanout for games |
@@ -129,6 +129,8 @@ tests/test_install_engine.py  python tests for the installer's disk logic (gaps,
 tests/test_voice.py       python tests for voice-command parsing (opal-voice)
 tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files
 tests/smoke-vm.sh         boots an ISO headless in QEMU and checks the screen isn't blank (CI)
+tools/apt-key.sh          makes the apt signing key (once); tools/i18n.py: translation template and checks
+docs/hardware.md          computers Opal runs on (from `opal-hwtest` reports); docs/release-checklist.md
 .github/workflows/        tests on every push; ISO builds, smoke test and releases on v* tags
 config/                   live-build tree
   auto/config             lb config options
@@ -178,7 +180,11 @@ boots the amd64 one in QEMU as a smoke test (`tests/smoke-vm.sh`) and publishes 
 
 ## Translating Opal
 
-Every text in the shell and Opal's apps goes through `I18n.tr("…")` (`usr/share/opal/ui/I18n.qml`), which reads
+Opal ships in English, Spanish, Portuguese, German, French and Hindi. The five translations were made by
+machine and need a native speaker's read: corrections are very welcome.
+
+Every text in the shell and Opal's apps goes through `I18n.tr("…")` (`I18n.tr("Erase “%1”?", name)` for a
+sentence with a value in it) (`usr/share/opal/ui/I18n.qml`), which reads
 `/usr/share/opal/i18n/<lang>.json` for the user's language (`pt_BR.json`, then `pt.json`) and falls back to
 English. To add a language, copy `config/includes.chroot/usr/share/opal/i18n/template.json` to `LANG.json` and
 fill in the values (an empty one stays English). After changing texts, run `python3 tools/i18n.py template`
@@ -238,11 +244,10 @@ hardware reboots normally.
   software rendering, and then says so and returns to the desktop. Steam itself installs from the App Store.
 - **arm64** builds target generic UEFI (ACPI) machines and VMs. Snapdragon X laptops need device-tree
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
-- **Files** has no tabs and doesn't connect to network servers (SMB, SFTP) or phones yet: disks and USB sticks
-  only. Videos and PDFs show a thumbnail once another app (Loupe, Firefox…) has made one; pictures always do.
-- **Desktops** are one row shared by all screens (not a row per screen), and a desktop moves along when a
-  full-screen app takes the place after yours, so ⌃3 can then mean the desktop that was 2. Desktops are numbered
-  by position, never by an internal number.
+- **Files** doesn't connect to phones (MTP) yet. Videos and PDFs show a thumbnail once another app (Loupe,
+  Firefox…) has made one; pictures always do.
+- **Desktops** are one row shared by all screens (not a row per screen). They're numbered by position, never
+  by an internal number.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
   Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
   started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space
@@ -251,4 +256,16 @@ hardware reboots normally.
   folders from any backup in System Settings › Backups › Restore… (or `opal-backup restore-files`), or your
   whole home folder (a snapshot of /home is taken first, so it can be undone; log out afterwards).
 - **Accessibility**: no Sticky Keys or Slow Keys (Hyprland 0.55 has none). Larger text and increased contrast
-  apply to GTK apps, not yet to the shell itself. Orca under Hyprland is untested.
+  reach the shell, Opal's apps and GTK apps, but not the installer and login screen, or Qt apps other than
+  Opal's. The on-screen keyboard (wvkbd) doesn't open by itself when a text field is focused: use its menu bar
+  button. Orca under Hyprland is untested.
+- **Input methods**: Electron and Chromium apps (VS Code, Slack…) need `--enable-wayland-ime` to use them.
+- **Hibernate** isn't possible with Secure Boot on (the kernel's lockdown blocks it); System Settings says so.
+- **Thunderbolt**: docks that need authorising have no Settings page yet: `boltctl enroll --policy auto UUID`.
+
+## Contributing and license
+
+Bug reports, hardware reports (`opal-hwtest`), translations and pull requests are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). Opal's own code is under the [GNU GPL v3 or later](LICENSE); the Debian
+packages it installs keep their own licenses, and the theme wallpapers are public domain or CC0
+(`themes/CREDITS.md`).

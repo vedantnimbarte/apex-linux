@@ -61,7 +61,7 @@ PanelWindow {
             color: Theme.text
             selectionColor: Theme.accent
             clip: true
-            font { family: Theme.font; pixelSize: 14 }
+            font { family: Theme.font; pixelSize: Theme.t(14) }
             onTextChanged: lp.current = 0
             Keys.onEscapePressed: lp.visible = false
             Keys.onReturnPressed: if (lp.apps[lp.current]) lp.launch(lp.apps[lp.current])
@@ -114,7 +114,7 @@ PanelWindow {
                 text: modelData.name
                 color: Theme.text
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             MouseArea {
                 id: tileMouse

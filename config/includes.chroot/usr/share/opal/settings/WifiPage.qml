@@ -47,7 +47,7 @@ Page {
                     Text {
                         visible: net.modelData.security !== WifiSecurityType.Open
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "🔒"; font.pixelSize: 11
+                        text: "🔒"; font.pixelSize: Theme.t(11)
                     }
                     Button {
                         visible: net.modelData.known && !net.modelData.connected

@@ -15,7 +15,7 @@ Rectangle {
         anchors.centerIn: parent
         text: btn.text
         color: Theme.text
-        font { family: Theme.font; pixelSize: 13; weight: btn.primary ? Font.DemiBold : Font.Normal }
+        font { family: Theme.font; pixelSize: Theme.t(13); weight: btn.primary ? Font.DemiBold : Font.Normal }
     }
     MouseArea { id: mouse; anchors.fill: parent; onClicked: btn.clicked() }
 }

@@ -18,13 +18,13 @@ Page {
         }
         SRow {
             label: I18n.tr("Tracking speed")
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Slow"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Slow"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl {
                 from: -1; to: 1; stepSize: 0.1
                 value: Theme.prefs.pointerSpeed
                 onReleased: v => Theme.set("pointerSpeed", Math.round(v * 10) / 10)
             }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Fast"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Fast"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
         }
     }
 

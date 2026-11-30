@@ -138,13 +138,13 @@ ShellRoot {
                     Layout.topMargin: 10
                     text: root.here[0]
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 56; weight: Font.Light }
+                    font { family: Theme.font; pixelSize: Theme.t(56); weight: Font.Light }
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDate(new Date(root.now), "dddd d MMMM")
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.t(13) }
                 }
                 ListView {
                     Layout.fillWidth: true
@@ -181,7 +181,7 @@ ShellRoot {
                                 anchors { verticalCenter: parent.verticalCenter; left: parent.left; leftMargin: 9 }
                                 text: root.cityName(parent.modelData) + "  ·  " + parent.modelData
                                 color: Theme.text
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                             MouseArea { id: pick; anchors.fill: parent; hoverEnabled: true; onClicked: root.addCity(parent.modelData) }
                         }
@@ -224,7 +224,7 @@ ShellRoot {
                         visible: !root.alarms.length
                         text: I18n.tr("No alarms")
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.t(14) }
                     }
                 }
                 Caption {
@@ -249,7 +249,7 @@ ShellRoot {
                                 anchors.centerIn: parent
                                 text: root.dayNames[parent.index].slice(0, 1)
                                 color: parent.on ? Theme.onAccent : Theme.text
-                                font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -278,7 +278,7 @@ ShellRoot {
                     Layout.topMargin: 30
                     text: root.hms(root.swTime, true)
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 64; weight: Font.Light; features: { "tnum": 1 } }
+                    font { family: Theme.font; pixelSize: Theme.t(64); weight: Font.Light; features: { "tnum": 1 } }
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
@@ -318,13 +318,13 @@ ShellRoot {
                             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                             text: I18n.tr("Lap") + " " + (root.laps.length - parent.index)
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13 }
+                            font { family: Theme.font; pixelSize: Theme.t(13) }
                         }
                         Text {   // the lap's own time
                             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                             text: root.hms(parent.modelData - (root.laps[parent.index + 1] ?? 0), true)
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; features: { "tnum": 1 } }
+                            font { family: Theme.font; pixelSize: Theme.t(13); features: { "tnum": 1 } }
                         }
                     }
                 }
@@ -354,7 +354,7 @@ ShellRoot {
                         visible: !root.timers.length
                         text: I18n.tr("No timers running")
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.t(14) }
                     }
                 }
                 Flow {
@@ -410,19 +410,19 @@ ShellRoot {
                       leftMargin: 10; rightMargin: 40 }
             text: row.big
             color: Theme.text
-            font { family: Theme.font; pixelSize: 32; weight: Font.Light; features: { "tnum": 1 } }
+            font { family: Theme.font; pixelSize: Theme.t(32); weight: Font.Light; features: { "tnum": 1 } }
         }
         Column {
             anchors { verticalCenter: parent.verticalCenter; left: row.bigFirst ? bigText.right : parent.left; leftMargin: row.bigFirst ? 16 : 10 }
-            Text { text: row.name; color: Theme.text; font { family: Theme.font; pixelSize: 14; weight: Font.DemiBold } }
-            Text { text: row.detail; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } }
+            Text { text: row.name; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(14); weight: Font.DemiBold } }
+            Text { text: row.detail; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } }
         }
         Text {
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             visible: hover.hovered
             text: "×"
             color: Theme.textDim
-            font { family: Theme.font; pixelSize: 18 }
+            font { family: Theme.font; pixelSize: Theme.t(18) }
             MouseArea { anchors { fill: parent; margins: -6 } onClicked: row.remove() }
         }
     }

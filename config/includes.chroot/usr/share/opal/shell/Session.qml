@@ -21,6 +21,14 @@ Singleton {
 
     function lock() { Hypr.sh("pidof hyprlock || hyprlock -c " + Theme.share + "/hypr/hyprlock.conf") }
     function sleep() { lock(); Quickshell.execDetached(["systemctl", "suspend"]) }
+    function hibernate() { lock(); Quickshell.execDetached(["systemctl", "hibernate"]) }
+    // System Settings › Battery › Hibernate, once the restart that sets it up has happened.
+    property bool canHibernate: false
+    Process {
+        running: true
+        command: ["sh", "-c", "test -f /swap/hibernate && grep -q resume= /proc/cmdline"]
+        onExited: code => root.canHibernate = code === 0
+    }
     function ask(k) { seconds = 60; kind = k }
     function cancel() { kind = "" }
     function confirm() {
@@ -82,7 +90,7 @@ Singleton {
                     color: Theme.text
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
-                    font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                    font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -90,7 +98,7 @@ Singleton {
                     color: Theme.textDim
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
                 RowLayout {
                     Layout.fillWidth: true

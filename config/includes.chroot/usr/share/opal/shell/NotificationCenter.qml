@@ -16,13 +16,13 @@ Popover {
                 Layout.fillWidth: true
                 text: I18n.tr("Notifications")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
+                font { family: Theme.font; pixelSize: Theme.t(15); weight: Font.Bold }
             }
             Text {
                 visible: Notifs.history.length > 0
                 text: I18n.tr("Clear All")
                 color: Theme.accent
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
                 MouseArea { anchors.fill: parent; onClicked: Notifs.clearAll() }
             }
         }
@@ -33,7 +33,7 @@ Popover {
             Layout.margins: 20
             text: I18n.tr("No Notifications")
             color: Theme.textDim
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.t(13) }
         }
 
         Flickable {

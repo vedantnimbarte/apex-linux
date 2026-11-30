@@ -12,6 +12,8 @@
 #   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
 #   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
 #   settings-root fw-delete NUMBER           rule number from fw-status
+#   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
+#   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/opal/auto-update)
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -149,6 +151,53 @@ user_delete() {
 	if [ "$(autologin_user)" = "$1" ]; then set_autologin off; fi
 }
 
+# ---------------------------------------------------------------- hibernate
+# The image goes to /swap/hibernate on its own subvolume (@swap, next to @ and @home): snapshots and atomic
+# updates leave it alone. Low priority, so zram stays the swap in daily use.
+SWAPFILE=/swap/hibernate
+GRUB_HIB=/etc/default/grub.d/opal-hibernate.cfg
+RESUME_CONF=/etc/initramfs-tools/conf.d/resume
+hibernate_on() {
+	local dev uuid top size offset
+	grep -q '\[none\]' /sys/kernel/security/lockdown 2>/dev/null || [ ! -e /sys/kernel/security/lockdown ] ||
+		die "Hibernation isn't possible while Secure Boot is on: the kernel locks it to protect memory."
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || die "Hibernation needs Opal's Btrfs system disk."
+	dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	uuid=$(findmnt -no UUID /)
+	if ! mountpoint -q /swap; then
+		top=$(mktemp -d)
+		mount -o subvolid=5 "$dev" "$top"
+		[ -d "$top/@swap" ] || btrfs subvolume create "$top/@swap" >/dev/null
+		umount "$top"; rmdir "$top"
+		mkdir -p /swap
+		grep -q ' /swap ' /etc/fstab || echo "UUID=$uuid /swap btrfs subvol=@swap,noatime 0 0" >> /etc/fstab
+		systemctl daemon-reload
+		mount /swap
+	fi
+	size=$(awk '/MemTotal/ { print int($2 / 1024) + 1 }' /proc/meminfo)
+	if [ ! -f "$SWAPFILE" ]; then
+		[ "$(df --output=avail -m /swap | tail -1)" -gt $((size + 2048)) ] || die "Not enough free space: hibernation needs ${size} MB."
+		btrfs filesystem mkswapfile --size "${size}m" "$SWAPFILE" >/dev/null
+	fi
+	grep -q "^$SWAPFILE " /etc/fstab || echo "$SWAPFILE none swap defaults,pri=0 0 0" >> /etc/fstab
+	swapon --priority 0 "$SWAPFILE" 2>/dev/null || true
+	offset=$(btrfs inspect-internal map-swapfile -r "$SWAPFILE")
+	mkdir -p "$(dirname "$GRUB_HIB")" "$(dirname "$RESUME_CONF")"
+	echo "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT resume=UUID=$uuid resume_offset=$offset\"" > "$GRUB_HIB"
+	printf 'RESUME=UUID=%s\nRESUME_OFFSET=%s\n' "$uuid" "$offset" > "$RESUME_CONF"
+	update-initramfs -u >/dev/null
+	update-grub >/dev/null 2>&1
+}
+hibernate_off() {
+	swapoff "$SWAPFILE" 2>/dev/null || true
+	sed -i "\#^$SWAPFILE #d; \# /swap btrfs #d" /etc/fstab
+	rm -f "$SWAPFILE" "$GRUB_HIB" "$RESUME_CONF"
+	if mountpoint -q /swap; then umount /swap; fi
+	systemctl daemon-reload
+	update-initramfs -u >/dev/null
+	update-grub >/dev/null 2>&1
+}
+
 # ---------------------------------------------------------------- firewall
 need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
 port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
@@ -199,5 +248,13 @@ fw-delete)
 	need_ufw
 	[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER"
 	ufw --force delete "$2" ;;
-*) sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+hibernate)
+	case "${2:-}" in on) hibernate_on ;; off) hibernate_off ;; *) die "hibernate on|off" ;; esac ;;
+auto-security)
+	case "${2:-}" in
+	on) rm -f /etc/opal/no-auto-security ;;
+	off) mkdir -p /etc/opal && touch /etc/opal/no-auto-security ;;
+	*) die "auto-security on|off" ;;
+	esac ;;
+*) sed -n '2,17s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

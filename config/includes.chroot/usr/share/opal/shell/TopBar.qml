@@ -75,7 +75,7 @@ PanelWindow {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 2
 
-        // The desktop you're on: its number in a pill, or the app's icon on a full-screen app's own desktop.
+        // The desktop you're on: its number in a pill.
         // Click: every desktop, New Desktop, Remove This Desktop, Mission Control.
         BarButton {
             id: desktopButton
@@ -86,7 +86,6 @@ PanelWindow {
             onClicked: bar.toggle("desktops", desktopButton, Menus.desktopMenu())
             onEntered: bar.hoverSwitch("desktops", desktopButton, Menus.desktopMenu())
             Rectangle {
-                visible: !(desktopButton.d?.cls)
                 anchors.centerIn: parent
                 width: Math.max(20, deskNumber.implicitWidth + 10)
                 height: 16
@@ -98,14 +97,8 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: desktopButton.d?.n ?? ""
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                    font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                 }
-            }
-            IconImage {
-                visible: !!desktopButton.d?.cls
-                anchors.centerIn: parent
-                implicitSize: 16
-                source: visible ? Apps.icon(Apps.forClass(desktopButton.d.cls), desktopButton.d.cls) : ""
             }
         }
 
@@ -123,6 +116,14 @@ PanelWindow {
             icon: Quickshell.iconPath("weather-clear-night-symbolic", true)
             iconSize: 14
             onClicked: Quickshell.execDetached(["opal-settings", "focus"])
+        }
+
+        // Accessibility › On-screen keyboard: show or hide it (wvkbd toggles on SIGRTMIN; starts it if it quit).
+        BarButton {
+            visible: Theme.osk
+            icon: Quickshell.iconPath("input-keyboard-symbolic", true)
+            iconSize: 15
+            onClicked: Quickshell.execDetached(["sh", "-c", "pkill -RTMIN -x wvkbd-mobintl || exec wvkbd-mobintl -L 280"])
         }
 
         // App indicators (status notifier tray).

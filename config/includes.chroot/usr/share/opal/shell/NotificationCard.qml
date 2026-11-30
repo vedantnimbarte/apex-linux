@@ -40,13 +40,13 @@ Rectangle {
                     Layout.fillWidth: true
                     text: card.notification.summary
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                    font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                     elide: Text.ElideRight
                 }
                 Text {
                     text: card.notification.appName
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
             }
             Text {
@@ -59,7 +59,7 @@ Rectangle {
                 wrapMode: Text.Wrap
                 maximumLineCount: 4
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             RowLayout {
                 visible: card.notification.actions.some(a => a.identifier !== "default")
@@ -78,7 +78,7 @@ Rectangle {
                             anchors.centerIn: parent
                             text: modelData.text
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.t(12) }
                         }
                         MouseArea {
                             id: actMouse
@@ -99,7 +99,7 @@ Rectangle {
         width: 20; height: 20; radius: 10
         color: Theme.panel
         border.color: Theme.stroke
-        Text { anchors.centerIn: parent; text: "✕"; color: Theme.text; font.pixelSize: 10 }
+        Text { anchors.centerIn: parent; text: "✕"; color: Theme.text; font.pixelSize: Theme.t(10) }
         MouseArea { id: closeMouse; anchors.fill: parent; hoverEnabled: true; onClicked: card.notification.dismiss() }
     }
 }

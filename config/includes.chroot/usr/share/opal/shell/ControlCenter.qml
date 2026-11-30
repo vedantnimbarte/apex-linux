@@ -143,17 +143,17 @@ Popover {
                                     text: netRow.modelData.name
                                     color: Theme.text
                                     elide: Text.ElideRight
-                                    font { family: Theme.font; pixelSize: 12; weight: netRow.modelData.connected ? Font.DemiBold : Font.Normal }
+                                    font { family: Theme.font; pixelSize: Theme.t(12); weight: netRow.modelData.connected ? Font.DemiBold : Font.Normal }
                                 }
                                 Text {
                                     visible: netRow.modelData.security !== WifiSecurityType.Open
                                     text: "🔒"
-                                    font.pixelSize: 10
+                                    font.pixelSize: Theme.t(10)
                                 }
                                 Text {
                                     text: netRow.modelData.connected ? "✓" : ""
                                     color: Theme.accent
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.t(12)
                                 }
                             }
                             MouseArea {
@@ -180,7 +180,7 @@ Popover {
                                 verticalAlignment: TextInput.AlignVCenter
                                 echoMode: TextInput.Password
                                 color: Theme.text
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                                 focus: parent.visible
                                 onAccepted: { netRow.modelData.connectWithPsk(text); text = ""; cc.askPsk = null }
                                 Text {
@@ -213,7 +213,7 @@ Popover {
                     Layout.margins: 8
                     text: I18n.tr("No paired devices")
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
                 Repeater {
                     model: cc.btDevices
@@ -231,13 +231,13 @@ Popover {
                                 text: modelData.name
                                 color: Theme.text
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 12; weight: modelData.connected ? Font.DemiBold : Font.Normal }
+                                font { family: Theme.font; pixelSize: Theme.t(12); weight: modelData.connected ? Font.DemiBold : Font.Normal }
                             }
                             Text {
                                 visible: modelData.batteryAvailable
                                 text: Math.round(modelData.battery * 100) + "%"
                                 color: Theme.textDim
-                                font { family: Theme.font; pixelSize: 11 }
+                                font { family: Theme.font; pixelSize: Theme.t(11) }
                             }
                         }
                         MouseArea {
@@ -262,7 +262,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.brightness >= 0
             spacing: 4
-            Text { text: I18n.tr("Display"); color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
+            Text { text: I18n.tr("Display"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold } }
             Slider {
                 Layout.fillWidth: true
                 value: cc.brightness
@@ -279,7 +279,7 @@ Popover {
             Layout.fillWidth: true
             visible: cc.sink !== null
             spacing: 4
-            Text { text: I18n.tr("Sound"); color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
+            Text { text: I18n.tr("Sound"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold } }
             Slider {
                 Layout.fillWidth: true
                 value: cc.sink?.audio?.muted ? 0 : (cc.sink?.audio?.volume ?? 0)
@@ -305,7 +305,7 @@ Popover {
                         anchors.centerIn: parent
                         text: modelData[0]
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                     MouseArea { anchors.fill: parent; onClicked: PowerProfiles.profile = modelData[1] }
                 }
@@ -330,8 +330,8 @@ Popover {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Text { Layout.fillWidth: true; text: cc.player?.trackTitle || cc.player?.identity || ""; color: Theme.text; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
-                    Text { Layout.fillWidth: true; text: cc.player?.trackArtist ?? ""; color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 11 } }
+                    Text { Layout.fillWidth: true; text: cc.player?.trackTitle || cc.player?.identity || ""; color: Theme.text; elide: Text.ElideRight; font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold } }
+                    Text { Layout.fillWidth: true; text: cc.player?.trackArtist ?? ""; color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: Theme.t(11) } }
                 }
                 Repeater {
                     model: [["⏮", () => cc.player.previous()], [cc.player?.isPlaying ? "⏸" : "▶", () => cc.player.togglePlaying()], ["⏭", () => cc.player.next()]]
@@ -339,7 +339,7 @@ Popover {
                         required property var modelData
                         text: modelData[0]
                         color: Theme.text
-                        font.pixelSize: 16
+                        font.pixelSize: Theme.t(16)
                         MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: modelData[1]() }
                     }
                 }

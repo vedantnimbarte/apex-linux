@@ -1,0 +1,27 @@
+name: Hardware report
+description: How Opal runs on your computer (adds it to docs/hardware.md)
+labels: [hardware]
+title: "Hardware: "
+body:
+  - type: markdown
+    attributes:
+      value: Run `opal-hwtest` on the computer (it takes a minute and puts the computer to sleep for 20 seconds), then paste what it printed. Thank you!
+  - type: input
+    id: model
+    attributes:
+      label: Computer
+      description: Maker and model, for example "Lenovo ThinkPad T14 Gen 3 (AMD)"
+    validations:
+      required: true
+  - type: textarea
+    id: hwtest
+    attributes:
+      label: opal-hwtest output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What didn't work or felt wrong (sleep, Wi-Fi, sound, external screens, battery life, fingerprint…)

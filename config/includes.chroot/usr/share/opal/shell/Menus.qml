@@ -85,12 +85,13 @@ Singleton {
             { text: I18n.tr("Force Quit ") + appName, hint: "⌥⌘⎋", enabled: hasApp, action: () => Hypr.dispatch("hl.dsp.window.kill()") },
             { sep: true },
             { text: I18n.tr("Sleep"), action: () => Session.sleep() },
+            Session.canHibernate ? { text: I18n.tr("Hibernate"), action: () => Session.hibernate() } : null,
             { text: I18n.tr("Restart…"), action: () => Session.ask("restart") },
             { text: I18n.tr("Shut Down…"), action: () => Session.ask("shutdown") },
             { sep: true },
             { text: I18n.tr("Lock Screen"), hint: I18n.tr("⌃⌘Q"), action: () => Session.lock() },
             { text: I18n.tr("Log Out…"), hint: I18n.tr("⇧⌘Q"), action: () => Session.ask("logout") },
-        ]
+        ].filter(i => i)
     }
 
     function appMenu() {
@@ -180,9 +181,10 @@ Singleton {
             { text: I18n.tr("Overview"), hint: "⌃↑", action: () => Hypr.sh(Theme.ipc + "mission toggle") },
             { sep: true },
         ]
-        for (const ws of Hyprland.workspaces.values.filter(w => w.id > 0 && w.id !== Hyprland.focusedWorkspace?.id))
-            list.push({ text: I18n.tr("Move to Desktop ") + ws.id, enabled: hasApp, action: () => Hypr.moveTo(active, ws.id) })
-        list.push({ text: I18n.tr("Move to New Desktop"), enabled: hasApp, action: () => Hypr.moveTo(active, '"emptyn"') })
+        // Numbered by position, like the menu bar and ⌃⇧1…9.
+        for (const d of Hypr.desktops.filter(d => d.id !== Hypr.desktop?.id))
+            list.push({ text: I18n.tr("Move to Desktop %1", d.n), hint: d.n <= 9 ? "⌃⇧" + d.n : "", enabled: hasApp, action: () => Hypr.moveTo(active, d.id) })
+        list.push({ text: I18n.tr("Move to New Desktop"), enabled: hasApp, action: () => Hypr.moveToNewDesktop(active) })
         return list
     }
 

@@ -20,7 +20,7 @@ LUA_PATH = os.path.join(DIR, "settings.lua")
 APP = "/usr/share/opal/settings"
 # Keys opal.lua reads; changing one reloads Hyprland.
 HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors",
-             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts"}
+             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods"}
 
 
 def load():
@@ -95,6 +95,7 @@ def reload_hyprland():
 
 PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "network", "vpn": "network", "proxy": "network", "ethernet": "network",
          "wired": "network", "bluetooth": "bluetooth", "phone": "phone",
+         "internet": "internet", "online": "internet", "google": "internet", "nextcloud": "internet", "caldav": "internet",
          "battery": "battery", "power": "battery", "energy": "battery",
          "accessibility": "accessibility", "a11y": "accessibility", "zoom": "accessibility", "contrast": "accessibility",
          "voiceover": "accessibility", "orca": "accessibility", "cursor": "accessibility", "motion": "accessibility",

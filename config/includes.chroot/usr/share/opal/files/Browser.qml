@@ -516,14 +516,14 @@ FloatingWindow {
                             anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
                             text: place.modelData.head ?? ""
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                         }
                         Text {
                             visible: place.head && placeMouse.containsMouse
                             anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 5 }
                             text: sidebar.collapsed[place.modelData.head] ? "›" : "⌄"
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 13 }
+                            font { family: Theme.font; pixelSize: Theme.t(13) }
                         }
 
                         Rectangle {
@@ -544,7 +544,7 @@ FloatingWindow {
                                 text: place.modelData.name ?? ""
                                 color: Theme.text
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 13 }
+                                font { family: Theme.font; pixelSize: Theme.t(13) }
                             }
                         }
                         MouseArea {
@@ -613,7 +613,7 @@ FloatingWindow {
                     text: win.title
                     color: Theme.text
                     elide: Text.ElideMiddle
-                    font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
+                    font { family: Theme.font; pixelSize: Theme.t(15); weight: Font.Bold }
                 }
                 Capsule {
                     Repeater {
@@ -655,7 +655,7 @@ FloatingWindow {
                         selectionColor: Theme.accent
                         selectByMouse: true
                         clip: true
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                         onTextChanged: win.runSearch(text.trim())
                         Keys.onEscapePressed: { text = ""; pane.forceActiveFocus() }
                         Keys.onDownPressed: { pane.forceActiveFocus(); win.moveCur(1, false) }
@@ -704,14 +704,14 @@ FloatingWindow {
                         elide: Text.ElideMiddle
                         text: win.app.label(tabItem.where)
                         color: tabItem.on ? Theme.text : Theme.textDim
-                        font { family: Theme.font; pixelSize: 12; weight: tabItem.on ? Font.DemiBold : Font.Normal }
+                        font { family: Theme.font; pixelSize: Theme.t(12); weight: tabItem.on ? Font.DemiBold : Font.Normal }
                     }
                     Text {
                         visible: tabHover.hovered
                         anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
                         text: "×"
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 15 }
+                        font { family: Theme.font; pixelSize: Theme.t(15) }
                         MouseArea { anchors { fill: parent; margins: -5 } onClicked: win.closeTab(tabItem.index) }
                     }
                 }
@@ -733,7 +733,7 @@ FloatingWindow {
                     text: I18n.tr("Items stay in the Trash, ready to put back, until you empty it.")
                     color: Theme.textDim
                     elide: Text.ElideRight
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
                 Button { text: I18n.tr("Empty"); enabled: win.shown.length > 0; onClicked: win.emptyTrash() }
             }
@@ -762,14 +762,14 @@ FloatingWindow {
                             anchors { left: parent.left; leftMargin: colHead.modelData[0] === "name" ? 26 : 8; verticalCenter: parent.verticalCenter }
                             text: colHead.modelData[1]
                             color: colHead.on ? Theme.text : Theme.textDim
-                            font { family: Theme.font; pixelSize: 11; weight: colHead.on ? Font.DemiBold : Font.Normal }
+                            font { family: Theme.font; pixelSize: Theme.t(11); weight: colHead.on ? Font.DemiBold : Font.Normal }
                         }
                         Text {
                             visible: colHead.on
                             anchors { left: colLabel.right; leftMargin: 5; verticalCenter: parent.verticalCenter }
                             text: win.sortDesc ? "⌄" : "⌃"
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.t(11) }
                         }
                         MouseArea { anchors.fill: parent; onClicked: win.sortOn(colHead.modelData[0]) }
                     }
@@ -899,7 +899,7 @@ FloatingWindow {
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
-                                font { family: Theme.font; pixelSize: 12; italic: tile.modelData.link }
+                                font { family: Theme.font; pixelSize: Theme.t(12); italic: tile.modelData.link }
                             }
                         }
                         Loader {
@@ -958,7 +958,7 @@ FloatingWindow {
                                     text: rowItem.modelData.name
                                     color: rowItem.on ? Theme.onAccent : Theme.text
                                     elide: Text.ElideMiddle
-                                    font { family: Theme.font; pixelSize: 13; italic: rowItem.modelData.link }
+                                    font { family: Theme.font; pixelSize: Theme.t(13); italic: rowItem.modelData.link }
                                 }
                                 Loader {
                                     active: win.renaming === rowItem.modelData.path
@@ -977,7 +977,7 @@ FloatingWindow {
                                     text: modelData[1]
                                     color: rowItem.on ? Theme.onAccent : Theme.textDim
                                     elide: Text.ElideRight
-                                    font { family: Theme.font; pixelSize: 12 }
+                                    font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
                             }
                         }
@@ -1114,7 +1114,7 @@ FloatingWindow {
                 text: win.results !== null ? (searchTimer.running ? "Searching…" : "Nothing called “" + win.query + "” here")
                     : win.inTrash ? "The Trash is empty" : "This folder is empty"
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.t(13) }
             }
         }
 
@@ -1139,7 +1139,7 @@ FloatingWindow {
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
                             color: job.modelData.error ? Theme.red : Theme.text
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.t(12) }
                             text: job.modelData.error ? job.modelData.error
                                 : job.verb + (job.modelData.name ? " “" + job.modelData.name + "”" : "…") + (job.modelData.dest ? " to " + job.modelData.dest : "")
                         }
@@ -1162,7 +1162,7 @@ FloatingWindow {
                                 visible: !!job.modelData.total
                                 text: win.app.size(job.modelData.done) + " of " + win.app.size(job.modelData.total)
                                 color: Theme.textDim
-                                font { family: Theme.font; pixelSize: 11 }
+                                font { family: Theme.font; pixelSize: Theme.t(11) }
                             }
                         }
                     }
@@ -1214,7 +1214,7 @@ FloatingWindow {
                                 text: "›"
                                 color: Theme.textDim
                                 leftPadding: 5; rightPadding: 5
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -1232,7 +1232,7 @@ FloatingWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: crumb.modelData.name
                                         color: Theme.textDim
-                                        font { family: Theme.font; pixelSize: 11 }
+                                        font { family: Theme.font; pixelSize: Theme.t(11) }
                                     }
                                 }
                                 MouseArea { id: crumbMouse; anchors.fill: parent; hoverEnabled: true; onClicked: if (crumb.modelData.path) win.go(crumb.modelData.path) }
@@ -1260,7 +1260,7 @@ FloatingWindow {
                 width: Math.min(implicitWidth, parent.width - 24)
                 elide: Text.ElideRight
                 color: win.notice ? Theme.red : Theme.textDim
-                font { family: Theme.font; pixelSize: 11; weight: win.notice ? Font.DemiBold : Font.Normal }
+                font { family: Theme.font; pixelSize: Theme.t(11); weight: win.notice ? Font.DemiBold : Font.Normal }
                 text: win.notice ? win.notice
                     : (win.selected.length ? win.selected.length + " of " + win.app.items(win.shown.length) + " selected" : win.app.items(win.shown.length))
                       + (win.free && !win.inTrash && win.results === null ? ", " + win.app.size(win.free) + " available" : "")
@@ -1299,7 +1299,7 @@ FloatingWindow {
                 id: goCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                 spacing: 10
-                Text { text: I18n.tr("Go to Folder"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
+                Text { text: I18n.tr("Go to Folder"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold } }
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 30
@@ -1314,7 +1314,7 @@ FloatingWindow {
                         selectionColor: Theme.accent
                         selectByMouse: true
                         clip: true
-                        font { family: Theme.font; pixelSize: 13 }
+                        font { family: Theme.font; pixelSize: Theme.t(13) }
                         Connections {
                             target: win
                             function onGoingToChanged() {
@@ -1336,7 +1336,7 @@ FloatingWindow {
                     }
                 }
                 RowLayout {
-                    Text { Layout.fillWidth: true; text: I18n.tr("A folder or a file. ~ is your home folder."); color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: 11 } }
+                    Text { Layout.fillWidth: true; text: I18n.tr("A folder or a file. ~ is your home folder."); color: Theme.textDim; elide: Text.ElideRight; font { family: Theme.font; pixelSize: Theme.t(11) } }
                     Button { text: I18n.tr("Cancel"); onClicked: { win.goingTo = false; pane.forceActiveFocus() } }
                     Button { text: I18n.tr("Go"); primary: true; onClicked: location.submit() }
                 }
@@ -1378,7 +1378,7 @@ FloatingWindow {
                 id: serverCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                 spacing: 10
-                Text { text: I18n.tr("Connect to Server"); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
+                Text { text: I18n.tr("Connect to Server"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold } }
                 Field {
                     id: serverAddress
                     Layout.fillWidth: true
@@ -1393,7 +1393,7 @@ FloatingWindow {
                     text: win.server.error ? win.server.error
                         : I18n.tr("Windows and NAS shares (smb://), SSH (sftp://), FTP (ftp://) and WebDAV (davs://). The server appears under Locations until you eject it.")
                     color: win.server.error ? Theme.red : Theme.textDim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
                 // the server wants a name and password
                 ColumnLayout {
@@ -1405,7 +1405,7 @@ FloatingWindow {
                         wrapMode: Text.Wrap
                         text: win.server.refused ? I18n.tr("The name or password wasn't accepted. Try again.") : (win.server.message ?? "")
                         color: win.server.refused ? Theme.red : Theme.textDim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                     Field { id: serverUser; Layout.fillWidth: true; placeholder: I18n.tr("Name") }
                     Field { id: serverDomain; Layout.fillWidth: true; visible: !!win.server.domain; placeholder: I18n.tr("Domain (Workgroup)") }
@@ -1422,7 +1422,7 @@ FloatingWindow {
                     visible: win.server.need === "question"
                     Layout.fillWidth: true
                     spacing: 6
-                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: win.server.message ?? ""; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
+                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: win.server.message ?? ""; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(11) } }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 6
@@ -1486,14 +1486,14 @@ FloatingWindow {
                     wrapMode: Text.Wrap
                     text: win.asking?.title ?? ""
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 14; weight: Font.DemiBold }
+                    font { family: Theme.font; pixelSize: Theme.t(14); weight: Font.DemiBold }
                 }
                 Text {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     text: win.asking?.text ?? ""
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
                 RowLayout {
                     Layout.topMargin: 6
@@ -1539,7 +1539,7 @@ FloatingWindow {
                         wrapMode: Text.WrapAnywhere
                         text: win.info?.name ?? ""
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 15; weight: Font.DemiBold }
+                        font { family: Theme.font; pixelSize: Theme.t(15); weight: Font.DemiBold }
                     }
                 }
                 InfoRows { entry: win.info; size: win.infoSize }
@@ -1580,8 +1580,8 @@ FloatingWindow {
                 id: infoRow
                 required property var modelData
                 spacing: 12
-                Text { Layout.preferredWidth: 64; text: infoRow.modelData[0]; color: Theme.textDim; horizontalAlignment: Text.AlignRight; font { family: Theme.font; pixelSize: 12 } }
-                Text { Layout.fillWidth: true; text: infoRow.modelData[1]; color: Theme.text; wrapMode: Text.WrapAnywhere; font { family: Theme.font; pixelSize: 12 } }
+                Text { Layout.preferredWidth: 64; text: infoRow.modelData[0]; color: Theme.textDim; horizontalAlignment: Text.AlignRight; font { family: Theme.font; pixelSize: Theme.t(12) } }
+                Text { Layout.fillWidth: true; text: infoRow.modelData[1]; color: Theme.text; wrapMode: Text.WrapAnywhere; font { family: Theme.font; pixelSize: Theme.t(12) } }
             }
         }
     }
@@ -1607,7 +1607,7 @@ FloatingWindow {
             text: cr.entry.name
             color: cr.on && cr.active ? Theme.onAccent : Theme.text
             elide: Text.ElideMiddle
-            font { family: Theme.font; pixelSize: 13; italic: cr.entry.link }
+            font { family: Theme.font; pixelSize: Theme.t(13); italic: cr.entry.link }
         }
         Loader {
             active: win.renaming === cr.entry.path
@@ -1619,7 +1619,7 @@ FloatingWindow {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: cr.entry.dir ? "›" : ""
             color: cr.on && cr.active ? Theme.onAccent : Theme.textDim
-            font { family: Theme.font; pixelSize: 14 }
+            font { family: Theme.font; pixelSize: Theme.t(14) }
         }
     }
 
@@ -1693,7 +1693,7 @@ FloatingWindow {
                 elide: Text.ElideRight
                 text: pv.entry?.name ?? ""
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 14; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(14); weight: Font.DemiBold }
             }
             InfoRows { Layout.fillWidth: true; entry: pv.entry; size: pv.entry ? win.app.size(pv.entry.size) : "" }
         }
@@ -1794,7 +1794,7 @@ FloatingWindow {
             wrapMode: rb.center ? TextInput.WrapAnywhere : TextInput.NoWrap
             horizontalAlignment: rb.center ? TextInput.AlignHCenter : TextInput.AlignLeft
             clip: !rb.center
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.t(12) }
             Component.onCompleted: {
                 forceActiveFocus()
                 const dot = rb.entry.dir ? -1 : text.lastIndexOf(".")

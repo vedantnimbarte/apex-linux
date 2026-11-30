@@ -33,15 +33,15 @@ Singleton {
 
     readonly property var toplevels: Hyprland.toplevels.values
 
-    // Desktops by position (Desktop 1, 2, 3…; cls set on a full-screen app's own desktop), and the current one.
+    // Desktops by position (Desktop 1, 2, 3…), and the current one.
     // Removing and adding go through opal.lua: opal.remove_desktop(id), opal.new_desktop().
-    readonly property var desktops: Logic.desktops(
-        Hyprland.workspaces.values.map(w => ({ id: w.id })),
-        toplevels.map(t => ({ ws: t.workspace?.id ?? 0, fullscreen: t.lastIpcObject?.fullscreen ?? 0, cls: cls(t) })))
+    readonly property var desktops: Logic.desktops(Hyprland.workspaces.values.map(w => ({ id: w.id })))
     readonly property var desktop: desktops.find(d => d.id === (Hyprland.focusedWorkspace?.id ?? 1)) ?? desktops[0] ?? null
-    function desktopName(d) { return d.cls ? Apps.name(d.cls) : "Desktop " + d.n }
+    function desktopName(d) { return I18n.tr("Desktop %1", d.n) }
     function removeDesktop(id) { lua(id === undefined ? "opal.remove_desktop()" : `opal.remove_desktop(${id})`) }
     function newDesktop() { lua("opal.new_desktop()") }
+    // A window to a new desktop after the last one (where + and New Desktop put it), staying where you are.
+    function moveToNewDesktop(t) { moveTo(t, (desktops.length ? desktops[desktops.length - 1].id : 0) + 1) }
 
     // Window addresses, most recently focused first (Cmd+Tab order).
     property var mru: []

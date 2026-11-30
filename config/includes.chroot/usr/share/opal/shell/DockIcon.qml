@@ -59,7 +59,7 @@ Item {
             anchors.centerIn: parent
             text: tile.label
             color: Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.t(12) }
         }
     }
 

@@ -72,12 +72,12 @@ Page {
         }
         Row {
             spacing: 6
-            Text { text: card.name; color: Theme.text; font { family: Theme.font; pixelSize: 11 } }
+            Text { text: card.name; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(11) } }
             Text {
                 visible: card.removable
                 text: I18n.tr("Remove")
                 color: Theme.red
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.t(11) }
                 MouseArea { anchors.fill: parent; onClicked: { remover.command = ["opal-theme", "remove", card.tid]; remover.running = true } }
             }
         }
@@ -163,11 +163,11 @@ Page {
                         anchors.centerIn: parent
                         text: I18n.tr("Choose…")
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                     MouseArea { anchors.fill: parent; onClicked: picker.open() }
                 }
-                Text { text: I18n.tr("Your picture (kept when you change theme)"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Text { text: I18n.tr("Your picture (kept when you change theme)"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             }
         }
         SRow {

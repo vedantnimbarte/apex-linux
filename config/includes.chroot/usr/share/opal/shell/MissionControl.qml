@@ -25,7 +25,7 @@ PanelWindow {
     property var pick: null                // window to focus once closed
     readonly property var monitor: Hyprland.focusedMonitor
     readonly property int wsId: Hyprland.focusedWorkspace?.id ?? 1
-    readonly property var desktops: Hypr.desktops     // { id, n, cls }: numbered by position, full-screen apps by name
+    readonly property var desktops: Hypr.desktops     // { id, n }: numbered by position
     readonly property var windows: Hypr.toplevels.filter(t => t.workspace?.id === wsId && t.lastIpcObject?.size)
     readonly property int stripHeight: 150
     readonly property var layout: Logic.grid(windows.map(t => t.lastIpcObject.size), width - 120, height - stripHeight - 60, 36)
@@ -138,7 +138,7 @@ PanelWindow {
                     width: 20; height: 20; radius: 10
                     color: removeMouse.containsMouse ? Qt.rgba(0.32, 0.32, 0.34, 1) : Qt.rgba(0.2, 0.2, 0.22, 0.96)
                     border { color: Qt.rgba(1, 1, 1, 0.25); width: 1 }
-                    Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "×"; color: "white"; font { family: Theme.font; pixelSize: 15; weight: Font.DemiBold } }
+                    Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "×"; color: "white"; font { family: Theme.font; pixelSize: Theme.t(15); weight: Font.DemiBold } }
                     MouseArea {
                         id: removeMouse
                         anchors { fill: parent; margins: -4 }
@@ -146,39 +146,33 @@ PanelWindow {
                         onClicked: Hypr.removeDesktop(card.modelData.id)
                     }
                 }
-                Row {
+                Text {
                     anchors { horizontalCenter: parent.horizontalCenter; top: thumb.bottom; topMargin: 4 }
-                    spacing: 5
-                    IconImage {      // a full-screen app's own desktop: its icon and name
-                        visible: card.modelData.cls !== ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: 14
-                        source: visible ? Apps.icon(Apps.forClass(card.modelData.cls), card.modelData.cls) : ""
-                    }
-                    Text {
-                        text: Hypr.desktopName(card.modelData)
-                        color: Theme.text
-                        font { family: Theme.font; pixelSize: 12; weight: card.current ? Font.DemiBold : Font.Normal }
-                    }
+                    text: Hypr.desktopName(card.modelData)
+                    color: Theme.text
+                    font { family: Theme.font; pixelSize: Theme.t(12); weight: card.current ? Font.DemiBold : Font.Normal }
                 }
                 function accept(t) { Hypr.moveTo(t, modelData.id) }
             }
         }
 
         // New desktop.
+        // New desktop: click for an empty one, or drop a window on it to give it one of its own.
         Rectangle {
             width: 60
             height: mc.height * (180 / Math.max(1, mc.width))
             radius: Theme.r(8)
-            color: plus.containsMouse ? Theme.hover : Theme.tile
-            border.color: Theme.stroke
-            Text { anchors.centerIn: parent; text: "+"; color: Theme.text; font.pixelSize: 26 }
+            color: plus.containsMouse || plusDrop.containsDrag ? Theme.hover : Theme.tile
+            border { color: plusDrop.containsDrag ? Theme.accent : Theme.stroke; width: plusDrop.containsDrag ? 2 : 1 }
+            Text { anchors.centerIn: parent; text: "+"; color: Theme.text; font.pixelSize: Theme.t(26) }
             MouseArea {
                 id: plus
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: Hypr.newDesktop()       // after the last desktop, as on a Mac
+                onClicked: Hypr.newDesktop()       // after the last desktop
             }
+            DropArea { id: plusDrop; anchors.fill: parent; keys: ["opal-window"] }
+            function accept(t) { Hypr.moveToNewDesktop(t) }
         }
     }
 
@@ -238,7 +232,7 @@ PanelWindow {
                         elide: Text.ElideRight
                         text: win.modelData.title
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                 }
                 AppTile {
@@ -276,7 +270,7 @@ PanelWindow {
             anchors.centerIn: parent
             text: I18n.tr("No windows on this desktop")
             color: Theme.textDim
-            font { family: Theme.font; pixelSize: 15 }
+            font { family: Theme.font; pixelSize: Theme.t(15) }
         }
     }
 }

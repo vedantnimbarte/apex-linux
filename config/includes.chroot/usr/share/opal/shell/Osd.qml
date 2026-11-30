@@ -85,7 +85,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 5
-                Text { text: osd.label; color: Theme.text; font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold } }
+                Text { text: osd.label; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold } }
                 Rectangle {
                     visible: osd.value >= 0
                     Layout.fillWidth: true

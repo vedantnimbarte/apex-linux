@@ -1,0 +1,21 @@
+#!/bin/bash
+# opal-autorotate: turn the built-in screen the way a 2-in-1 or tablet is held (iio-sensor-proxy's
+# accelerometer). Started at login by opal.lua; exits at once on computers without one.
+# Off: System Settings › Displays › Rotate automatically (settings.json "autoRotate": false).
+# ponytail: a Hyprland reload puts the screen back to its Displays setting until the next turn.
+set -u
+has=$(gdbus call --system --dest net.hadess.SensorProxy --object-path /net/hadess/SensorProxy \
+	--method org.freedesktop.DBus.Properties.Get net.hadess.SensorProxy HasAccelerometer 2>/dev/null)
+[[ $has == *true* ]] || exit 0
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/opal-autorotate.lock"
+flock -n 9 || exit 0     # one per session
+
+monitor-sensor --accel | while read -r line; do
+	o=$(grep -oE 'normal|bottom-up|left-up|right-up' <<<"$line") || continue
+	[ "$(opal-settings get autoRotate)" = false ] && continue
+	case "$o" in normal) t=0 ;; left-up) t=1 ;; bottom-up) t=2 ;; right-up) t=3 ;; esac
+	read -r name mode pos scale < <(hyprctl monitors -j | jq -r '.[] | select(.name | test("^(eDP|DSI|LVDS)")) |
+		"\(.name) \(.width)x\(.height)@\(.refreshRate) \(.x)x\(.y) \(.scale)"' | head -1)
+	[ -n "${name:-}" ] || continue
+	hyprctl eval "hl.monitor({ output = \"$name\", mode = \"$mode\", position = \"$pos\", scale = $scale, transform = $t })" >/dev/null
+done

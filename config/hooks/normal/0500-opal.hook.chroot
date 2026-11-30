@@ -5,6 +5,8 @@ set -euo pipefail
 # --- Services: start what the desktop needs, skip what slows boot -------------
 # Opal's own services are enabled by the opal-desktop package (packaging/postinst).
 systemctl enable greetd NetworkManager bluetooth power-profiles-daemon
+# Firmware update metadata, daily (Software Update lists what fwupd finds).
+systemctl enable fwupd-refresh.timer 2>/dev/null || true
 systemctl set-default graphical.target
 for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer; do
 	systemctl disable "$unit" 2>/dev/null || true

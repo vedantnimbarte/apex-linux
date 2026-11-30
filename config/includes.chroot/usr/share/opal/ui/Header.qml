@@ -7,5 +7,5 @@ Text {
     Layout.topMargin: 10
     leftPadding: 4
     color: Theme.text
-    font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+    font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
 }

@@ -120,7 +120,7 @@ PanelWindow {
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 4 }
                         text: Apps.name(cell.modelData)
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                        font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                     }
                     MouseArea {
                         anchors.fill: parent

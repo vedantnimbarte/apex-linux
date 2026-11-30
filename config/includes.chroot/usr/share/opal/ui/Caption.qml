@@ -8,5 +8,5 @@ Text {
     rightPadding: 4
     wrapMode: Text.Wrap
     color: Theme.textDim
-    font { family: Theme.font; pixelSize: 11 }
+    font { family: Theme.font; pixelSize: Theme.t(11) }
 }
