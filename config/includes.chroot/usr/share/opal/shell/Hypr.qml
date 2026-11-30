@@ -33,15 +33,26 @@ Singleton {
 
     readonly property var toplevels: Hyprland.toplevels.values
 
-    // Desktops by position (Desktop 1, 2, 3…), and the current one.
-    // Removing and adding go through opal.lua: opal.remove_desktop(id), opal.new_desktop().
-    readonly property var desktops: Logic.desktops(Hyprland.workspaces.values.map(w => ({ id: w.id })))
-    readonly property var desktop: desktops.find(d => d.id === (Hyprland.focusedWorkspace?.id ?? 1)) ?? desktops[0] ?? null
+    // Each screen has its own row of desktops, by position (Desktop 1, 2, 3…). `screen` is a screen
+    // (monitor) name; without one, the focused screen.
+    // Removing and adding go through opal.lua: opal.remove_desktop(id), opal.new_desktop(screen).
+    function desktopsOn(screen) {
+        return Logic.desktops(Hyprland.workspaces.values.map(w => ({ id: w.id, screen: w.monitor?.name })),
+                              screen ?? Hyprland.focusedMonitor?.name)
+    }
+    // The desktop a screen shows.
+    function desktopOn(screen) {
+        const m = Hyprland.monitors.values.find(m => m.name === screen) ?? Hyprland.focusedMonitor
+        const ds = desktopsOn(m?.name)
+        return ds.find(d => d.id === m?.activeWorkspace?.id) ?? ds[0] ?? null
+    }
+    readonly property var desktops: desktopsOn()      // the focused screen's
+    readonly property var desktop: desktopOn()
     function desktopName(d) { return I18n.tr("Desktop %1", d.n) }
     function removeDesktop(id) { lua(id === undefined ? "opal.remove_desktop()" : `opal.remove_desktop(${id})`) }
-    function newDesktop() { lua("opal.new_desktop()") }
-    // A window to a new desktop after the last one (where + and New Desktop put it), staying where you are.
-    function moveToNewDesktop(t) { moveTo(t, (desktops.length ? desktops[desktops.length - 1].id : 0) + 1) }
+    function newDesktop(screen) { lua(screen ? `opal.new_desktop("${screen}")` : "opal.new_desktop()") }
+    // A window to a new desktop after the last one on its screen (where + and New Desktop put it), staying where you are.
+    function moveToNewDesktop(t) { lua(`opal.move_to_new_desktop("${addr(t)}")`) }
 
     // Window addresses, most recently focused first (Cmd+Tab order).
     property var mru: []

@@ -199,8 +199,10 @@ function monthGrid(year, month, firstDay) {
     return out
 }
 
-// Desktops as the shell shows them: workspaces with a positive id, in order, numbered by position (1, 2, 3…)
-// so a gap left by a removed desktop never shows.   workspaces: [{ id }]
-function desktops(workspaces) {
-    return workspaces.filter(w => w.id > 0).sort((a, b) => a.id - b.id).map((w, i) => ({ id: w.id, n: i + 1 }))
+// A screen's desktops as the shell shows them: its workspaces with a positive id, in order, numbered by position
+// (1, 2, 3…) so a gap (a removed desktop, another screen's) never shows. A workspace whose screen isn't known
+// yet shows on every screen; no `screen`: every desktop.   workspaces: [{ id, screen }]
+function desktops(workspaces, screen) {
+    return workspaces.filter(w => w.id > 0 && (!screen || !w.screen || w.screen === screen))
+        .sort((a, b) => a.id - b.id).map((w, i) => ({ id: w.id, n: i + 1 }))
 }

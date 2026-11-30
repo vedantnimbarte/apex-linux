@@ -7,7 +7,7 @@ import Quickshell.Widgets
 import "logic.js" as Logic
 
 // Mission Control (Ctrl+Up, F3, three-finger swipe up): every window on this desktop
-// spreads out into a grid of live previews; desktops are listed along the top.
+// spreads out into a grid of live previews; this screen's desktops are listed along the top.
 // Click a window to focus it, drag it onto a desktop to move it, click a desktop to switch.
 PanelWindow {
     id: mc
@@ -25,7 +25,7 @@ PanelWindow {
     property var pick: null                // window to focus once closed
     readonly property var monitor: Hyprland.focusedMonitor
     readonly property int wsId: Hyprland.focusedWorkspace?.id ?? 1
-    readonly property var desktops: Hypr.desktops     // { id, n }: numbered by position
+    readonly property var desktops: Hypr.desktopsOn(screen?.name)     // this screen's row, { id, n }: numbered by position
     readonly property var windows: Hypr.toplevels.filter(t => t.workspace?.id === wsId && t.lastIpcObject?.size)
     readonly property int stripHeight: 150
     readonly property var layout: Logic.grid(windows.map(t => t.lastIpcObject.size), width - 120, height - stripHeight - 60, 36)
@@ -169,7 +169,7 @@ PanelWindow {
                 id: plus
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: Hypr.newDesktop()       // after the last desktop
+                onClicked: Hypr.newDesktop(mc.screen?.name)       // after this screen's last desktop
             }
             DropArea { id: plusDrop; anchors.fill: parent; keys: ["opal-window"] }
             function accept(t) { Hypr.moveToNewDesktop(t) }

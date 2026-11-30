@@ -124,6 +124,11 @@ assert.strictEqual(L.monthGrid(2028, 1, 1).filter(Boolean).length, 29, "leap yea
 // desktops: numbered by position (gaps and special workspaces don't show)
 assert.deepStrictEqual(L.desktops([{ id: 3 }, { id: 1 }, { id: -98 }, { id: 4 }]),      // -98: minimized windows
     [{ id: 1, n: 1 }, { id: 3, n: 2 }, { id: 4, n: 3 }])
+// a row per screen, numbered within it; a workspace whose screen isn't known yet shows on every screen
+const two = [{ id: 1, screen: "A" }, { id: 2, screen: "B" }, { id: 5, screen: "A" }, { id: 3, screen: "B" }, { id: 7 }]
+assert.deepStrictEqual(L.desktops(two, "A"), [{ id: 1, n: 1 }, { id: 5, n: 2 }, { id: 7, n: 3 }])
+assert.deepStrictEqual(L.desktops(two, "B"), [{ id: 2, n: 1 }, { id: 3, n: 2 }, { id: 7, n: 3 }])
+assert.strictEqual(L.desktops(two).length, 5, "no screen: every desktop")
 
 console.log("logic.js: all checks passed")
 
