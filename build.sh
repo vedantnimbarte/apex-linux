@@ -100,13 +100,16 @@ fi
 
 # Hyprland with Opal's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
 # Debian's source package once per patch set and cached; live-build installs config/packages.chroot.
+# With it, the hyprbars plugin (title bars for apps that leave them to the compositor, patches/hyprbars),
+# built against the same tree: a plugin must match its Hyprland's headers and version hash exactly.
 # ponytail: native builds only (under qemu-user it would take hours: cross-builds keep Debian's) and
 # pinned to HYPR_VERSION; a newer backports Hyprland means rebasing the patch (or dropping it once
-# upstream handles these).
+# upstream handles these), and moving HYPRBARS_COMMIT to the one hyprland-plugins' hyprpm.toml pins for it.
 HYPR_VERSION=0.55.2+ds-1~bpo13+1
+HYPRBARS_COMMIT=3aa21f2e0ca72412f1b434c3126f8f1fec3c716c
 if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
-	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch | sha256sum | cut -c1-12)
-	if ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
+	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
+	if ! [ -f "$HYPR/hyprbars.so" ] || ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
 		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
 		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
 			Types: deb-src
@@ -138,11 +141,25 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 				"$HYPR_VERSION" "$(date -R)"; cat debian/changelog; } > debian/changelog.new
 			mv debian/changelog.new debian/changelog
 			DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us
+			# hyprbars against the hyprland-dev just built (Opal's patches change class layouts), with the
+			# libraries it was built with still installed; hyprland-plugins' Makefile finds it through hyprland.pc.
+			cd "$hsrc"
+			ma=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+			dpkg-deb -x hyprland-dev_*.deb dev
+			sed -i "s|^prefix=|prefix=$hsrc/dev|" "dev/usr/lib/$ma/pkgconfig/hyprland.pc"
+			curl -fsSL -o plugins.tar.gz "https://codeload.github.com/hyprwm/hyprland-plugins/tar.gz/$HYPRBARS_COMMIT"
+			echo "8c93cd4be1be9c13227c404c0e7da0c4b16f6e482e63d61f822c8f5e6da2cc9d  plugins.tar.gz" | sha256sum -c -
+			mkdir plugins && tar -xzf plugins.tar.gz -C plugins --strip-components=1
+			cd plugins
+			for p in "$SRC"/patches/hyprbars/*.patch; do patch -p1 < "$p"; done
+			PKG_CONFIG_PATH="$hsrc/dev/usr/lib/$ma/pkgconfig" make -C hyprbars
 		)
-		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$HYPR"/
+		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$hsrc"/plugins/hyprbars/hyprbars.so "$HYPR"/
 	fi
 	mkdir -p config/packages.chroot
 	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
+	# Not in opal-desktop: it belongs to this Hyprland build. opal.lua loads it when it is there.
+	install -D -m 644 "$HYPR/hyprbars.so" config/includes.chroot/usr/lib/opal/hyprland/hyprbars.so
 fi
 
 # Opal's own files as a package (package.sh), so installed systems update them through apt.

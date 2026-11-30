@@ -233,15 +233,20 @@ hardware reboots normally.
   dragged by their title bar (dropping on a screen edge fills that half). The green button is full screen; in GTK
   and Qt apps a double-click on the title bar is too (both send the same request), while Opal's
   own apps maximize on a double-click. Apps that leave
-  window frames to the compositor (kitty, some Qt and Electron apps) have no title bar, because Hyprland draws
-  none without its title-bar plugin, and Debian's Hyprland 0.55 packages can't build that plugin safely yet:
-  move them with Cmd+drag.
+  window frames to the compositor (kitty, Qt apps, Electron apps with the system frame) get a title
+  bar from Hyprland's hyprbars plugin: the same buttons on the left (coloured on the focused window, neutral on
+  the others; close, minimize, full screen), and a double-click maximizes. X11 apps can't say whether they draw
+  their own, so they get none (Steam and most X11 apps do): move those with Cmd+drag. An app that switches its
+  frame while open (Chromium's "Use system title bar") keeps what it had until reopened.
 - **Patched Hyprland**: `build.sh` builds Debian's Hyprland 0.55.2 with `patches/hyprland` (title-bar
   dragging and minimize, the green button as full screen, frames after absolute pointer motion for VMs such as
-  Hyper-V); the first build takes
-  about 20 minutes more. Native builds only: an arm64 ISO built on an arm64 machine (as the release workflow
-  does) gets the patches too, but cross-building arm64 under qemu-user (`--arch arm64` on amd64) keeps Debian's
-  Hyprland, without these.
+  Hyper-V, which windows want a title bar from the compositor), and with it hyprbars from hyprland-plugins (the
+  commit pinned for 0.55, with `patches/hyprbars`) against the same headers, as a plugin must match its Hyprland
+  exactly; the first build takes about 20 minutes more. Native builds only: an arm64 ISO built on an arm64
+  machine (as the release workflow does) gets the patches too, but cross-building arm64 under qemu-user
+  (`--arch arm64` on amd64) keeps Debian's Hyprland, without these or hyprbars (those apps then have no title
+  bar). If Hyprland is later updated without the plugin (a newer backports version), hyprbars refuses to load
+  and says so in a notification at login.
 
 - **Global menu bar**: Qt/KDE apps show their own menus (submenus appear inline, indented). GTK 4 and
   Electron apps don't export menus on Wayland, so they get the generic File/Edit/View, which send

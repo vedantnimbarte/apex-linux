@@ -163,12 +163,16 @@ def rgba(h):
 
 
 def hypr_lua(t):
-    s = t["style"]
+    s, c = t["style"], t["colors"]
     return ("-- Written by opal-theme; read by opal.lua. Change themes in System Settings > Appearance.\nreturn {\n"
             f'\tid = "{t["id"]}",\n\tradius = {s["radius"]},\n\tgapsIn = {s["gapsIn"]},\n\tgapsOut = {s["gapsOut"]},\n'
             f'\tborder = {s["border"]},\n\tblur = {"true" if s["glass"] else "false"},\n'
             f'\tshadow = {"true" if s["shadow"] else "false"},\n'
-            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n}}\n')
+            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n'
+            # Title bars Hyprland draws (hyprbars): like GTK header bars and Opal's window buttons.
+            f'\tfont = "{s["font"]}",\n\ttitleBar = "{rgba(c["surface"])}",\n\ttitleText = "{rgba(c["foreground"])}",\n'
+            f'\tred = "{rgba(c["red"])}",\n\tyellow = "{rgba(c["yellow"])}",\n\tgreen = "{rgba(c["green"])}",\n'
+            f'\tbuttonIcon = "{rgba(c["background"])}",\n\tbuttonIdle = "{rgba(c["foreground"][:7] + "42")}",\n}}\n')
 
 
 def kitty(t):

@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/opal/opal-hyprland
-          key: hyprland-${{ matrix.arch }}-${{ hashFiles('patches/hyprland/*.patch') }}
+          key: hyprland-${{ matrix.arch }}-${{ hashFiles('patches/hyprland/*.patch', 'patches/hyprbars/*.patch') }}
 
       - name: Restore live-build cache
         uses: actions/cache@v4
