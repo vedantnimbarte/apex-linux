@@ -44,8 +44,7 @@ jobs:
             echo "::warning::APT_SIGNING_KEY isn't set: publishing an unsigned index (see tools/apt-key.sh)"; exit 0
           fi
           export GNUPGHOME=$(mktemp -d)
-          printf '%s
-' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
           gpg --batch --yes --armor --detach-sign -o Release.gpg Release
           gpg --batch --yes --clearsign -o InRelease Release
           gpg --batch --verify Release.gpg Release

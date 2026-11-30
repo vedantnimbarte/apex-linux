@@ -22,8 +22,8 @@ ShellRoot {
         { id: "flathub", title: I18n.tr("Flathub"), icon: "system-search-symbolic", color: "#ff9f0a" },
         { id: "installed", title: I18n.tr("Installed"), icon: "emblem-ok-symbolic", color: "#8e8e93" },
         { id: "updates", title: I18n.tr("Updates"), icon: "software-update-available-symbolic", color: "#ff375f" },
-    ]
-    property string section: Quickshell.env("OPAL_STORE_SEARCH") ? "flathub" : "Apps"
+    ].filter(s => s.id !== "flathub" || Theme.allows("flathub"))   // the administrator can turn Flathub off
+    property string section: Quickshell.env("OPAL_STORE_SEARCH") && Theme.allows("flathub") ? "flathub" : "Apps"
     property string search: Quickshell.env("OPAL_STORE_SEARCH") || ""
 
     // Opal catalog with installed state (opal-get list --json), refreshed while installs run.

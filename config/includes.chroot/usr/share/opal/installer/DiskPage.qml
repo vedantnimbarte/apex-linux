@@ -12,7 +12,8 @@ Flickable {
         if (Plan.mode === "erase" && !Plan.disk) return false
         if (Plan.mode === "alongside" && !(Plan.disk && Plan.gap)) return false
         if (Plan.mode === "manual" && !(Plan.root && Plan.efi)) return false
-        if (Plan.encrypt && (Plan.passphrase.length < 4 || Plan.passphrase !== confirm.text)) return false
+        if (Plan.secure && !Plan.encrypt) return false
+        if (Plan.encrypt && (Plan.passphrase.length < Plan.minPassphrase || Plan.passphrase !== confirm.text)) return false
         return true
     }
 
@@ -200,11 +201,13 @@ Flickable {
             Layout.fillWidth: true
             Layout.topMargin: 10
             visible: Plan.disk !== null
-            enabled: Plan.mode !== "manual"
+            enabled: Plan.mode !== "manual" && !Plan.secure
             icon: "security-high"
             title: I18n.tr("Encrypt Opal")
-            detail: Plan.mode === "manual" ? "Not available with manually chosen partitions."
-                  : "Protects your files if the computer is lost. You'll enter this password every time Opal starts. If you forget it, the data can't be recovered."
+            detail: Plan.secure && Plan.mode === "manual" ? I18n.tr("The Secure edition is always encrypted: erase a disk or install into free space instead.")
+                  : Plan.mode === "manual" ? I18n.tr("Not available with manually chosen partitions.")
+                  : Plan.secure ? I18n.tr("Always on in the Secure edition. You'll enter this password every time Opal starts. If you forget it, the data can't be recovered.")
+                  : I18n.tr("Protects your files if the computer is lost or stolen. You'll enter this password every time Opal starts. If you forget it, the data can't be recovered.")
             selected: Plan.encrypt
             onClicked: Plan.encrypt = !Plan.encrypt
         }
@@ -214,6 +217,12 @@ Flickable {
             spacing: 8
             Field { Layout.fillWidth: true; password: true; placeholder: I18n.tr("Encryption password"); onTextChanged: Plan.passphrase = text }
             Field { id: confirm; Layout.fillWidth: true; password: true; placeholder: I18n.tr("Verify password") }
+        }
+        Text {
+            visible: Plan.encrypt && Plan.passphrase !== "" && Plan.passphrase.length < Plan.minPassphrase
+            text: I18n.tr("Use at least 8 characters. A few words together are easy to remember and hard to guess.")
+            color: Style.dim
+            font { family: Style.font; pixelSize: 12 }
         }
         Text {
             visible: Plan.encrypt && confirm.text !== "" && confirm.text !== Plan.passphrase

@@ -4,20 +4,25 @@
 #   sudo ./build.sh                     # release ISO (amd64)
 #   sudo ./build.sh --dev KEY.pub       # + SSH server, KEY.pub authorized for the live user (VM testing)
 #   sudo ./build.sh --atomic            # Atomic edition: atomic updates and a read-only system from the first boot
+#   sudo ./build.sh --secure            # Secure edition: Atomic + encryption required, strict policy, USBGuard,
+#                                       # audit log, directory (AD/FreeIPA) join; see docs/security.md
 #   sudo ./build.sh --arch arm64        # arm64 ISO (generic UEFI machines; cross-builds with qemu-user-static)
 #
 # Options combine. Runs on Debian 13 (native or WSL2). Builds in $OPAL_WORK (default
 # /var/tmp/opal-build, or /var/tmp/opal-build-arm64), a Linux filesystem: live-build breaks on
 # NTFS/OneDrive paths. The ISO ends up in $OPAL_WORK.
 set -euo pipefail
+# Reproducible builds: file times in the image and package come from the commit, not from the build.
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -c safe.directory='*' -C "$(dirname "$0")" log -1 --format=%ct 2>/dev/null || date +%s)}
 
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo)" >&2; exit 1; }
 SRC=$(cd "$(dirname "$0")" && pwd)
-DEV_KEY="" ATOMIC=0 ARCH=amd64
+DEV_KEY="" ATOMIC=0 SECURE=0 ARCH=amd64
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--dev) DEV_KEY=${2:?--dev needs a public key file}; shift ;;
 	--atomic) ATOMIC=1 ;;
+	--secure) SECURE=1 ATOMIC=1 ;;
 	--arch) ARCH=${2:?--arch needs amd64 or arm64}; shift ;;
 	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
@@ -68,7 +73,27 @@ if [ -n "$DEV_KEY" ]; then
 	chmod 700 config/includes.chroot/etc/skel/.ssh
 	echo "dev build: SSH enabled for the live user"
 fi
-if [ "$ATOMIC" = 1 ]; then
+if [ "$SECURE" = 1 ]; then
+	install -D -m 644 /dev/stdin config/includes.chroot/etc/opal/edition <<<"secure"
+	# Only in this edition: USBGuard blocks unknown USB devices, which nobody expects on a normal desktop.
+	cat > config/package-lists/secure.list.chroot <<-'EOF'
+		usbguard
+		auditd
+		audispd-plugins
+		systemd-journal-remote
+		realmd
+		sssd
+		sssd-tools
+		adcli
+		libpam-sss
+		libnss-sss
+		krb5-user
+		libpam-pwquality
+		openscap-scanner
+		ssg-debian
+	EOF
+	echo "Secure edition"
+elif [ "$ATOMIC" = 1 ]; then
 	install -D -m 644 /dev/stdin config/includes.chroot/etc/opal/edition <<<"atomic"
 	echo "Atomic edition"
 fi

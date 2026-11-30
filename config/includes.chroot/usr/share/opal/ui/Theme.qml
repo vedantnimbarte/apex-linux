@@ -55,6 +55,19 @@ Singleton {
         o[field] = value
         set(key, o)
     }
+    // What the administrator turned off in /etc/opal/policy.json (opal-policy). The commands check it too;
+    // here it's for saying so instead of offering what won't work. Missing keys are allowed.
+    property var policy: ({})
+    function allows(key) { return policy[key] !== false }
+    FileView {
+        path: "/etc/opal/policy.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { theme.policy = JSON.parse(text()) } catch (e) { theme.policy = {} } }
+        onLoadFailed: theme.policy = {}
+    }
+
     function sh(cmd) { Quickshell.execDetached(["sh", "-c", cmd]) }
     function terminal(title, cmd) { Quickshell.execDetached(["opal-terminal", "--title", title, "--hold", "--", "sh", "-c", cmd]) }
 

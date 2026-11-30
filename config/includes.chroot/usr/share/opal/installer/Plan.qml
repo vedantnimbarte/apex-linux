@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // Everything the user chooses in the installer; turned into the engine's plan at the end.
 Singleton {
@@ -17,8 +18,13 @@ Singleton {
     property bool formatHome: false
     property string efi: ""
 
-    property bool encrypt: false
+    // Encrypted unless you turn it off; always in the Secure edition (build.sh --secure), where the engine
+    // refuses a plan without it too.
+    readonly property bool secure: edition.text().trim() === "secure"
+    FileView { id: edition; path: "/etc/opal/edition"; blockLoading: true; printErrors: false }
+    property bool encrypt: true
     property string passphrase: ""
+    readonly property int minPassphrase: 8
 
     function toEngine() {
         const p = {

@@ -6,13 +6,18 @@
 #   ./package.sh OUTDIR        # -> OUTDIR/opal-desktop_<version>_all.deb (needs dpkg-deb)
 #
 # Version: VERSION + the commit's UTC time, so every commit on main is newer than the one before.
+# Reproducible: the same commit gives a byte-identical .deb (times are the commit's, order and owners fixed).
 set -euo pipefail
+export LC_ALL=C
+umask 022
 SRC=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "${1:?usage: package.sh OUTDIR}" && cd "$1" && pwd)
 TREE=$SRC/config/includes.chroot
 
-stamp=$(TZ=UTC git -c safe.directory='*' -C "$SRC" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S 2>/dev/null ||
-	date -u +%Y%m%d%H%M%S)
+# dpkg-deb dates the archive members from SOURCE_DATE_EPOCH.
+SOURCE_DATE_EPOCH=$(git -c safe.directory='*' -C "$SRC" log -1 --format=%ct 2>/dev/null || date +%s)
+export SOURCE_DATE_EPOCH
+stamp=$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y%m%d%H%M%S)
 base=$(tr -d '[:space:]' < "$SRC/VERSION")
 version=$base+$stamp
 
@@ -78,7 +83,9 @@ recommends=$(awk '
 	!skip && $1 !~ /^(live-|firmware-|user-setup$)/ { print $1 }' "$SRC/config/package-lists/opal.list.chroot" |
 	paste -sd, | sed 's/,/, /g')
 
-size=$(du -sk --exclude=DEBIAN "$pkg" | cut -f1)
+# In KiB per file, like dpkg-gencontrol: du would depend on the file system the package is built on.
+size=$(find "$pkg" -path "$pkg/DEBIAN" -prune -o ! -path "$pkg" -printf '%y %s\n' |
+	awk '{ s += $1 == "f" ? int(($2 + 1023) / 1024) : 1 } END { print s }')
 cat > "$pkg/DEBIAN/control" <<EOF
 Package: opal-desktop
 Version: $version
@@ -101,6 +108,9 @@ sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
 printf '%s\n' "activate-noawait update-initramfs" "interest-noawait /usr/share/applications" \
 	"interest-noawait /usr/share/opal" > "$pkg/DEBIAN/triggers"
 
+# A checkout's mtimes are when it was cloned: give every file the commit's time.
+find "$pkg" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 deb=$OUT/opal-desktop_${version}_all.deb
-dpkg-deb --root-owner-group -Zxz --build "$pkg" "$deb" >/dev/null
+# One xz thread: threaded xz splits the stream into blocks, so the bytes would depend on the CPU count.
+dpkg-deb --root-owner-group -Zxz --threads-max=1 --build "$pkg" "$deb" >/dev/null
 echo "$deb"

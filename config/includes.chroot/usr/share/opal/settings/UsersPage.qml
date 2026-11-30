@@ -161,4 +161,49 @@ Page {
         }
     }
     Caption { text: I18n.tr("With automatic login, the keyring (saved Wi-Fi passwords and API keys) stays locked until you type your password.") }
+
+    // ---------------------------------------------------------------- network accounts (Secure edition)
+    // Active Directory or FreeIPA through realmd and sssd: people sign in with their organisation's account
+    // (the login screen offers "Other User…"). Shown where the directory tools are installed.
+    property bool hasRealm: false
+    property string domain: ""
+    Process {
+        id: realmProbe
+        running: true
+        command: ["sh", "-c", "command -v realm >/dev/null || exit 3; realm list --name-only 2>/dev/null | head -1"]
+        stdout: StdioCollector { onStreamFinished: page.domain = text.trim() }
+        onExited: code => page.hasRealm = code !== 3
+    }
+    Command { id: realmHelper; onDone: realmProbe.running = true }
+
+    Header { visible: page.hasRealm; text: I18n.tr("Network Accounts") }
+    Group {
+        visible: page.hasRealm && page.domain !== ""
+        SRow {
+            label: I18n.tr("Joined to %1", page.domain)
+            icon: "network-workgroup-symbolic"
+            detail: I18n.tr("People with an account there can sign in: choose Other User… on the login screen.")
+            Button { text: I18n.tr("Leave…"); destructive: true; enabled: !realmHelper.running; onClicked: realmHelper.root(["domain-leave"]) }
+        }
+    }
+    Group {
+        visible: page.hasRealm && page.domain === ""
+        SRow { label: I18n.tr("Domain"); Field { id: dom; implicitWidth: 240; placeholder: "corp.example.com" } }
+        SRow { label: I18n.tr("Administrator account"); Field { id: domUser; implicitWidth: 240; placeholder: "Administrator" } }
+        SRow { label: I18n.tr("Password"); Field { id: domPw; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow {
+            label: ""
+            Button {
+                text: realmHelper.running ? I18n.tr("Joining…") : I18n.tr("Join")
+                primary: true
+                enabled: !realmHelper.running && dom.text.trim() !== "" && domUser.text.trim() !== "" && domPw.text !== ""
+                onClicked: { realmHelper.root(["domain-join", dom.text.trim(), domUser.text.trim()], domPw.text); domPw.text = "" }
+            }
+        }
+    }
+    Caption {
+        visible: page.hasRealm
+        text: realmHelper.error !== "" ? realmHelper.error : I18n.tr("Join an Active Directory or FreeIPA domain with an account that may add computers to it.")
+        color: realmHelper.error !== "" ? Theme.red : Theme.textDim
+    }
 }

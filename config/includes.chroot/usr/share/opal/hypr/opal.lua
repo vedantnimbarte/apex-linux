@@ -699,6 +699,8 @@ hl.on("hyprland.start", function()
 	if prefs.osk then hl.exec_cmd("wvkbd-mobintl -L 280 --hidden") end
 	-- 2-in-1s and tablets: the built-in screen follows the accelerometer (exits at once without one).
 	hl.exec_cmd("opal-autorotate")
+	-- Secure edition: a notice when USBGuard blocks a device you plug in (exits at once without USBGuard).
+	hl.exec_cmd("opal-usb-watch")
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("opal-agent import-keys")
 	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.

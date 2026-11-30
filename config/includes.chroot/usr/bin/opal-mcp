@@ -280,6 +280,8 @@ def handle(msg):
 
 
 def main():
+    if subprocess.run(["opal-policy", "allows", "agents"]).returncode == 1:
+        sys.exit("opal-mcp: coding agents are turned off on this computer by its administrator")
     for line in sys.stdin:
         line = line.strip()
         if not line:

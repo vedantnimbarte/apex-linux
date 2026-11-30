@@ -36,6 +36,7 @@ ShellRoot {
         { id: "users", title: I18n.tr("Users"), icon: "system-users-symbolic", color: "#0a84ff" },
         { id: "password", title: I18n.tr("Fingerprint & Password"), icon: "dialog-password-symbolic", color: "#ff453a" },
         { id: "firewall", title: I18n.tr("Firewall"), icon: "security-high-symbolic", color: "#0a84ff" },
+        { id: "usb", title: I18n.tr("USB Devices"), icon: "drive-removable-media-symbolic", color: "#ff9f0a" },
         { sep: true },
         { id: "datetime", title: I18n.tr("Date & Time"), icon: "preferences-system-time-symbolic", color: "#8e8e93" },
         { id: "language", title: I18n.tr("Language & Region"), icon: "preferences-desktop-locale-symbolic", color: "#0a84ff" },
@@ -47,8 +48,11 @@ ShellRoot {
         { id: "snapshots", title: I18n.tr("Snapshots"), icon: "drive-harddisk-symbolic", color: "#ff9f0a" },
         { id: "update", title: I18n.tr("Software Update"), icon: "system-software-update-symbolic", color: "#8e8e93" },
         { id: "about", title: I18n.tr("About"), icon: "help-about-symbolic", color: "#8e8e93" },
-    ]
+    ].filter(p => p.id !== "usb" || root.usbguard)
     readonly property var pageIds: pages.filter(p => !p.sep).map(p => p.id)
+    // USB Devices only where USBGuard runs (Secure edition, or policy "usb": "block-new").
+    property bool usbguard: false
+    Process { running: true; command: ["systemctl", "is-active", "-q", "usbguard"]; onExited: code => root.usbguard = code === 0 }
     property string page: pageIds.includes(Quickshell.env("OPAL_SETTINGS_PAGE")) ? Quickshell.env("OPAL_SETTINGS_PAGE") : "wifi"
     property string filter: ""
 

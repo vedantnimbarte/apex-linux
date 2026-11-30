@@ -38,7 +38,7 @@ PROFILES="web python ai data"
 deps() {
 	case "$1" in
 	node) echo mise ;;
-	codex|gemini-cli|opencode) echo node ;;
+	claude-code|codex|gemini-cli|opencode) echo node ;;
 	db-*) echo docker ;;
 	dictation) echo uv ;;
 	semantic-search) echo ollama ;;
@@ -111,7 +111,8 @@ user_part() {
 		-e MYSQL_ROOT_PASSWORD=mysql -v opal-mysql:/var/lib/mysql mysql:8.4 ;;
 	db-redis) dk run -d --name opal-redis --restart unless-stopped -p 127.0.0.1:6379:6379 -v opal-redis:/data redis:7 ;;
 	db-mongodb) dk run -d --name opal-mongodb --restart unless-stopped -p 127.0.0.1:27017:27017 -v opal-mongodb:/data/db mongo:8 ;;
-	claude-code) curl -fsSL https://claude.ai/install.sh | bash ;;
+	# From npm like the other agents: the registry checks each package's integrity hash (no piped install script).
+	claude-code) npm_global @anthropic-ai/claude-code ;;
 	codex) npm_global @openai/codex ;;
 	gemini-cli) npm_global @google/gemini-cli ;;
 	opencode) npm_global opencode-ai ;;
@@ -171,9 +172,30 @@ notify() { # title body [icon]
 	notify_id=$(notify-send "${args[@]}" "$1" "$2" 2>/dev/null || echo 0)
 }
 
+# What /etc/opal/policy.json can turn off: Flathub apps, and items fetched from outside Debian and Flathub.
+from_flathub() { case "$1" in vscode|zed|spotify|localsend|bottles) return 0 ;; *) return 1 ;; esac; }
+from_internet() {
+	case "$1" in mise|node|uv|lazydocker|claude-code|codex|gemini-cli|opencode|ollama|lmstudio|dictation|semantic-search|nvidia-container|rocm|db-*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+blocked() {
+	if from_flathub "$1" && ! opal-policy allows flathub; then echo "apps from Flathub"
+	elif from_internet "$1" && ! opal-policy allows internetInstalls; then echo "software from outside Debian"
+	elif [[ $1 == claude-code || $1 == codex || $1 == gemini-cli || $1 == opencode ]] && ! opal-policy allows agents; then echo "coding agents"
+	else return 1; fi
+}
+
 install_ids() {
-	local todo=() id name
+	local todo=() id name why
 	for id in "$@"; do known "$id" || { echo "opal-get: unknown item '$id' (see opal-get list)" >&2; return 2; }; done
+	for id in $(plan "$@"); do
+		if why=$(blocked "$id"); then
+			notify "Can't install $(field name "$id")" "The administrator of this computer has turned off $why." dialog-error
+			echo "opal-get: $id: $why are turned off by /etc/opal/policy.json" >&2
+			return 3
+		fi
+	done
 	mapfile -t todo < <(plan "$@")
 	if [ ${#todo[@]} = 0 ]; then echo "Already installed."; return 0; fi
 	name=$(field name "${!#}")

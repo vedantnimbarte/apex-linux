@@ -102,6 +102,7 @@ for bad in [
     {"mode": "alongside", "disk": "/dev/sda"},
     {"mode": "manual", "root": "/dev/sda2"},
     {**ok, "encrypt": True, "passphrase": "ab"},
+    {**ok, "encrypt": True, "passphrase": "1234567"},       # under MIN_PASSPHRASE
     {**ok, "hostname": "bad name"},
     {**ok, "user": {"name": "Root User"}},
 ]:
