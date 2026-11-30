@@ -1,0 +1,6 @@
+# Opal's Hyprland (Debian's, with Opal's patches: title-bar dragging, server-side decorations…) and the
+# title-bar plugin built against it come from Opal's apt repository, as a pair. A newer Hyprland from
+# Debian would drop the patches and break the plugin, so Opal's wins until Opal rebuilds on the newer one.
+Package: hyprland opal-hyprbars
+Pin: release o=Opal
+Pin-Priority: 1001

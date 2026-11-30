@@ -109,7 +109,7 @@ HYPR_VERSION=0.55.2+ds-1~bpo13+1
 HYPRBARS_COMMIT=3aa21f2e0ca72412f1b434c3126f8f1fec3c716c
 if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
-	if ! [ -f "$HYPR/hyprbars.so" ] || ! ls "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
+	if ! ls "$HYPR"/opal-hyprbars_*.deb "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
 		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
 		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
 			Types: deb-src
@@ -154,12 +154,32 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 			for p in "$SRC"/patches/hyprbars/*.patch; do patch -p1 < "$p"; done
 			PKG_CONFIG_PATH="$hsrc/dev/usr/lib/$ma/pkgconfig" make -C hyprbars
 		)
-		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$hsrc"/plugins/hyprbars/hyprbars.so "$HYPR"/
+		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$HYPR"/
+		# The plugin as a package of its own, tied to this exact Hyprland build: both go to Opal's apt
+		# repository (iso.yml), so an installed system updates them together and never loads a plugin built
+		# for another Hyprland. opal.lua loads it when it is there.
+		hver=$(dpkg-deb -f "$HYPR"/hyprland_*.deb Version)
+		pkg=$hsrc/opal-hyprbars
+		rm -rf "$pkg" && mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/opal/hyprland"
+		install -m 644 "$hsrc"/plugins/hyprbars/hyprbars.so "$pkg/usr/lib/opal/hyprland/hyprbars.so"
+		cat > "$pkg/DEBIAN/control" <<-EOF
+			Package: opal-hyprbars
+			Version: $hver
+			Architecture: $ARCH
+			Maintainer: Opal <opal@localhost>
+			Depends: hyprland (= $hver)
+			Section: x11
+			Priority: optional
+			Homepage: https://github.com/vedantnimbarte/opal-linux
+			Description: Opal: title bars for apps that leave them to the compositor
+			 The hyprbars plugin from hyprland-plugins ($HYPRBARS_COMMIT), with Opal's patches, built against
+			 Opal's Hyprland $hver.
+		EOF
+		dpkg-deb --root-owner-group -Zxz --build "$pkg" "$HYPR/opal-hyprbars_${hver}_$ARCH.deb" >/dev/null
 	fi
 	mkdir -p config/packages.chroot
-	cp "$HYPR"/hyprland_*.deb config/packages.chroot/
-	# Not in opal-desktop: it belongs to this Hyprland build. opal.lua loads it when it is there.
-	install -D -m 644 "$HYPR/hyprbars.so" config/includes.chroot/usr/lib/opal/hyprland/hyprbars.so
+	cp "$HYPR"/hyprland_*.deb "$HYPR"/opal-hyprbars_*.deb config/packages.chroot/
+	echo opal-hyprbars > config/package-lists/hyprbars.list.chroot
 fi
 
 # Opal's own files as a package (package.sh), so installed systems update them through apt.

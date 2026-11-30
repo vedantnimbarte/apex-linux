@@ -20,9 +20,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build the package and the repository index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           sudo apt-get install -y -qq apt-utils >/dev/null
           deb=$(bash package.sh dist)
+          # Opal's Hyprland and title-bar plugin, published by an ISO release (iso.yml), stay in the index.
+          gh release download apt -p 'hyprland_*.deb' -p 'opal-hyprbars_*.deb' -D dist 2>/dev/null || true
           cd dist
           apt-ftparchive packages . > Packages
           gzip -9kn Packages
@@ -62,5 +67,7 @@ jobs:
               --notes "Opal's apt repository: installed systems get opal-desktop from here. Not an ISO release."
           gh release upload apt "$DEB" --clobber
           gh release upload apt Packages Packages.gz Release $(ls InRelease Release.gpg 2>/dev/null) --clobber
+          # Older opal-desktop builds go; Opal's Hyprland and plugin stay (iso.yml replaces them).
           gh release view apt --json assets -q '.assets[].name' | grep '\.deb$' | grep -vxF "$DEB" |
+            grep -vE '^(hyprland|opal-hyprbars)_' |
             while read -r old; do gh release delete-asset apt "$old" -y; done

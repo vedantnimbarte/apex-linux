@@ -82,6 +82,8 @@ recommends=$(awk '
 	/^#if/ { skip = 1; next } /^#endif/ { skip = 0; next } /^#/ || !NF { next }
 	!skip && $1 !~ /^(live-|firmware-|user-setup$)/ { print $1 }' "$SRC/config/package-lists/opal.list.chroot" |
 	paste -sd, | sed 's/,/, /g')
+# Title bars: built with Opal's Hyprland (build.sh), published next to it in the apt repository (iso.yml).
+recommends="$recommends, opal-hyprbars"
 
 # In KiB per file, like dpkg-gencontrol: du would depend on the file system the package is built on.
 size=$(find "$pkg" -path "$pkg/DEBIAN" -prune -o ! -path "$pkg" -printf '%y %s\n' |
