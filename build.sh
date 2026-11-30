@@ -114,10 +114,18 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
 	if ! ls "$HYPR"/opal-hyprbars_*.deb "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
 		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
+		# Hyprland 0.55 and its build dependencies (aquamarine, hyprlang, glaze…) are in trixie-backports, which a
+		# clean Debian (the release workflow's container) doesn't have.
 		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
 			Types: deb-src
 			URIs: https://deb.debian.org/debian
 			Suites: trixie trixie-backports
+			Components: main
+			Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+
+			Types: deb
+			URIs: https://deb.debian.org/debian
+			Suites: trixie-backports
 			Components: main
 			Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 		EOF
@@ -127,7 +135,7 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 		(
 			cd "$hsrc"
 			apt-get source -q "hyprland=$HYPR_VERSION"
-			apt-get build-dep -y -q "hyprland=$HYPR_VERSION"
+			apt-get build-dep -y -q -t trixie-backports "hyprland=$HYPR_VERSION"
 			# Backports has since moved hyprutils/aquamarine on and 0.55.2 no longer compiles against
 			# their headers: use the -dev versions Debian built it with (snapshot.debian.org).
 			for dep in hyprutils/0.13.1-2~bpo13+1/libhyprutils-dev aquamarine/0.11.0-2~bpo13+1/libaquamarine-dev; do

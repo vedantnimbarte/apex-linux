@@ -49,7 +49,7 @@ jobs:
           mkdir -p "$VARTMP"
           docker run --rm --privileged -v "$PWD:/src" -v "$VARTMP:/var/tmp" debian:trixie bash -c '
             apt-get update -q && apt-get install -y -q live-build xorriso squashfs-tools mtools dosfstools curl ca-certificates python3 git &&
-            bash /src/build.sh'
+            bash /src/build.sh --arch ${{ matrix.arch }}'
 
       - name: Collect the ISO
         run: |
