@@ -75,6 +75,7 @@ assert "Nautilus" not in read(".config/gtk-3.0/opal-theme.css")
 assert "Background=#2e3440" in read(".local/share/org.gnome.Ptyxis/palettes/opal-nord.palette")
 assert ["gsettings", "set", "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/p1/", "palette", "opal-nord"] in calls
 assert "glow" not in read(".config/opal/theme.lua")      # focused windows get a plain shadow, no accent glow
+assert 'red = "rgba(bf616aff)"' in read(".config/opal/theme.lua")      # hyprbars title-bar buttons
 assert 'vim.g.colors_name = "opal"' in read(".config/opal/theme/nvim.lua")
 assert 'color_theme = "opal"' in read(".config/btop/btop.conf")
 vs = json.loads(read(".var/app/com.visualstudio.code/config/Code/User/settings.json"))

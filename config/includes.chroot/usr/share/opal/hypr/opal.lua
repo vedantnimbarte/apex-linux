@@ -15,7 +15,9 @@ local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/opal/theme.lua, written by opal-theme; Opal Dark until then).
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
-               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)" }
+               activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)",
+               font = "Inter", titleBar = "rgba(2c2c2eff)", titleText = "rgba(f5f5f7ff)", red = "rgba(ff453aff)",
+               yellow = "rgba(ffd60aff)", green = "rgba(32d74bff)", buttonIcon = "rgba(1c1c1eff)", buttonIdle = "rgba(f5f5f742)" }
 do
 	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/opal/theme.lua")
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
@@ -189,6 +191,33 @@ hl.window_rule({
 	match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
 	no_focus = true,
 })
+
+------------------------------------------------------------------- title bars
+-- Apps that leave their title bar to the compositor (kitty, Qt and Electron apps with the system frame) get one
+-- from the hyprbars plugin, which build.sh builds with Opal's Hyprland: Opal's window buttons on the left,
+-- coloured on the focused window, double-click to maximize. GTK apps and Opal's own draw theirs. Without the
+-- plugin (an arm64 cross-build keeps Debian's Hyprland) these apps have none: Cmd+drag moves them.
+local HYPRBARS = "/usr/lib/opal/hyprland/hyprbars.so"
+if readable(HYPRBARS) then hl.plugin.load(HYPRBARS) end
+if hl.plugin.hyprbars then                       -- loaded (Hyprland reads this file again once it is)
+	local function hypr(cmd) return "hyprctl dispatch '" .. cmd .. "'" end
+	hl.config({ plugin = { hyprbars = {
+		bar_height = 28, bar_color = look.titleBar, col = { text = look.titleText },
+		bar_text_font = look.font, bar_text_size = 13, bar_padding = 12, bar_button_padding = 8,
+		bar_buttons_alignment = "left", icon_on_hover = true, inactive_button_color = look.buttonIdle,
+		on_double_click = hypr('hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })'),
+	} } })
+	-- Left to right, as in WindowDots.qml: close, minimize (to the Dock), full screen.
+	for _, b in ipairs({
+		{ look.red, "×", hypr("hl.dsp.window.close()") },
+		{ look.yellow, "–", "hyprctl eval 'opal.minimize()'" },
+		{ look.green, "+", hypr('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') },
+	}) do
+		hl.plugin.hyprbars.add_button({ bg_color = b[1], fg_color = look.buttonIcon, size = 13, icon = b[2], action = b[3] })
+	end
+	-- Opal's apps are Qt (Quickshell) and may ask for a server-side bar, but draw their own buttons.
+	hl.window_rule({ name = "opal-own-title-bar", match = { class = "^(opal-.*|org\\.quickshell)$" }, ["hyprbars:no_bar"] = true })
+end
 
 -- Shell surfaces (Quickshell namespaces) get the frosted-glass blur.
 hl.layer_rule({ name = "opal-glass", match = { namespace = "^opal-(bar|dock|panel|spotlight|mission|launchpad|widgets|notify|osd|polkit)$" }, blur = true, blur_popups = true, ignore_alpha = 0.05, enabled = look.blur })
