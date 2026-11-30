@@ -14,6 +14,15 @@ Singleton {
     property bool autologin: false
     property string timezone: "UTC"
 
+    // A separate administrator account ("admin"): the person's account is then a standard one. Off by default;
+    // always on in the Secure edition (setup-helper refuses without it there).
+    readonly property bool secure: edition.text().trim() === "secure"
+    FileView { id: edition; path: "/etc/opal/edition"; blockLoading: true; printErrors: false }
+    property bool separateAdmin: false
+    readonly property bool adminAccount: separateAdmin || secure
+    property string adminPassword: ""
+    readonly property int minAdminPassword: 8
+
     property string theme: "opal-dark"      // a theme id from `opal-theme list`, or "auto"
     property var themes: []                 // opal-theme list --json
     readonly property var current: themes.find(t => t.id === (theme === "auto" ? "opal-dark" : theme))
@@ -66,6 +75,7 @@ Singleton {
         onStarted: {
             write(JSON.stringify({
                 user: { name: root.userName, fullName: root.fullName, password: root.password, autologin: root.autologin },
+                admin: root.adminAccount ? { password: root.adminPassword } : null,
                 timezone: root.timezone,
                 prefs: { theme: root.theme, windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
                 apps: (root.dev ? root.devBundle : []).concat(root.apps),

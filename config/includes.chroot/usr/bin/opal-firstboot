@@ -25,7 +25,9 @@ if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ ! -e /etc/snapper/configs/root ]; 
 fi
 
 # Snapshots of /home for coding agents (opal-agent takes one before and after each session, and
-# `opal-agent undo` restores the project). Members of the sudo group may use this config.
+# `opal-agent undo` restores the project). Members of the sudo group may use this config: it can roll back any
+# file in /home, other people's too, so a standard account (separate administrator, Setup Assistant) can't;
+# opal-agent then runs without snapshots. An administrator can allow one: snapper -c home set-config ALLOW_USERS=NAME.
 if [ "$(findmnt -no FSTYPE /home)" = btrfs ] && [ ! -e /etc/snapper/configs/home ]; then
 	log "configuring snapper for /home"
 	snapper --no-dbus -c home create-config /home

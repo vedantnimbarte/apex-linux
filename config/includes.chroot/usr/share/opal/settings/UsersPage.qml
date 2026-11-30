@@ -153,7 +153,8 @@ Page {
         SRow {
             label: I18n.tr("Log in automatically as")
             Select {
-                options: [["off", "Off"]].concat(page.users.map(u => [u.name, u.full]))
+                // Never another administrator (e.g. the separate one from Setup Assistant); settings-root refuses too.
+                options: [["off", "Off"]].concat(page.users.filter(u => !u.admin || u.name === page.me).map(u => [u.name, u.full]))
                 value: page.autologin || "off"
                 enabled: !helper.running
                 onPicked: v => { if (v !== (page.autologin || "off")) helper.root(["autologin", v]) }

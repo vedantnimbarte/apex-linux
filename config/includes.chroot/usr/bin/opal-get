@@ -223,7 +223,11 @@ install_ids() {
 		return 0
 	fi
 	local extra=""
-	case " ${todo[*]} " in *" docker "*) extra=" Log out and back in to use docker without sudo." ;; esac
+	case " ${todo[*]} " in *" docker "*)
+		# opal-get-root adds administrators only (the docker group is as powerful as root).
+		if getent group docker | cut -d: -f4 | tr , '\n' | grep -qx "$USER"; then extra=" Log out and back in to use docker without sudo."
+		else extra=" Using docker needs the docker group, which only an administrator can give your account."; fi ;;
+	esac
 	notify "$name is ready" "$(field detail "${!#}").$extra" emblem-ok-symbolic
 }
 
