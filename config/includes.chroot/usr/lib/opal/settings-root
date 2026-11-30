@@ -18,6 +18,8 @@
 #   settings-root domain-join DOMAIN USER    join Active Directory / FreeIPA (realmd); USER's password on stdin
 #   settings-root domain-leave
 #   settings-root tpm on|off                 unlock the system disk with the TPM and a PIN; on: disk password, then PIN, on stdin
+#   settings-root verified-boot on|off|status   start from a signed kernel + initramfs, which the PIN is tied to
+#   settings-root verified-boot menu         the next start only goes through GRUB (its menu and the snapshots)
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -221,13 +223,19 @@ secure_boot_on() {
 	[ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')" = 1 ]
 }
 tpm_on() {
-	local name uuid pw pin out
+	local name uuid pw pin out extra=()
 	read -r name uuid < <(root_luks)
 	[ -n "$uuid" ] || exit 1                       # root_luks said why
 	[ -e /dev/tpmrm0 ] || die "This computer has no TPM 2.0 chip, or it's turned off in the firmware settings."
 	command -v systemd-cryptenroll >/dev/null || die "systemd-cryptenroll isn't installed (apt install systemd-cryptsetup)."
 	# Without Secure Boot, PCR 7 doesn't change when someone swaps the boot files: the TPM would protect nothing.
 	secure_boot_on || die "Turn on Secure Boot in the firmware settings first: TPM unlock relies on it."
+	# Verified boot: the key also needs PCR 11 to match an image signed by this computer's key (docs/verified-boot.md).
+	# PCR 7 differs when Opal starts from that image (shim records the key that checked it), so set it from there.
+	if [ -e "$VB/conf" ]; then
+		booted_verified || die "Verified boot is on: restart first, so that Opal starts from its verified boot image, then set the PIN. (If that doesn't happen, run verified-boot on again, or turn it off.)"
+		extra=(--tpm2-public-key="$VB/pcr.pem" --tpm2-public-key-pcrs=11)
+	fi
 	IFS= read -r pw || true
 	IFS= read -r pin || true
 	[ -n "$pw" ] || die "Enter the disk password."
@@ -235,7 +243,7 @@ tpm_on() {
 	[[ $pin =~ [[:cntrl:]] ]] && die "The PIN can't contain control characters."
 	# In the environment, which only root can read; --wipe-slot=tpm2 replaces an earlier TPM key (a new PIN).
 	if ! out=$(PASSWORD=$pw NEWPIN=$pin systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes \
-		--wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" 2>&1); then
+		"${extra[@]}" --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" 2>&1); then
 		[[ $out == *"did not work"* ]] && die "The disk password is wrong."
 		die "Couldn't set up TPM unlock: $(tail -1 <<<"$out")"
 	fi
@@ -245,6 +253,7 @@ tpm_on() {
 	fi
 	mkdir -p /etc/opal
 	printf 'NAME=%s\nUUID=%s\n' "$name" "$uuid" > "$TPM_CONF"
+	[ ${#extra[@]} = 0 ] || echo "VERIFIED=1" >> "$TPM_CONF"
 	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
 }
 tpm_off() {
@@ -254,6 +263,111 @@ tpm_off() {
 	systemd-cryptenroll --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" >/dev/null || die "Couldn't remove the TPM key."
 	rm -f "$TPM_CONF"
 	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
+}
+
+# ---------------------------------------------------------------- verified boot (docs/verified-boot.md)
+# Opal starts from one signed file (Debian's kernel + Opal's initramfs + the command line, built and signed by
+# /usr/lib/opal/verified-boot after every initramfs update: /boot/efi/EFI/Opal/opal.efi) instead of a kernel
+# and an initramfs that nothing checks. Shim starts it from its own UEFI boot entry, first in the boot order,
+# with no GRUB in between: GRUB can start anything Debian signed with any initramfs. It's signed with this
+# computer's own key, which shim trusts once it's enrolled (confirmed in the blue MokManager screen at the
+# next start). The TPM PIN is then tied to that path: PCR 7 records that Opal's key was the first one shim
+# checked, and PCR 11 that the image was one signed here. GRUB's entry, its menu and the snapshots stay, one
+# step away in the firmware's boot menu (or verified-boot menu); they ask for the disk password.
+VB=/etc/opal/verified-boot
+ESP_DIR=/boot/efi/EFI/Opal
+VB_LABEL="Opal (verified boot)"
+booted_verified() { [ -e /sys/firmware/efi/efivars/StubPcrKernelImage-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f ]; }
+boot_entry() { # LABEL -> its Boot#### number
+	# "Boot0003* LABEL<tab>path" (a space instead of * when inactive; older efibootmgr prints no path)
+	efibootmgr 2>/dev/null | awk -F'\t' -v l="$1" 'match($1, /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][* ] /) && substr($1, RLENGTH + 1) == l { print substr($1, 5, 4); exit }'
+}
+mok_state() { # -> enrolled | pending | no
+	local out
+	out=$(mokutil --test-key "$VB/mok.der" 2>&1 || true)
+	case "$out" in *"enrollment request"*) echo pending ;; *"not enrolled"*) echo no ;; *) echo enrolled ;; esac
+}
+vb_on() {
+	local k code src part
+	root_luks >/dev/null || exit 1
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || die "Verified boot needs Opal's Btrfs system disk."
+	[ -e /dev/tpmrm0 ] || die "Verified boot protects the TPM PIN, and this computer has no TPM 2.0 chip."
+	secure_boot_on || die "Turn on Secure Boot in the firmware settings first: verified boot relies on it."
+	[ ! -e /run/opal-snapshot-boot ] || die "Opal is running from a snapshot: restore it or restart into the current system first."
+	for k in ukify sbsign sbverify mokutil efibootmgr openssl; do
+		command -v "$k" >/dev/null || die "$k isn't installed (apt install systemd-ukify systemd-boot-efi sbsigntool mokutil efibootmgr)."
+	done
+	[ -f "$ESP_DIR/shimx64.efi" ] || [ -f "$ESP_DIR/shimaa64.efi" ] || die "Opal's shim isn't on the EFI partition ($ESP_DIR)."
+	install -d -m 700 "$VB"
+	if [ ! -s "$VB/mok.key" ]; then        # signs the boot image; shim trusts it once enrolled
+		openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 -subj "/CN=Opal verified boot $(hostname)/" \
+			-keyout "$VB/mok.key" -out "$VB/mok.crt" 2>/dev/null || die "Couldn't create the signing key."
+		openssl x509 -in "$VB/mok.crt" -outform DER -out "$VB/mok.der"
+	fi
+	if [ ! -s "$VB/pcr.key" ]; then        # signs what PCR 11 will be, for the TPM
+		openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$VB/pcr.key" 2>/dev/null || die "Couldn't create the PCR key."
+		openssl pkey -in "$VB/pcr.key" -pubout -out "$VB/pcr.pem"
+	fi
+	echo "ROOT_UUID=$(findmnt -no UUID /)" > "$VB/conf"
+	/usr/lib/opal/verified-boot build
+	if [ ! -f "$ESP_DIR/opal.efi" ]; then
+		rm -f "$VB/conf"
+		die "$(head -1 /var/lib/opal/verified-boot-error 2>/dev/null || echo "Couldn't build the verified boot image.")"
+	fi
+	if [ -z "$(boot_entry "$VB_LABEL")" ]; then   # created first in the boot order; GRUB's "Opal" stays next
+		src=$(findmnt -no SOURCE /boot/efi)
+		part=$(cat "/sys/class/block/$(basename "$src")/partition")
+		# Shim takes its second stage from the entry's option, if the path ends in a space or NUL; efibootmgr adds neither.
+		efibootmgr -q --create --disk "/dev/$(lsblk -no PKNAME "$src")" --part "$part" --label "$VB_LABEL" \
+			--loader "\\EFI\\Opal\\$(basename "$(ls "$ESP_DIR"/shim*.efi | head -1)")" --unicode '\EFI\Opal\opal.efi ' ||
+			die "Couldn't add the boot entry (efibootmgr)."
+	fi
+	# A PIN set for the normal start isn't tied to the image: it has to be set again from there.
+	if [ -e "$TPM_CONF" ] && ! grep -qx VERIFIED=1 "$TPM_CONF"; then
+		tpm_off
+		echo "The PIN was turned off: set it again after the restart (Settings › Fingerprint & Password)."
+	fi
+	case "$(mok_state)" in
+	enrolled) echo "Verified boot is on from the next restart." ;;
+	*)
+		# Our own earlier request, with a code nobody has any more.
+		if [ "$(mok_state)" = pending ]; then mokutil --revoke-import >/dev/null 2>&1 || true; fi
+		code=$(shuf -i 10000000-99999999 -n 1 --random-source=/dev/urandom)
+		printf '%s\n%s\n' "$code" "$code" | mokutil --import "$VB/mok.der" >/dev/null 2>&1 ||
+			die "Couldn't ask shim to trust Opal's key (mokutil --import)."
+		echo "Restart now. A blue screen (MokManager) asks to enroll Opal's key: press a key within 10 seconds, choose"
+		echo "Enroll MOK › Continue › Yes, type the code $code, then Reboot. Without that, Opal starts the normal way."
+		;;
+	esac
+}
+vb_off() {
+	local n
+	rm -f "$VB/conf"                         # the keys stay: turning it on again needs no new enrollment
+	n=$(boot_entry "$VB_LABEL")
+	if [ -n "$n" ]; then efibootmgr -q -b "$n" -B || die "Couldn't remove the boot entry (efibootmgr)."; fi
+	rm -f "$ESP_DIR/opal.efi" "$ESP_DIR/opal.efi.new"
+	if grep -qsx VERIFIED=1 "$TPM_CONF"; then
+		tpm_off
+		echo "The PIN was turned off with it: set it again in Settings › Fingerprint & Password."
+	fi
+	echo "Verified boot is off. Opal's key stays enrolled; to remove it: mokutil --delete $VB/mok.der"
+}
+vb_menu() { # the next start only: GRUB, with its menu and the snapshots
+	local n
+	n=$(boot_entry Opal)
+	[ -n "$n" ] || die "GRUB's boot entry (Opal) is missing."
+	efibootmgr -q --bootnext "$n" || die "Couldn't set the next start (efibootmgr)."
+	echo "The next start goes through GRUB: press Esc for its menu and the snapshots. It asks for the disk password."
+}
+vb_status() {
+	local pin=off
+	if [ -e "$VB/conf" ]; then echo "verified boot: on"; else echo "verified boot: off"; fi
+	if [ -s "$VB/mok.der" ] && command -v mokutil >/dev/null; then echo "key: $(mok_state)"; fi
+	if booted_verified; then echo "this start: verified"; else echo "this start: normal"; fi
+	if [ -e "$TPM_CONF" ]; then pin=on; grep -qx VERIFIED=1 "$TPM_CONF" && pin="tied to verified boot"; fi
+	echo "PIN: $pin"
+	if [ -e /var/lib/opal/verified-boot-error ]; then echo "error: $(head -1 /var/lib/opal/verified-boot-error)"; fi
+	return 0
 }
 
 # ---------------------------------------------------------------- firewall
@@ -336,5 +450,7 @@ auto-security)
 	esac ;;
 tpm)
 	case "${2:-}" in on) tpm_on ;; off) tpm_off ;; *) die "tpm on|off" ;; esac ;;
-*) sed -n '2,21s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+verified-boot)
+	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
+*) sed -n '2,23s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

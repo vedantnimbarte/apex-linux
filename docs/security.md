@@ -9,7 +9,7 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 
 | Protection | How |
 |---|---|
-| Verified boot | Secure Boot stays on: signed shim, GRUB and kernel. With Secure Boot the kernel runs in lockdown (no unsigned modules, no hibernation) |
+| Secure Boot | Stays on: signed shim, GRUB and kernel. With Secure Boot the kernel runs in lockdown (no unsigned modules, no hibernation). Optional **verified boot** also signs the initramfs and command line ([verified-boot.md](verified-boot.md)) |
 | Disk encryption | On by default in the installer (LUKS2, argon2id), at least 8 characters. Turning it off is a choice you make |
 | PIN unlock with the TPM | Optional (System Settings › Fingerprint & Password): a short PIN at start instead of the disk password, below |
 | Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed. System Settings › Firewall |
@@ -48,10 +48,11 @@ Secure Boot turned on.
   - A lost or stolen computer: the key can't be read off the disk or out of the chip, and the PIN can't
     be guessed.
   - Booting something other than a Secure Boot-signed chain: PCR 7 changes and the TPM refuses.
-- **What it doesn't protect against yet:** someone who changes the initramfs in the unencrypted `/boot`
+- **What it doesn't protect against on its own:** someone who changes the initramfs in the unencrypted `/boot`
   partition while you're away. Secure Boot doesn't check the initramfs, and PCR 7 doesn't record it. Such
-  an attacker could catch the PIN, as they could catch the disk password today. Closing this needs a signed
-  kernel image that includes the initramfs (below).
+  an attacker could catch the PIN and unlock the disk with it, as they could catch the disk password.
+  **Verified boot** (optional, [verified-boot.md](verified-boot.md)) closes the unlocking part: the PIN's key is
+  then tied to a signed image of kernel, initramfs and command line, and a changed one can't get it.
 - **Tested** against a software TPM (`tests/tpm-unlock-swtpm.sh`): right PIN, wrong PINs, lockout, empty
   PIN, a changed PCR 7, a new PIN replacing the old one, turning it off, and the disk password still
   working. It hasn't been tried on real hardware yet.
@@ -113,10 +114,10 @@ without the administrator password.
 
 ## Not built yet
 
-- **A fully measured boot.** `/boot` (kernel and initramfs) isn't encrypted, and Secure Boot checks the
-  kernel but not the initramfs. The fix is a signed unified kernel image (kernel, initramfs and command line
-  in one signed file, enrolled with shim's MOK) so that PCR 7 covers all of it. TPM unlock would then also
-  stop someone who tampers with `/boot`. It needs testing on real hardware first.
+- **Verified boot by default.** `/boot` (kernel and initramfs) isn't encrypted, and Secure Boot checks the
+  kernel but not the initramfs. Verified boot ([verified-boot.md](verified-boot.md)) fixes that for the PIN,
+  but it's off and command-line only until it has been tried on real hardware. Showing that a start is genuine
+  before the PIN is typed (so a fake prompt can't catch it) isn't built either.
 - **Separate administrator account by default.** The account made in Setup Assistant is an administrator.
   Organisations should create standard accounts for daily use (System Settings › Users) and keep the
   administrator for changes.

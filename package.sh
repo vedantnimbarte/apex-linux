@@ -43,8 +43,10 @@ tar -C "$TREE" -c \
 # Same modes and line endings as build.sh gives the image (a Windows checkout has 0777 and maybe CRLF).
 find "$pkg" -type d -exec chmod 755 {} +
 find "$pkg" -type f -exec chmod 644 {} +
-chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
-sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/*
+chmod 755 "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/* \
+	"$pkg"/etc/initramfs/post-update.d/* "$pkg"/etc/kernel/postrm.d/*
+sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/opal/* "$pkg"/etc/initramfs-tools/hooks/* "$pkg"/etc/initramfs-tools/scripts/*/* \
+	"$pkg"/etc/initramfs/post-update.d/* "$pkg"/etc/kernel/postrm.d/*
 
 # The apps share their controls: /usr/share/opal/ui, linked into the folder of every app that imports "ui".
 for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/opal/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done

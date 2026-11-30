@@ -61,10 +61,13 @@ chmod 755 auto/config config/hooks/normal/*.hook.chroot config/hooks/normal/*.ho
 	config/includes.chroot/usr/lib/opal/* \
 	config/includes.chroot/usr/lib/live/config/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* \
-	config/includes.chroot/etc/initramfs-tools/scripts/*/*
+	config/includes.chroot/etc/initramfs-tools/scripts/*/* \
+	config/includes.chroot/etc/initramfs/post-update.d/* \
+	config/includes.chroot/etc/kernel/postrm.d/*
 find config -name __pycache__ -prune -exec rm -rf {} +
 sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bin/* \
-	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/*
+	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/* \
+	config/includes.chroot/etc/initramfs/post-update.d/* config/includes.chroot/etc/kernel/postrm.d/*
 find config/includes.chroot/usr/lib/opal -type f -exec sed -i 's/\r$//' {} +
 
 if [ -n "$DEV_KEY" ]; then
