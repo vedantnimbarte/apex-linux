@@ -201,7 +201,9 @@ def enroll_tpm(device, passphrase, pin, tpm="auto"):
     try:
         r = subprocess.run(["systemd-cryptenroll", f"--tpm2-device={tpm}", "--tpm2-pcrs=7", "--tpm2-with-pin=yes",
                             "--wipe-slot=tpm2", device], env=env, text=True, capture_output=True,
-                           stdin=subprocess.DEVNULL)
+                           stdin=subprocess.DEVNULL, timeout=180)   # a stuck TPM mustn't hang the install
+    except subprocess.TimeoutExpired:
+        return "the TPM didn't answer in time"
     except OSError as e:
         return f"systemd-cryptenroll couldn't run: {e.strerror}"
     out = r.stdout + r.stderr
