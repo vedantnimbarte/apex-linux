@@ -61,8 +61,11 @@ You need a 64-bit PC with UEFI (Secure Boot can stay on), a USB stick of 4 GB or
 free disk space, 4 GB of RAM, and a GPU with a kernel (DRM/KMS) driver, since the desktop is Wayland (Hyprland).
 Opal can replace the whole disk, or install into free space next to Windows.
 
-1. **Download the ISO** from the Releases page. <!-- TODO: link the release once the ISO is published -->
-   The first release isn't published yet; until then, [build the ISO yourself](#build-it-yourself).
+1. **Download the ISO** from the [latest release](https://github.com/vedantnimbarte/opal-linux/releases/latest)
+   (`opal-vX.Y-amd64.iso` for most PCs). Check it before writing it: import Opal's key
+   (`curl -fsSL https://raw.githubusercontent.com/vedantnimbarte/opal-linux/main/config/includes.chroot/usr/share/keyrings/opal-archive-keyring.asc | gpg --import`,
+   fingerprint `A0CB B21D 49CC 35E8 6CCF  D588 26FE 1241 3717 6AF8`), then
+   `gpg --verify SHA256SUMS.sig SHA256SUMS` and `sha256sum -c SHA256SUMS --ignore-missing`.
 2. **Write it to a USB stick.** This erases the stick.
    - Windows: [Rufus](https://rufus.ie) (choose "DD image mode" when asked) or [balenaEtcher](https://etcher.balena.io).
    - macOS or Linux: balenaEtcher, or `sudo dd if=opal.iso of=/dev/sdX bs=4M status=progress oflag=sync`
