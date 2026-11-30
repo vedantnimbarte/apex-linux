@@ -1,0 +1,29 @@
+#!/bin/sh
+# Opal: TPM2 + PIN unlock of the encrypted system disk (System Settings › Fingerprint & Password;
+# settings-root tpm on). Only while it's on (/etc/opal/tpm-unlock): puts systemd's unlock tool, its TPM2
+# token plugin, the TPM libraries it loads at run time and the TPM drivers into the initramfs, for
+# scripts/init-premount/opal-tpm. Debian's own cryptroot can't use a TPM; it stays as the fallback.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+
+CONF=/etc/opal/tpm-unlock
+[ -r "$CONF" ] || exit 0
+plugin=$(ls /usr/lib/*/cryptsetup/libcryptsetup-token-systemd-tpm2.so 2>/dev/null | head -1)
+if [ ! -x /usr/bin/systemd-cryptsetup ] || [ -z "$plugin" ]; then
+	echo "opal-tpm: systemd-cryptsetup or its TPM2 plugin is missing: the disk password will be asked instead" >&2
+	exit 0
+fi
+lib=${plugin%/cryptsetup/*}
+
+copy_exec /usr/bin/systemd-cryptsetup
+copy_exec "$plugin"
+# Loaded with dlopen(), so copy_exec of the binary doesn't see them.
+for so in libcryptsetup.so.12 libtss2-esys.so.0 libtss2-rc.so.0 libtss2-mu.so.0 libtss2-tcti-device.so.0; do
+	[ -e "$lib/$so" ] && copy_exec "$lib/$so"
+done
+for m in tpm_crb tpm_tis tpm_tis_core tpm_tis_spi dm_crypt; do
+	manual_add_modules "$m" 2>/dev/null || true
+done
+cp "$CONF" "$DESTDIR/etc/opal-tpm-unlock"

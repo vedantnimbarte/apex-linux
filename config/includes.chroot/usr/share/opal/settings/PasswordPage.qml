@@ -73,4 +73,69 @@ Page {
             Button { text: I18n.tr("Change Password…"); onClicked: Theme.terminal("Change Password", "passwd") }
         }
     }
+
+    // ---------------------------------------------------------------- disk encryption: TPM + PIN (settings-root tpm)
+    // The disk password stays the recovery key. Last start's result comes from the initramfs (/run/opal/tpm-unlock).
+    property var disk: ({})          // { encrypted, tpm, secureBoot, on, last }
+    property bool settingPin: false
+    Process {
+        id: diskProbe
+        running: true
+        command: ["sh", "-c", "case $(findmnt -no SOURCE /) in /dev/mapper/*) echo encrypted;; esac; " +
+                              "[ -e /dev/tpmrm0 ] && echo tpm; " +
+                              "[ \"$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')\" = 1 ] && echo secureBoot; " +
+                              "[ -f /etc/opal/tpm-unlock ] && echo on; sed 's/^/last=/' /run/opal/tpm-unlock 2>/dev/null; true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.split("\n")
+                page.disk = { encrypted: l.includes("encrypted"), tpm: l.includes("tpm"), secureBoot: l.includes("secureBoot"),
+                              on: l.includes("on"), last: (l.find(x => x.startsWith("last=")) ?? "").slice(5) }
+            }
+        }
+    }
+    Command { id: tpmHelper; onDone: ok => { if (ok) { page.settingPin = false; diskPw.text = ""; pin.text = ""; pin2.text = "" } diskProbe.running = true } }
+    readonly property bool canTpm: disk.tpm && disk.secureBoot
+
+    Header { visible: page.disk.encrypted ?? false; text: I18n.tr("Disk Encryption") }
+    Group {
+        visible: page.disk.encrypted ?? false
+        SRow {
+            label: I18n.tr("Unlock with a PIN")
+            icon: "security-high-symbolic"
+            detail: !page.disk.tpm ? I18n.tr("Needs a TPM 2.0 chip, which this computer doesn't have or has turned off in its firmware settings.")
+                  : !page.disk.secureBoot ? I18n.tr("Turn on Secure Boot in the firmware settings first: the TPM chip relies on it.")
+                  : page.disk.on && (page.disk.last ?? "").startsWith("changed") ? I18n.tr("Opal asked for the disk password at the last start because Secure Boot or the firmware changed. Set your PIN again to go on using it.")
+                  : page.disk.on ? I18n.tr("On: type your PIN when Opal starts. The disk password still works, for example if the PIN is forgotten.")
+                  : I18n.tr("Type a short PIN at start instead of the long disk password. The TPM chip only releases the key to this computer, unchanged, and locks after too many wrong PINs. The disk password keeps working.")
+            Button {
+                visible: page.disk.on ?? false
+                text: I18n.tr("Turn Off")
+                destructive: true
+                enabled: !tpmHelper.running
+                onClicked: tpmHelper.root(["tpm", "off"])
+            }
+            Button {
+                visible: page.canTpm && !page.settingPin
+                text: page.disk.on ? I18n.tr("Change PIN…") : I18n.tr("Turn On…")
+                primary: !page.disk.on || (page.disk.last ?? "").startsWith("changed")
+                onClicked: page.settingPin = true
+            }
+        }
+        SRow { visible: page.settingPin; label: I18n.tr("Disk password"); Field { id: diskPw; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow { visible: page.settingPin; label: I18n.tr("New PIN"); Field { id: pin; implicitWidth: 240; echoMode: TextInput.Password; placeholder: I18n.tr("6 or more characters") } }
+        SRow { visible: page.settingPin; label: I18n.tr("Verify PIN"); Field { id: pin2; implicitWidth: 240; echoMode: TextInput.Password } }
+        SRow {
+            visible: page.settingPin
+            label: pin2.text !== "" && pin2.text !== pin.text ? I18n.tr("The PINs don't match.") : ""
+            Button { text: I18n.tr("Cancel"); onClicked: { page.settingPin = false; diskPw.text = ""; pin.text = ""; pin2.text = "" } }
+            Button {
+                text: tpmHelper.running ? I18n.tr("Setting Up…") : I18n.tr("Set PIN")
+                primary: true
+                enabled: !tpmHelper.running && diskPw.text !== "" && pin.text.length >= 6 && pin.text === pin2.text
+                // Disk password, then PIN, one per line on stdin (never on a command line).
+                onClicked: tpmHelper.root(["tpm", "on"], diskPw.text + "\n" + pin.text)
+            }
+        }
+    }
+    Caption { visible: tpmHelper.error !== ""; text: tpmHelper.error; color: Theme.red }
 }

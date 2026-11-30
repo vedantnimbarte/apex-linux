@@ -11,6 +11,7 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 |---|---|
 | Verified boot | Secure Boot stays on: signed shim, GRUB and kernel. With Secure Boot the kernel runs in lockdown (no unsigned modules, no hibernation) |
 | Disk encryption | On by default in the installer (LUKS2, argon2id), at least 8 characters. Turning it off is a choice you make |
+| PIN unlock with the TPM | Optional (System Settings › Fingerprint & Password): a short PIN at start instead of the disk password, below |
 | Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed. System Settings › Firewall |
 | Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`) |
 | Kernel and network hardening | `/etc/sysctl.d/60-opal-hardening.conf`: kernel pointers and logs hidden, ptrace limited to a process's own children, no kexec, no unprivileged BPF, redirects and source routing ignored, spoofed sources dropped. Override one in `/etc/sysctl.d/99-local.conf` |
@@ -20,6 +21,40 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 | Sandboxed agents | `opal-agent --sandbox`: a coding agent sees only its project (bubblewrap), with its network full, allowlisted or off |
 | Privacy | No telemetry. Weather is opt-in. Cloud AI is used only with your own API key |
 | Verifiable releases | `SHA256SUMS` signed with Opal's key, a CycloneDX SBOM of every package in the ISO, and a byte-for-byte reproducible `opal-desktop` package |
+
+## Unlocking the disk with the TPM and a PIN
+
+System Settings › Fingerprint & Password › Disk Encryption › Unlock with a PIN. It needs a TPM 2.0 chip and
+Secure Boot turned on.
+
+- **How it works.** A new key for the encrypted disk is sealed inside the TPM chip
+  (`systemd-cryptenroll --tpm2-pcrs=7 --tpm2-with-pin=yes`). At start, Opal asks for the PIN, and the TPM
+  hands the key over only if the PIN is right **and** PCR 7 is what it was when the PIN was set. PCR 7 is
+  the firmware's record of Secure Boot: whether it's on, and which keys it trusts.
+- **Wrong PINs.** After a few wrong PINs the TPM locks itself for a while (its dictionary-attack
+  protection), so a stolen laptop's PIN can't be guessed.
+- **Always a way back.** The disk password stays as the recovery key. If the PIN can't be used, Opal asks
+  for the disk password exactly as before:
+  - no TPM found
+  - Secure Boot turned off, or a firmware update changed its keys
+  - three wrong PINs, or an empty PIN
+
+  After a firmware change, a notice at login offers to set the PIN again.
+- **Kernel and Opal updates don't break it.** Only PCR 7 is used, and updates don't change it.
+- **How it boots.** Debian's initramfs-tools can't use a TPM, so Opal adds a step before Debian's own
+  (`/etc/initramfs-tools/scripts/init-premount/opal-tpm`), using systemd's unlock tool and TPM2 plugin.
+  Debian's step then finds the disk already open, or asks for the password.
+- **What it protects against:**
+  - A lost or stolen computer: the key can't be read off the disk or out of the chip, and the PIN can't
+    be guessed.
+  - Booting something other than a Secure Boot-signed chain: PCR 7 changes and the TPM refuses.
+- **What it doesn't protect against yet:** someone who changes the initramfs in the unencrypted `/boot`
+  partition while you're away. Secure Boot doesn't check the initramfs, and PCR 7 doesn't record it. Such
+  an attacker could catch the PIN, as they could catch the disk password today. Closing this needs a signed
+  kernel image that includes the initramfs (below).
+- **Tested** against a software TPM (`tests/tpm-unlock-swtpm.sh`): right PIN, wrong PINs, lockout, empty
+  PIN, a changed PCR 7, a new PIN replacing the old one, turning it off, and the disk password still
+  working. It hasn't been tried on real hardware yet.
 
 ## The Secure edition (`sudo ./build.sh --secure`)
 
@@ -78,11 +113,10 @@ without the administrator password.
 
 ## Not built yet
 
-- **TPM2 unlock and a fully measured boot.** Today the disk needs a passphrase at every start, and `/boot`
-  (kernel and initramfs) isn't encrypted. Secure Boot checks the kernel, but not the initramfs. The fix is a
-  signed unified kernel image (kernel and initramfs in one signed file) plus a TPM2 + PIN unlock
-  (`systemd-cryptenroll`). Debian's initramfs-tools can't unlock with a TPM, so this means moving to dracut or
-  systemd's initrd. It needs testing on real hardware before it ships.
+- **A fully measured boot.** `/boot` (kernel and initramfs) isn't encrypted, and Secure Boot checks the
+  kernel but not the initramfs. The fix is a signed unified kernel image (kernel, initramfs and command line
+  in one signed file, enrolled with shim's MOK) so that PCR 7 covers all of it. TPM unlock would then also
+  stop someone who tampers with `/boot`. It needs testing on real hardware first.
 - **Separate administrator account by default.** The account made in Setup Assistant is an administrator.
   Organisations should create standard accounts for daily use (System Settings › Users) and keep the
   administrator for changes.
