@@ -75,16 +75,16 @@ PanelWindow {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 2
 
-        // The desktop you're on: its number in a pill.
-        // Click: every desktop, New Desktop, Remove This Desktop, Mission Control.
+        // The desktop this screen shows: its number in a pill.
+        // Click: this screen's desktops, New Desktop, Remove This Desktop, Mission Control.
         BarButton {
             id: desktopButton
-            readonly property var d: Hypr.desktop
+            readonly property var d: Hypr.desktopOn(bar.screen?.name)
             visible: d !== null
             highlighted: bar.open === "desktops"
             implicitWidth: 34
-            onClicked: bar.toggle("desktops", desktopButton, Menus.desktopMenu())
-            onEntered: bar.hoverSwitch("desktops", desktopButton, Menus.desktopMenu())
+            onClicked: bar.toggle("desktops", desktopButton, Menus.desktopMenu(bar.screen?.name))
+            onEntered: bar.hoverSwitch("desktops", desktopButton, Menus.desktopMenu(bar.screen?.name))
             Rectangle {
                 anchors.centerIn: parent
                 width: Math.max(20, deskNumber.implicitWidth + 10)

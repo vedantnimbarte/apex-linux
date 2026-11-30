@@ -35,9 +35,9 @@ from the catalog, searches the web, or asks AI (Claude with your key, or a local
 
 Press ⌃↑ or F3, or swipe up with three fingers, to see every window. Drag a window onto another desktop, add
 a desktop with +, or remove one with the × on its corner (its windows move to the desktop before it). Swipe left
-or right with three fingers to change desktops. An app in full screen (the green button, ⌃⌘F, or a
-video or game going full screen) stays on its desktop, and the menu bar shows which desktop you're on: click
-it for a list of desktops.
+or right with three fingers to change desktops. With more than one screen, each has its own row of desktops.
+An app in full screen (the green button, ⌃⌘F, or a video or game going full screen) stays on its desktop, and
+the menu bar shows which desktop you're on: click it for a list of desktops.
 
 ### Quick Settings
 
@@ -86,7 +86,7 @@ Opal can replace the whole disk, or install into free space next to Windows.
 | Desktop widgets | Clock, calendar and weather (wttr.in, opt-in) on the desktop under your windows; System Settings > Desktop & Dock |
 | Search | Cmd+Space: apps, calculator, files in ~, system actions, **Install …** (any catalog item), web search, **Ask AI**. **Clipboard history** ⌥⌘V (text you copied, never password-manager copies; `opal-clip`), **Emoji & Symbols** ⌃⌘Space (typed into the app), **colour picker** ⌃⌘C (copies #rrggbb) |
 | Overview | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
-| Desktops | Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position). Full-screen apps (green button, ⌃⌘F, videos, games) fill the screen on the desktop they're on. The menu bar shows the desktop number; click for every desktop, New Desktop, Remove This Desktop |
+| Desktops | Each screen has its own row, as on a Mac. Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position) act on the screen you're on. Full-screen apps (green button, ⌃⌘F, videos, games) fill the screen on the desktop they're on. Each screen's menu bar shows its desktop number; click for that screen's desktops, New Desktop, Remove This Desktop |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). Every shortcut can be changed or turned off in System Settings > Keyboard (defaults: `shortcuts.txt`) |
 | Themes | Opal Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Search or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Search (⌃⇧⌘Space) or by voice; `opal-theme install <git URL>` adds more (format: `/usr/share/opal/themes/README.md`) |
 | System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text and increase contrast in the shell, Opal's apps and GTK apps, on-screen keyboard, reduce motion, pointer size), Desktop & Dock (hot corners, widgets), Displays (arrange, resolution, refresh, scale, rotation, automatic rotation on 2-in-1s, mirroring; reverts in 15 s unless kept; Night Light), Battery (health, energy mode, 80% charge limit, **Hibernate**), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard (and **Other Languages**: Chinese, Japanese, Korean, Vietnamese and Hindi input with fcitx5, ⌃Space switches), Trackpad & Mouse, Printers & Scanners, **Internet Accounts** (Google, Microsoft 365, Nextcloud, CalDAV for Calendar and Contacts), Users (add, admin, delete, automatic login), Fingerprint & Password (and **PIN unlock** of the encrypted disk with the TPM chip), Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Backups, Snapshots, Software Update (and **firmware updates** through fwupd), About. `opal-settings get/set` does the same from a terminal |
@@ -248,8 +248,8 @@ hardware reboots normally.
   boot entries that aren't there yet; NVIDIA, Steam and gamescope are amd64-only.
 - **Files** doesn't connect to phones (MTP) yet. Videos and PDFs show a thumbnail once another app (Loupe,
   Firefox…) has made one; pictures always do.
-- **Desktops** are one row shared by all screens (not a row per screen). They're numbered by position, never
-  by an internal number.
+- **Desktops** belong to the screen they were made on; unplugging a screen moves its desktops to another screen,
+  where they join that screen's row (Hyprland's behaviour). They're numbered by position, never by an internal number.
 - **Atomic updates** carry over files changed after the update started (`/etc`, `/var/lib`), but not deletions.
   Older systems (`@.before-rollback-*`, `@rolled-back-*`) are deleted automatically once a new system has
   started (the previous one, `@prev`, is kept), or in System Settings › Software Update › Free up space

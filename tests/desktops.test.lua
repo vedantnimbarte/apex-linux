@@ -1,6 +1,6 @@
 -- Desktops in opal.lua: full-screen windows stay on their desktop, desktops are removed without closing
--- anything, ⌃1…⌃9 count by position. Runs opal.lua against a fake Hyprland that keeps
--- windows and desktops in memory and fires window.fullscreen / window.close like the real one.
+-- anything, ⌃1…⌃9 count by position, and each screen has its own row. Runs opal.lua against a fake
+-- Hyprland that keeps screens, windows and desktops in memory and fires window.fullscreen like the real one.
 -- Run: lua5.4 tests/desktops.test.lua
 local ROOT = arg[0]:match("^(.*)/tests/") or "."
 local SHARE = ROOT .. "/config/includes.chroot/usr/share/opal"
@@ -12,30 +12,48 @@ dofile = function(p) return real_dofile(here(p)) end
 io.open = function(p, m) return real_open(here(p), m) end
 
 -- ------------------------------------------------------------------ fake Hyprland
-local W, active, handlers = {}, 1, {}           -- W: address -> { class, ws = id, fullscreen = 0..3 }
+-- Screens (monitors) "A" and "B" each show one workspace (M[name].active). A workspace belongs to the screen
+-- it was made on (WSM), is made on the focused screen, and goes away once empty and not shown, like Hyprland.
+local W, handlers = {}, {}                      -- W: address -> { class, ws = id, fullscreen = 0..3 }
+local M, focused, WSM = {}, "A", {}
 
 local function count(id)
 	local n = 0
 	for _, w in pairs(W) do if w.ws == id then n = n + 1 end end
 	return n
 end
-local function ws_obj(id) return { id = id, special = type(id) ~= "number", windows = count(id) } end
+local function cur() return M[focused].active end
+local function exists(id)
+	for _, m in pairs(M) do if m.active == id then return true end end
+	return count(id) > 0
+end
+local function claim(id) if type(id) == "number" and not exists(id) then WSM[id] = focused end end
+local function mon_obj(name) return name and { name = name, active_workspace = { id = M[name].active } } end
+local function ws_obj(id) return { id = id, special = type(id) ~= "number", windows = count(id), monitor = mon_obj(WSM[id]) } end
 local function win_obj(a)
 	local w = W[a]
-	return w and { address = a, class = w.class, fullscreen = w.fullscreen, floating = true, workspace = ws_obj(w.ws) }
+	return w and { address = a, class = w.class, fullscreen = w.fullscreen, floating = true, workspace = ws_obj(w.ws), monitor = mon_obj(WSM[w.ws]) }
 end
 local function fire(name, ...) for _, f in ipairs(handlers[name] or {}) do f(...) end end
 local function addr_of(s) return (s:gsub("^address:", ""):gsub("^0x", "")) end   -- sel() adds 0x
 local function num(x) return tonumber(x) or x end
+local function show(id) focused = WSM[id] or focused; M[focused].active = id end   -- its screen shows it, focused
 
 local dispatchers = {}
 function dispatchers.focus(a)
-	if a.workspace then active = num(a.workspace) end
+	if a.monitor then focused = assert(M[a.monitor] and a.monitor, "no such screen") end
+	if a.workspace then
+		local id = num(a.workspace)
+		claim(id)
+		show(id)
+	end
 end
 dispatchers["window.move"] = function(a)
 	local w = W[addr_of(a.window)]
-	w.ws = num(a.workspace)                      -- like Hyprland: a full-screen window stays full screen
-	if a.follow ~= false then active = w.ws end
+	local id = num(a.workspace)
+	claim(id)
+	w.ws = id                                    -- like Hyprland: a full-screen window stays full screen
+	if a.follow ~= false then show(id) end
 end
 dispatchers["window.fullscreen"] = function(a)
 	local addr = addr_of(a.window)
@@ -63,7 +81,8 @@ hl = setmetatable({
 	dispatch = function(d) assert(dispatchers[d.path], "unexpected dispatcher " .. tostring(d.path))(d.args) end,
 	on = function(name, f) handlers[name] = handlers[name] or {}; table.insert(handlers[name], f) end,
 	get_workspaces = function()
-		local ids, out = { [active] = true }, {}
+		local ids, out = {}, {}
+		for _, m in pairs(M) do ids[m.active] = true end
 		for _, w in pairs(W) do ids[w.ws] = true end
 		for id in pairs(ids) do out[#out + 1] = ws_obj(id) end
 		return out
@@ -74,7 +93,8 @@ hl = setmetatable({
 		table.sort(out, function(x, y) return x.address < y.address end)
 		return out
 	end,
-	get_active_workspace = function() return ws_obj(active) end,
+	get_active_workspace = function() return ws_obj(cur()) end,
+	get_active_monitor = function() return mon_obj(focused) end,
 	get_window = function(s) return win_obj(addr_of(type(s) == "table" and s.address or s)) end,
 	exec_cmd = function() end,
 }, { __index = function() return noop() end })
@@ -82,17 +102,29 @@ hl = setmetatable({
 dofile("/usr/share/opal/hypr/opal.lua")
 
 -- ------------------------------------------------------------------ helpers
-local function setup(layout, at)               -- layout: { addr = desktop }
-	W = {}
-	for a, id in pairs(layout) do W[a] = { class = a, ws = id, fullscreen = 0 } end
-	active = at or 1
+-- layout: { addr = desktop }; screen A shows `at`. b: a second screen { active = id, ids = { its desktops } }.
+local function setup(layout, at, b)
+	W, WSM, focused = {}, {}, "A"
+	M = { A = { active = at or 1 } }
+	if b then
+		M.B = { active = b.active }
+		for _, id in ipairs(b.ids or {}) do WSM[id] = "B" end
+		WSM[b.active] = "B"
+	end
+	for a, id in pairs(layout) do
+		W[a] = { class = a, ws = id, fullscreen = 0 }
+		WSM[id] = WSM[id] or "A"
+	end
+	WSM[M.A.active] = WSM[M.A.active] or "A"
 	opal.tiled = {}
 end
 local function where(a) return W[a].ws end
 local function full(a, on) hl.dispatch(hl.dsp.window.fullscreen({ window = "address:" .. a, mode = "fullscreen", action = on and "set" or "unset" })) end
-local function desktops()
+local function desktops(screen)                -- "1,2": a screen's desktops (default: every desktop)
 	local ids = {}
-	for _, ws in ipairs(hl.get_workspaces()) do if type(ws.id) == "number" and (ws.windows > 0 or ws.id == active) then ids[#ids + 1] = ws.id end end
+	for _, ws in ipairs(hl.get_workspaces()) do
+		if type(ws.id) == "number" and (not screen or WSM[ws.id] == screen) then ids[#ids + 1] = ws.id end
+	end
 	table.sort(ids)
 	return table.concat(ids, ",")
 end
@@ -103,7 +135,7 @@ setup({ editor = 1, browser = 1, music = 2 }, 1)
 full("browser", true)
 eq(where("browser"), 1, "full screen: same desktop")
 eq(where("music"), 2, "other desktops don't move")
-eq(active, 1, "you stay where you were")
+eq(cur(), 1, "you stay where you were")
 eq(W.browser.fullscreen, 2, "full screen")
 full("browser", false)
 eq(where("browser"), 1, "leaving full screen: still there")
@@ -114,7 +146,7 @@ setup({ a = 1, b = 3 }, 1)
 eq(opal.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
 eq(opal.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
 opal.go_desktop(2)
-eq(active, 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
+eq(cur(), 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
 
 -- ------------------------------------------------------------------ removing a desktop
 -- Its windows go to the desktop before it (after it, for the first), out of full screen; you follow if you were on it.
@@ -123,13 +155,13 @@ W.c.fullscreen = 2
 opal.remove_desktop(2)
 eq(where("b") .. where("c"), "11", "windows moved to the desktop before")
 eq(W.c.fullscreen, 0, "out of full screen")
-eq(active, 1, "you follow them")
+eq(cur(), 1, "you follow them")
 eq(desktops(), "1,3", "desktop removed")
 
 setup({ a = 1, b = 3 }, 3)
 opal.remove_desktop(1)
 eq(where("a"), 3, "the first desktop's windows go to the next one")
-eq(active, 3, "you stay where you were")
+eq(cur(), 3, "you stay where you were")
 
 setup({ a = 1 }, 1)
 opal.remove_desktop(1)
@@ -138,6 +170,64 @@ eq(where("a"), 1, "the last desktop can't be removed")
 -- New desktop: after the last one.
 setup({ a = 1, b = 4 }, 1)
 opal.new_desktop()
-eq(active, 5, "new desktop after the last")
+eq(cur(), 5, "new desktop after the last")
+
+setup({ a = 1, b = 2 }, 1)
+opal.move_to_new_desktop("b")
+eq(where("b"), 3, "Move to New Desktop: after the last")
+eq(cur(), 1, "you stay where you were")
+
+-- ------------------------------------------------------------------ two screens, a row each
+-- A has desktops 1, 2, 5; B has 3, 4. Each screen counts its own.
+local function two() setup({ a = 1, b = 2, e = 5, c = 3, d = 4 }, 1, { active = 3, ids = { 3, 4 } }) end
+
+two()
+eq(opal.desktop_at(2), 2, "A: ⌃2 is its second desktop")
+eq(opal.desktop_at(3), 5, "A: ⌃3 is its third, skipping B's")
+eq(opal.desktop_at(4), 6, "A: past the last, a free id after it")
+focused = "B"
+eq(opal.desktop_at(1), 3, "B: ⌃1 is its own first desktop")
+eq(opal.desktop_at(2), 4, "B: ⌃2 is its second")
+eq(opal.desktop_at(3), 6, "B: past the last, skipping A's 5")
+opal.go_desktop(2)
+eq(M.B.active .. M.A.active, "41", "go_desktop changes the focused screen only")
+
+two()
+focused = "B"
+opal.new_desktop()
+eq(M.B.active, 6, "new desktop on B, after its last, with a free id")
+eq(desktops("B"), "3,4,6", "it is B's")
+eq(M.A.active, 1, "A doesn't change")
+
+two()
+opal.new_desktop("B")                          -- B's Overview or menu bar while A is focused
+eq(focused, "B", "the shell's screen gets focus")
+eq(desktops("B"), "3,4,6", "new desktop on that screen")
+eq(desktops("A"), "1,2,5", "A keeps its row")
+
+two()
+focused = "B"
+opal.move_to_new_desktop("d")
+eq(where("d"), 6, "Move to New Desktop: a new desktop on the window's screen")
+eq(desktops("B"), "3,6", "it is B's (4 went away empty)")
+
+-- Removing: windows go to the previous desktop on the same screen; a screen's last desktop stays.
+two()
+opal.remove_desktop(4)
+eq(where("d"), 3, "B's desktop 4: windows go to B's 3, not A's 2")
+eq(M.A.active .. M.B.active .. focused, "13A", "nothing else moves")
+two()
+opal.remove_desktop(5)
+eq(where("e"), 2, "A's desktop 5: windows go to A's 2, not B's 4")
+two()
+W.d = nil
+opal.remove_desktop(3)
+eq(desktops("B"), "3", "B's only desktop stays")
+eq(where("c"), 3, "and keeps its windows")
+two()
+M.B.active = 4
+opal.remove_desktop(4)
+eq(M.B.active, 3, "B was showing it: B shows the desktop before")
+eq(M.A.active, 1, "A doesn't change")
 
 print("desktops.test.lua: all checks passed")
