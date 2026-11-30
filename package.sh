@@ -49,13 +49,19 @@ for dir in shell installer greeter; do ln -sfn ../ui/I18n.qml "$pkg/usr/share/op
 ln -sfn ../shell/logic.js "$pkg/usr/share/opal/calculator/logic.js"
 echo "$base" > "$pkg/usr/share/opal/version"
 
-# Where updates come from (unsigned for now: HTTPS from GitHub only).
+# Where updates come from. Signed once the archive key is in the tree (tools/apt-key.sh makes it; the apt
+# workflow then refuses to publish unsigned). Until then: HTTPS from GitHub only.
 mkdir -p "$pkg/etc/apt/sources.list.d" "$pkg/etc/apt/apt.conf.d"
-cat > "$pkg/etc/apt/sources.list.d/opal.sources" <<-'EOF'
+if [ -f "$pkg/usr/share/keyrings/opal-archive-keyring.asc" ]; then
+	trust="Signed-By: /usr/share/keyrings/opal-archive-keyring.asc"
+else
+	trust="Trusted: yes"
+fi
+cat > "$pkg/etc/apt/sources.list.d/opal.sources" <<-EOF
 	Types: deb
 	URIs: https://github.com/vedantnimbarte/opal-linux/releases/download/apt/
 	Suites: ./
-	Trusted: yes
+	$trust
 EOF
 # Updates run unattended (Software Update, atomic updates): keep a config file the user changed rather than ask.
 cat > "$pkg/etc/apt/apt.conf.d/50opal-conffiles" <<-'EOF'

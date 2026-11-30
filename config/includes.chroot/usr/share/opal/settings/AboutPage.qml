@@ -35,22 +35,22 @@ Page {
         Layout.alignment: Qt.AlignHCenter
         text: I18n.tr("Opal")
         color: Theme.text
-        font { family: Theme.font; pixelSize: 24; weight: Font.Bold }
+        font { family: Theme.font; pixelSize: Theme.t(24); weight: Font.Bold }
     }
     Text {
         Layout.alignment: Qt.AlignHCenter
         Layout.bottomMargin: 10
         text: page.info[0] ?? ""
         color: Theme.textDim
-        font { family: Theme.font; pixelSize: 12 }
+        font { family: Theme.font; pixelSize: Theme.t(12) }
     }
 
     Group {
-        SRow { label: I18n.tr("Name"); Text { text: page.info[6] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } } }
-        SRow { label: I18n.tr("Processor"); Text { text: page.info[2] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } } }
-        SRow { label: I18n.tr("Memory"); Text { text: page.info[3] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } } }
-        SRow { label: I18n.tr("Graphics"); Text { text: (page.info[4] ?? "").replace(/;/g, "\n"); horizontalAlignment: Text.AlignRight; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } } }
-        SRow { label: I18n.tr("Kernel"); Text { text: page.info[1] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } } }
+        SRow { label: I18n.tr("Name"); Text { text: page.info[6] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } } }
+        SRow { label: I18n.tr("Processor"); Text { text: page.info[2] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } } }
+        SRow { label: I18n.tr("Memory"); Text { text: page.info[3] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } } }
+        SRow { label: I18n.tr("Graphics"); Text { text: (page.info[4] ?? "").replace(/;/g, "\n"); horizontalAlignment: Text.AlignRight; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } } }
+        SRow { label: I18n.tr("Kernel"); Text { text: page.info[1] ?? ""; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } } }
     }
 
     Header { text: I18n.tr("Storage") }

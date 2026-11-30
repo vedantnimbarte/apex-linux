@@ -52,7 +52,7 @@ Page {
                 label: modelData.full + (self ? " (you)" : "")
                 icon: "avatar-default-symbolic"
                 detail: modelData.name + " · " + (modelData.admin ? "Admin" : "Standard")
-                Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Admin"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Admin"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
                 Toggle {
                     checked: modelData.admin
                     enabled: !helper.running
@@ -120,9 +120,9 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.tr("Delete the account “") + (page.confirmDelete?.full ?? "") + "”?"
+                text: I18n.tr("Delete the account “%1”?", page.confirmDelete?.full ?? "")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             RowLayout {
                 Toggle { checked: page.keepHome; onToggled: on => page.keepHome = on }
@@ -132,7 +132,7 @@ Page {
                     text: page.keepHome ? "Keep the home folder (/home/" + (page.confirmDelete?.name ?? "") + ")."
                                         : "Erase the home folder too. Its files can't be recovered."
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
             }
             RowLayout {

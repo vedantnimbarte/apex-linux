@@ -7,6 +7,7 @@
   {"id": "spotify", "name": "Spotify", "detail": "Music (from Flathub)", "icon": "spotify", "category": "Apps"},
   {"id": "phone", "name": "Phone Link (KDE Connect)", "detail": "Phone notifications, shared clipboard, files, ring your phone", "icon": "kdeconnect", "category": "Apps"},
   {"id": "localsend", "name": "LocalSend", "detail": "Share files with nearby phones and computers (from Flathub)", "icon": "org.localsend.localsend_app", "category": "Apps"},
+  {"id": "bottles", "name": "Bottles", "detail": "Run Windows apps and games with Wine (from Flathub)", "icon": "com.usebottles.bottles", "category": "Apps"},
 
   {"id": "dev-tools", "name": "Build Tools", "detail": "Compilers, make, pkg-config and common headers", "icon": "applications-development", "category": "Development"},
   {"id": "mise", "name": "mise", "detail": "Versions of Node, Ruby, Go, Java… per project (mise use -g node)", "icon": "utilities-terminal", "category": "Development"},
@@ -30,5 +31,10 @@
 
   {"id": "cuda", "name": "CUDA Toolkit", "detail": "NVIDIA compiler and libraries for building GPU code (large)", "icon": "nvidia", "category": "GPU"},
   {"id": "nvidia-container", "name": "GPU in Docker (NVIDIA)", "detail": "Lets containers use the NVIDIA GPU (docker run --gpus all)", "icon": "nvidia", "category": "GPU"},
-  {"id": "rocm", "name": "ROCm tools (AMD)", "detail": "AMD GPU compute info and Ollama's ROCm runtime", "icon": "amd", "category": "GPU"}
+  {"id": "rocm", "name": "ROCm tools (AMD)", "detail": "AMD GPU compute info and Ollama's ROCm runtime", "icon": "amd", "category": "GPU"},
+  {"id": "im-chinese", "name": "Chinese input (Pinyin)", "detail": "Type Chinese: Keyboard › Input Sources, ⌃Space switches", "icon": "fcitx", "category": "Languages"},
+  {"id": "im-japanese", "name": "Japanese input (Mozc)", "detail": "Type Japanese: Keyboard › Input Sources, ⌃Space switches", "icon": "fcitx", "category": "Languages"},
+  {"id": "im-korean", "name": "Korean input (Hangul)", "detail": "Type Korean: Keyboard › Input Sources, ⌃Space switches", "icon": "fcitx", "category": "Languages"},
+  {"id": "im-vietnamese", "name": "Vietnamese input (Unikey)", "detail": "Type Vietnamese: Keyboard › Input Sources, ⌃Space switches", "icon": "fcitx", "category": "Languages"},
+  {"id": "im-indic", "name": "Indian languages input (m17n)", "detail": "Type Hindi and other Indian scripts: Keyboard › Input Sources, ⌃Space switches", "icon": "fcitx", "category": "Languages"}
 ]

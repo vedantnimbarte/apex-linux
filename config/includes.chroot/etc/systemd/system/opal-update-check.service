@@ -1,10 +1,10 @@
 [Unit]
-Description=Opal: look for software updates
+Description=Opal: look for software updates, install security updates
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/apt-get -q update
+ExecStart=/usr/lib/opal/auto-update
 Nice=15
 IOSchedulingClass=idle

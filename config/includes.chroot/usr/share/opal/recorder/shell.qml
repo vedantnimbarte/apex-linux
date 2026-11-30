@@ -124,10 +124,10 @@ ShellRoot {
                         }
                         Column {
                             Layout.fillWidth: true
-                            Text { width: parent.width; elide: Text.ElideRight; text: root.name(row.modelData.file); color: Theme.text; font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold } }
-                            Text { text: Qt.formatDateTime(new Date(row.modelData.mtime * 1000), "d MMM, hh:mm"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                            Text { width: parent.width; elide: Text.ElideRight; text: root.name(row.modelData.file); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold } }
+                            Text { text: Qt.formatDateTime(new Date(row.modelData.mtime * 1000), "d MMM, hh:mm"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
                         }
-                        Text { text: root.clock(row.modelData.seconds); color: Theme.textDim; font { family: Theme.font; pixelSize: 12; features: { "tnum": 1 } } }
+                        Text { text: root.clock(row.modelData.seconds); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12); features: { "tnum": 1 } } }
                         Rectangle {        // show in Files
                             visible: hover.hovered
                             implicitWidth: 26; implicitHeight: 26; radius: Theme.r(6)
@@ -162,7 +162,7 @@ ShellRoot {
                     horizontalAlignment: Text.AlignHCenter
                     text: I18n.tr("No recordings yet.") + "\n" + I18n.tr("Press the red button or Space to start.")
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.t(13) }
                 }
             }
 
@@ -189,7 +189,7 @@ ShellRoot {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.clock(root.recording ? (root.now - root.started) / 1000 : 0)
                 color: root.recording ? Theme.text : Theme.textDim
-                font { family: Theme.font; pixelSize: 28; weight: Font.Light; features: { "tnum": 1 } }
+                font { family: Theme.font; pixelSize: Theme.t(28); weight: Font.Light; features: { "tnum": 1 } }
             }
             // record / stop
             Rectangle {

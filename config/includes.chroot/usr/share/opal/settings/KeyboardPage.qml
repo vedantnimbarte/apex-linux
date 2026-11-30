@@ -24,15 +24,15 @@ Page {
     Group {
         SRow {
             label: I18n.tr("Key repeat rate")
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Slow"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Slow"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl { from: 10; to: 80; stepSize: 5; value: Theme.prefs.repeatRate; onReleased: v => Theme.set("repeatRate", Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Fast"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Fast"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
         }
         SRow {
             label: I18n.tr("Delay until repeat")
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Long"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Long"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl { from: -800; to: -150; stepSize: 50; value: -Theme.prefs.repeatDelay; onReleased: v => Theme.set("repeatDelay", -Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Short"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Short"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
         }
         SRow {
             label: I18n.tr("⌘ Command key")
@@ -59,6 +59,41 @@ Page {
             }
         }
     }
+
+    // ------------------------------------------------------------------ input methods (opal-input, fcitx5)
+    property var engines: []         // [{id, name, on, installed}]
+    property var turning: ({})       // id -> true while it installs
+    readonly property var engineNames: ({ "im-chinese": I18n.tr("Chinese (Pinyin)"), "im-japanese": I18n.tr("Japanese"),
+        "im-korean": I18n.tr("Korean"), "im-vietnamese": I18n.tr("Vietnamese"), "im-indic": I18n.tr("Hindi (phonetic)") })
+    Process {
+        id: engineProbe
+        running: true
+        command: ["opal-input", "list"]
+        stdout: StdioCollector { onStreamFinished: { try { page.engines = JSON.parse(text) } catch (e) {} } }
+    }
+    Connections { target: Theme.prefs; function onInputMethodsChanged() { page.turning = ({}); engineProbe.running = true } }
+
+    Header { text: I18n.tr("Other Languages") }
+    Group {
+        Repeater {
+            model: page.engines
+            delegate: SRow {
+                required property var modelData
+                label: page.engineNames[modelData.id] ?? modelData.name
+                detail: page.turning[modelData.id] ? I18n.tr("Installing…")
+                      : modelData.installed ? "" : I18n.tr("Installs when you turn it on.")
+                Toggle {
+                    checked: modelData.on
+                    enabled: !page.turning[modelData.id]
+                    onToggled: on => {
+                        if (on && !modelData.installed) page.turning = Object.assign({}, page.turning, { [modelData.id]: true })
+                        Quickshell.execDetached(["opal-input", on ? "on" : "off", modelData.id])
+                    }
+                }
+            }
+        }
+    }
+    Caption { text: I18n.tr("Press ⌃Space to switch between your keyboard layout and the languages turned on here. Apps opened before turning one on need to be reopened.") }
 
     // ------------------------------------------------------------------ keyboard shortcuts
     // Defaults come from shortcuts.txt, changes go to settings.json "shortcuts" (see shortcuts.js);
@@ -172,7 +207,7 @@ Page {
             id: capText
             anchors.centerIn: parent
             color: Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.t(12) }
         }
     }
 
@@ -185,7 +220,7 @@ Page {
             leftPadding: 4
             text: I18n.tr("Keyboard Shortcuts")
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+            font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
         }
         Field {
             implicitWidth: 200
@@ -201,7 +236,7 @@ Page {
 
     Caption {
         visible: page.cats.length === 0
-        text: I18n.tr("No shortcuts match “") + page.query.trim() + "”."
+        text: I18n.tr("No shortcuts match “%1”.", page.query.trim())
     }
 
     Repeater {
@@ -232,20 +267,20 @@ Page {
                     text: "›"
                     rotation: group.open ? 90 : 0
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 16 }
+                    font { family: Theme.font; pixelSize: Theme.t(16) }
                     Behavior on rotation { NumberAnimation { duration: 120 } }
                 }
                 Text {
                     anchors { left: chevron.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
                     text: group.modelData
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                    font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                 }
                 Text {
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     text: (group.changes ? group.changes + " changed · " : "") + group.items.length
                     color: group.changes ? Theme.accent : Theme.textDim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
             }
 
@@ -286,7 +321,7 @@ Page {
                             visible: !row.off
                             text: "✓"
                             color: Theme.onAccent
-                            font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+                            font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.Bold }
                         }
                         MouseArea {
                             anchors { fill: parent; margins: -6 }
@@ -305,7 +340,7 @@ Page {
                             text: row.e.name
                             color: Theme.text
                             elide: Text.ElideRight
-                            font { family: Theme.font; pixelSize: 13 }
+                            font { family: Theme.font; pixelSize: Theme.t(13) }
                         }
                         Text {
                             Layout.fillWidth: true
@@ -313,7 +348,7 @@ Page {
                             text: row.detail
                             color: row.asking ? Theme.red : row.rec ? Theme.accent : Theme.textDim
                             wrapMode: Text.Wrap
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.t(11) }
                         }
                     }
 
@@ -344,14 +379,14 @@ Page {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: page.held || "Type shortcut…"
                                     color: Theme.accent
-                                    font { family: Theme.font; pixelSize: 12 }
+                                    font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
                                 Text {
                                     visible: !row.rec && row.keys.trim() === ""
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: I18n.tr("None")
                                     color: Theme.textDim
-                                    font { family: Theme.font; pixelSize: 12 }
+                                    font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
                                 Repeater {
                                     model: row.rec ? [] : K.split(row.keys)
@@ -366,7 +401,7 @@ Page {
                                             rightPadding: 2
                                             text: "or"
                                             color: Theme.textDim
-                                            font { family: Theme.font; pixelSize: 11 }
+                                            font { family: Theme.font; pixelSize: Theme.t(11) }
                                         }
                                         Repeater {
                                             model: K.caps(combo.modelData)
@@ -402,7 +437,7 @@ Page {
                                     anchors.centerIn: parent
                                     text: ({ CTRL: "⌃", ALT: "⌥", SHIFT: "⇧", SUPER: "⌘" })[chip.modelData]
                                     color: chip.on ? Theme.onAccent : Theme.text
-                                    font { family: Theme.font; pixelSize: 12 }
+                                    font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -426,7 +461,7 @@ Page {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "↺"
                             color: resetMouse.containsMouse ? Theme.accent : Theme.textDim
-                            font { family: Theme.font; pixelSize: 15 }
+                            font { family: Theme.font; pixelSize: Theme.t(15) }
                             MouseArea {
                                 id: resetMouse
                                 anchors { fill: parent; margins: -4 }

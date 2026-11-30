@@ -23,7 +23,21 @@ Page {
         command: ["opal-atomic", "status", "--json"]
         stdout: StdioCollector { onStreamFinished: { try { page.atomic = JSON.parse(text) } catch (e) {} } }
     }
-    Timer { interval: 5000; running: true; repeat: true; onTriggered: { probe.running = true; atomicProbe.running = true } }
+    Timer { interval: 5000; running: true; repeat: true; onTriggered: { probe.running = true; atomicProbe.running = true; autoProbe.running = true } }
+
+    // Firmware (fwupd: computer, SSD, dock, keyboard…), from the metadata fwupd-refresh.timer fetches daily.
+    property var firmware: []        // device names with an update
+    Process {
+        id: fwProbe
+        running: true
+        command: ["sh", "-c", "fwupdmgr get-updates --json 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.firmware = (JSON.parse(text).Devices ?? []).map(d => d.Name) } catch (e) { page.firmware = [] } }
+        }
+    }
+    property bool autoSecurity: true
+    Process { id: autoProbe; running: true; command: ["test", "-e", "/etc/opal/no-auto-security"]; onExited: code => page.autoSecurity = code !== 0 }
+    Command { id: helper; onDone: autoProbe.running = true }
 
     Group {
         SRow {
@@ -46,8 +60,33 @@ Page {
         }
     }
 
+    Group {
+        SRow {
+            label: page.firmware.length ? I18n.tr("Firmware updates available") : I18n.tr("Firmware is up to date")
+            icon: "application-x-firmware-symbolic"
+            detail: page.firmware.length ? page.firmware.join(", ") : I18n.tr("For the computer itself, its disk and devices like docks, when their makers publish updates (fwupd).")
+            Button {
+                text: page.firmware.length ? I18n.tr("Update Firmware…") : I18n.tr("Check Now")
+                onClicked: {
+                    if (page.firmware.length) {
+                        Quickshell.execDetached(["opal-terminal", "--title", "Firmware Update", "--hold", "--", "fwupdmgr", "update"])
+                    } else {
+                        Quickshell.execDetached(["fwupdmgr", "refresh", "--force"])
+                        fwRecheck.restart()
+                    }
+                }
+            }
+        }
+    }
+    Timer { id: fwRecheck; interval: 8000; onTriggered: fwProbe.running = true }
+
     Header { text: I18n.tr("How updates are installed") }
     Group {
+        SRow {
+            label: I18n.tr("Install security updates automatically")
+            detail: I18n.tr("Fixes from Debian's security team install by themselves each day, with a snapshot first. With atomic updates they wait for the next restart.")
+            Toggle { checked: page.autoSecurity; enabled: !helper.running; onToggled: on => helper.root(["auto-security", on ? "on" : "off"]) }
+        }
         SRow {
             label: I18n.tr("Atomic updates")
             detail: I18n.tr("Updates are prepared in a copy of the system and switched in at the next restart, all at once. If something goes wrong, the previous system is one click away. Off: updates install directly (with a snapshot first).")

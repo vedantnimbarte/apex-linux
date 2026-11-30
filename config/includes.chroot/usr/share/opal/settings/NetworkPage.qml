@@ -142,9 +142,9 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.tr("Delete the VPN “") + (page.confirmDelete?.name ?? "") + "”? You'd need its configuration file to add it again."
+                text: I18n.tr("Delete the VPN “%1”? You'd need its configuration file to add it again.", page.confirmDelete?.name ?? "")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.t(13) }
             }
             Button { text: I18n.tr("Cancel"); onClicked: page.confirmDelete = null }
             Button {

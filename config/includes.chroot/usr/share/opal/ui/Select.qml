@@ -13,7 +13,7 @@ ComboBox {
     onActivated: i => c.picked(options[i][0])
     implicitWidth: Math.max(160, contentItem.implicitWidth + 40)
     implicitHeight: 26
-    font { family: Theme.font; pixelSize: 12 }
+    font { family: Theme.font; pixelSize: Theme.t(12) }
 
     background: Rectangle {
         radius: Theme.r(6)
@@ -34,7 +34,7 @@ ComboBox {
         anchors.verticalCenter: parent.verticalCenter
         text: "⌄"
         color: Theme.textDim
-        font { family: Theme.font; pixelSize: 13 }
+        font { family: Theme.font; pixelSize: Theme.t(13) }
     }
     delegate: ItemDelegate {
         id: d

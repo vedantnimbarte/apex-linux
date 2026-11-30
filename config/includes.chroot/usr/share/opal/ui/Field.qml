@@ -21,7 +21,7 @@ Rectangle {
         selectionColor: Theme.accent
         selectByMouse: true
         clip: true
-        font { family: Theme.font; pixelSize: 12 }
+        font { family: Theme.font; pixelSize: Theme.t(12) }
         onAccepted: f.accepted(text)
         Text {
             visible: !input.text

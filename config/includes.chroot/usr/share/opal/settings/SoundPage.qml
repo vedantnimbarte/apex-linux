@@ -45,7 +45,7 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData === page.sink ? "✓" : ""
                     color: Theme.accent
-                    font { pixelSize: 14; weight: Font.Bold }
+                    font { pixelSize: Theme.t(14); weight: Font.Bold }
                 }
             }
         }
@@ -79,7 +79,7 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData === page.source ? "✓" : ""
                     color: Theme.accent
-                    font { pixelSize: 14; weight: Font.Bold }
+                    font { pixelSize: Theme.t(14); weight: Font.Bold }
                 }
             }
         }

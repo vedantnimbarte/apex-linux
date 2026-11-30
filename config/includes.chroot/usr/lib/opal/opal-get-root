@@ -72,6 +72,8 @@ ollama)
 lmstudio) apt_install libfuse2t64 ;;
 phone) apt_install kdeconnect ;;
 localsend) flathub org.localsend.localsend_app ;;
+bottles) flathub com.usebottles.bottles ;;
+im-*) apt_install "$(/usr/bin/opal-input package "$id")" ;;
 semantic-search) apt_install python3-numpy ;;
 cuda) apt_install nvidia-cuda-toolkit ;;
 nvidia-container)

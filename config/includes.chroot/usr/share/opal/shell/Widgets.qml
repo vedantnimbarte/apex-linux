@@ -78,12 +78,12 @@ PanelWindow {
             Text {
                 text: Qt.formatTime(clock.date, Theme.clock24 ? "HH:mm" : "h:mm")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 44; weight: Font.Light }
+                font { family: Theme.font; pixelSize: Theme.t(44); weight: Font.Light }
             }
             Text {
                 text: Qt.formatDate(clock.date, "dddd d MMMM")
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.t(13) }
             }
         }
 
@@ -94,7 +94,7 @@ PanelWindow {
             Text {
                 text: Qt.formatDate(clock.date, "MMMM").toUpperCase()
                 color: Theme.red
-                font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.Bold }
             }
             GridLayout {
                 columns: 7
@@ -109,7 +109,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: Qt.locale().dayName((index + cal.first) % 7, Locale.NarrowFormat)
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 10; weight: Font.DemiBold }
+                        font { family: Theme.font; pixelSize: Theme.t(10); weight: Font.DemiBold }
                     }
                 }
                 Repeater {
@@ -124,7 +124,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             text: modelData || ""
                             color: modelData === clock.date.getDate() ? "white" : Theme.text
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.t(11) }
                         }
                     }
                 }
@@ -138,18 +138,18 @@ PanelWindow {
             Text {
                 text: w.weather?.place || "Weather"
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 text: w.weather ? (wx.f ? w.weather.f : w.weather.c) + "°" : "—"
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 40; weight: Font.Light }
+                font { family: Theme.font; pixelSize: Theme.t(40); weight: Font.Light }
             }
             Text {
                 visible: w.weather !== null
                 text: (w.weather?.desc ?? "") + "   H:" + (wx.f ? w.weather?.hiF : w.weather?.hi) + "°  L:" + (wx.f ? w.weather?.loF : w.weather?.lo) + "°"
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
         }
     }

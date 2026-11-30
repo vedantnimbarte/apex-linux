@@ -118,7 +118,7 @@ ShellRoot {
                     wrapMode: Text.Wrap
                     text: root.p.title
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 26; weight: Font.Bold }
+                    font { family: Theme.font; pixelSize: Theme.t(26); weight: Font.Bold }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -128,7 +128,7 @@ ShellRoot {
                     lineHeight: 1.15
                     text: root.p.text
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 14 }
+                    font { family: Theme.font; pixelSize: Theme.t(14) }
                 }
 
                 // the keys: each combination as key caps, "or" between them
@@ -150,7 +150,7 @@ ShellRoot {
                                 rightPadding: 6
                                 text: "or"
                                 color: Theme.textDim
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                             Repeater {
                                 model: combo.modelData
@@ -188,7 +188,7 @@ ShellRoot {
                     horizontalAlignment: Text.AlignHCenter
                     text: root.p.hint ?? ""
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
                 Button {
                     visible: !!root.p.try

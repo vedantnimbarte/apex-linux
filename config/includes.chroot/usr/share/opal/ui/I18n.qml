@@ -14,7 +14,12 @@ Singleton {
     property var region: ({})
     property var language: ({})
 
-    function tr(text) { return region[text] || language[text] || text }
+    // tr("Erase “%1”?", name): whole sentences with %1, %2… filled in, so translations can reorder them.
+    function tr(text, ...args) {
+        let s = region[text] || language[text] || text
+        args.forEach((a, i) => { s = s.split("%" + (i + 1)).join(a) })
+        return s
+    }
 
     onLangChanged: { region = {}; language = {} }
 

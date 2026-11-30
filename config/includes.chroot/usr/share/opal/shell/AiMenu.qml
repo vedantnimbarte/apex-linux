@@ -30,13 +30,13 @@ Popover {
             Text {
                 text: I18n.tr("AI")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
+                font { family: Theme.font; pixelSize: Theme.t(15); weight: Font.Bold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
                 text: Ai.status.backend === "claude" ? "Ask uses Claude (" + Ai.status.model + ")"
                     : Ai.status.backend === "ollama" ? "Ask uses " + Ai.status.model + " on this computer"
                     : "Not set up: add an API key or install local AI"
@@ -61,13 +61,13 @@ Popover {
                         text: Ai.gpu.name
                         elide: Text.ElideRight
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold }
+                        font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold }
                     }
                     Text {
                         visible: Ai.gpu.total > 0
                         text: pop.mb(Ai.gpu.used) + " / " + pop.mb(Ai.gpu.total)
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                 }
                 Rectangle {
@@ -84,7 +84,7 @@ Popover {
                         required property var modelData
                         text: "● " + modelData.name + "  " + (modelData.vram > 0 ? "on GPU" : "on CPU") + " · " + pop.mb(Math.round(modelData.size / 1048576))
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                 }
             }
@@ -114,7 +114,7 @@ Popover {
                     Layout.fillWidth: true
                     text: "● " + modelData.agent + " running · " + pop.mb(Math.round(modelData.memory / 1048576))
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
                 PushButton { text: I18n.tr("Stop"); onClicked: Quickshell.execDetached(["systemctl", "--user", "stop", modelData.unit]) }
             }
@@ -125,7 +125,7 @@ Popover {
             visible: Ai.sessions.length > 0
             text: I18n.tr("Agent Sessions")
             color: Theme.textDim
-            font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+            font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
         }
         Repeater {
             model: Ai.sessions
@@ -141,19 +141,19 @@ Popover {
                         text: modelData.agent + " · " + modelData.dir.replace(Quickshell.env("HOME"), "~")
                         elide: Text.ElideMiddle
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                     Text {
                         text: pop.ago(modelData.ended) + " · " + modelData.changes + (modelData.changes === 1 ? " file changed" : " files changed")
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                 }
                 Text {
                     visible: !!modelData.undone
                     text: I18n.tr("Undone")
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.t(11) }
                 }
                 PushButton {
                     visible: modelData.changes > 0 && !modelData.undone

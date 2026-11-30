@@ -41,7 +41,7 @@ Item {
             text: r.label
             color: Theme.text
             elide: Text.ElideRight
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.t(13) }
         }
         Text {
             Layout.fillWidth: true
@@ -49,7 +49,7 @@ Item {
             text: r.detail
             color: Theme.textDim
             wrapMode: Text.Wrap
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.t(11) }
         }
     }
     Row {

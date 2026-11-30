@@ -17,6 +17,7 @@ ShellRoot {
         { id: "Development", title: I18n.tr("Develop"), icon: "applications-engineering-symbolic", color: "#30b0c7" },
         { id: "AI", title: I18n.tr("AI"), icon: "starred-symbolic", color: "#bf5af2" },
         { id: "GPU", title: I18n.tr("GPU"), icon: "video-display-symbolic", color: "#30d158" },
+        { id: "Languages", title: I18n.tr("Languages"), icon: "preferences-desktop-locale-symbolic", color: "#ff9f0a" },
         { sep: true },
         { id: "flathub", title: I18n.tr("Flathub"), icon: "system-search-symbolic", color: "#ff9f0a" },
         { id: "installed", title: I18n.tr("Installed"), icon: "emblem-ok-symbolic", color: "#8e8e93" },
@@ -106,7 +107,7 @@ ShellRoot {
                                     Layout.fillWidth: true
                                     text: modelData.title ?? ""
                                     color: root.section === modelData.id ? Theme.onAccent : Theme.text
-                                    font { family: Theme.font; pixelSize: 13 }
+                                    font { family: Theme.font; pixelSize: Theme.t(13) }
                                 }
                             }
                             MouseArea { id: m; anchors.fill: parent; enabled: !modelData.sep; hoverEnabled: true; onClicked: root.section = modelData.id }

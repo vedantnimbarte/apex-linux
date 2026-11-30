@@ -1,5 +1,5 @@
--- Desktops in opal.lua: full-screen windows get a desktop of their own, desktops shift to make room and are
--- removed without closing anything, ⌃1…⌃9 count by position. Runs opal.lua against a fake Hyprland that keeps
+-- Desktops in opal.lua: full-screen windows stay on their desktop, desktops are removed without closing
+-- anything, ⌃1…⌃9 count by position. Runs opal.lua against a fake Hyprland that keeps
 -- windows and desktops in memory and fires window.fullscreen / window.close like the real one.
 -- Run: lua5.4 tests/desktops.test.lua
 local ROOT = arg[0]:match("^(.*)/tests/") or "."
@@ -86,7 +86,7 @@ local function setup(layout, at)               -- layout: { addr = desktop }
 	W = {}
 	for a, id in pairs(layout) do W[a] = { class = a, ws = id, fullscreen = 0 } end
 	active = at or 1
-	opal.fs, opal.tiled = {}, {}
+	opal.tiled = {}
 end
 local function where(a) return W[a].ws end
 local function full(a, on) hl.dispatch(hl.dsp.window.fullscreen({ window = "address:" .. a, mode = "fullscreen", action = on and "set" or "unset" })) end
@@ -98,53 +98,23 @@ local function desktops()
 end
 local function eq(a, b, what) assert(a == b, what .. ": expected " .. tostring(b) .. ", got " .. tostring(a)) end
 
--- ------------------------------------------------------------------ full screen gets its own desktop
--- Desktop 1: editor, browser. Desktop 2: music. Full-screening the browser puts it right after desktop 1;
--- music moves along to 3.
+-- ------------------------------------------------------------------ full screen stays on its desktop
 setup({ editor = 1, browser = 1, music = 2 }, 1)
 full("browser", true)
-eq(where("browser"), 2, "full-screen window")
-eq(where("music"), 3, "desktop after it moved along")
-eq(active, 2, "you're on the full-screen desktop")
-eq(W.browser.fullscreen, 2, "still full screen")
-eq(opal.fs.browser, 1, "remembers where it came from")
-
--- Leaving full screen goes back to desktop 1; its own desktop disappears, leaving a gap the shell doesn't show.
+eq(where("browser"), 1, "full screen: same desktop")
+eq(where("music"), 2, "other desktops don't move")
+eq(active, 1, "you stay where you were")
+eq(W.browser.fullscreen, 2, "full screen")
 full("browser", false)
-eq(where("browser"), 1, "back on its desktop")
-eq(active, 1, "back where you were")
-eq(desktops(), "1,3", "its desktop is gone")
+eq(where("browser"), 1, "leaving full screen: still there")
+eq(desktops(), "1,2", "no desktop added or removed")
+
+-- ⌃1…⌃9 count by position: a gap left by a removed desktop doesn't show.
+setup({ a = 1, b = 3 }, 1)
 eq(opal.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
 eq(opal.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
 opal.go_desktop(2)
 eq(active, 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
-
--- A window alone on its desktop stays there: that already is its own desktop.
-setup({ game = 1, chat = 2 }, 1)
-full("game", true)
-eq(where("game"), 1, "alone: stays")
-eq(opal.fs.game, nil, "alone: nothing to go back to")
-
--- Room is made only up to the first gap.
-setup({ a = 1, b = 1, c = 2, d = 4 }, 1)
-full("a", true)
-eq(where("a") .. where("c") .. where("d"), "234", "only the desktops in the way move")
-
--- Closing a full-screen app returns to its desktop.
-setup({ editor = 1, video = 1 }, 1)
-full("video", true)
-eq(active, 2, "on the video's desktop")
-fire("window.close", win_obj("video"))
-W.video = nil
-eq(active, 1, "closing it goes back")
-eq(opal.fs.video, nil, "forgotten")
-
--- A desktop's tiling choice moves with it.
-setup({ a = 1, b = 1, c = 2 }, 1)
-opal.tiled[2] = true
-full("a", true)
-eq(opal.tiled[3], true, "tiling moved along")
-eq(opal.tiled[2], nil, "and left the full-screen desktop")
 
 -- ------------------------------------------------------------------ removing a desktop
 -- Its windows go to the desktop before it (after it, for the first), out of full screen; you follow if you were on it.
@@ -164,13 +134,6 @@ eq(active, 3, "you stay where you were")
 setup({ a = 1 }, 1)
 opal.remove_desktop(1)
 eq(where("a"), 1, "the last desktop can't be removed")
-
--- A full-screen window whose home desktop is removed goes back to where that desktop's windows went.
-setup({ a = 1, b = 2, v = 2 }, 2)
-full("v", true)                                 -- v: desktop 3, from 2
-opal.remove_desktop(2)                          -- b -> 1
-full("v", false)
-eq(where("v"), 1, "returns to where its desktop's windows went")
 
 -- New desktop: after the last one.
 setup({ a = 1, b = 4 }, 1)

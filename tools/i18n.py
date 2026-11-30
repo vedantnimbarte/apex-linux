@@ -15,7 +15,7 @@ import sys
 
 OPAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "includes.chroot", "usr", "share", "opal")
 I18N = os.path.join(OPAL, "i18n")
-TR = re.compile(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\)')
+TR = re.compile(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\s*[,)]')   # tr("text") or tr("text %1", value)
 # Properties that are shown to people. A value is wrapped when it reads like words: it has a capital letter
 # and isn't a colour, path or command (icon names and keys are lowercase).
 PROPS = r"text|title|subtitle|label|detail|hint|placeholder|placeholderText|caption"
@@ -73,6 +73,7 @@ def demo():
     m = PLAIN.sub(lambda m: '%sI18n.tr("%s")' % (m[1], m[2]) if wraps(m[2]) else m[0],
                   'text: "Hello"; label: "wifi"; title: cond ? "A" : "B"; detail: "Up " + n')
     assert m == 'text: I18n.tr("Hello"); label: "wifi"; title: cond ? "A" : "B"; detail: I18n.tr("Up ") + n', m
+    assert TR.findall('I18n.tr("Erase “%1”?", name) + I18n.tr("Done")') == ["Erase “%1”?", "Done"]
 
 
 if __name__ == "__main__":

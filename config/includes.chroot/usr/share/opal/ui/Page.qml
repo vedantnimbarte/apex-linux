@@ -22,7 +22,7 @@ ScrollView {
             Layout.bottomMargin: 4
             text: p.title
             color: Theme.text
-            font { family: Theme.font; pixelSize: 20; weight: Font.Bold }
+            font { family: Theme.font; pixelSize: Theme.t(20); weight: Font.Bold }
         }
     }
 }

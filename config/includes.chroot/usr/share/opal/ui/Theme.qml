@@ -17,7 +17,11 @@ Singleton {
     function a(color, alpha) { const q = Qt.lighter(color, 1.0); return Qt.rgba(q.r, q.g, q.b, alpha) }
 
     readonly property color text: c.foreground
-    readonly property color textDim: a(c.foreground, 0.55)
+    // Accessibility › Increase contrast and Text size apply to Opal's apps too.
+    readonly property bool contrast: prefs.increaseContrast
+    readonly property real textScale: prefs.textScale > 0 ? prefs.textScale : 1
+    function t(px) { return Math.round(px * textScale) }
+    readonly property color textDim: a(c.foreground, contrast ? 0.85 : 0.55)
     readonly property color accent: c.accent
     // Text/icons on an accent fill: white on deep accents, the theme's background on pastel ones.
     readonly property color onAccent: lum(c.accent) > 0.55 ? c.background : "white"
@@ -25,12 +29,12 @@ Singleton {
     readonly property color red: c.red
     readonly property color green: c.green
     readonly property color window: c.background
-    readonly property color sidebar: a(c.surface, 0.86)
+    readonly property color sidebar: a(c.surface, contrast ? 1 : 0.86)
     readonly property color group: dark ? a(c.foreground, 0.05) : Qt.lighter(c.surface, 1.03)
     readonly property color field: dark ? a(c.foreground, 0.08) : Qt.lighter(c.surface, 1.03)
     readonly property color track: a(c.foreground, dark ? 0.16 : 0.12)
     readonly property color hover: a(c.foreground, dark ? 0.08 : 0.06)
-    readonly property color stroke: a(c.foreground, 0.10)
+    readonly property color stroke: a(c.foreground, contrast ? 0.45 : 0.10)
 
     readonly property string font: look.style.font ?? "Inter"
     function r(n) { return Math.round(n * (look.style.radius ?? 12) / 12) }
@@ -106,6 +110,9 @@ Singleton {
             property bool reduceMotion: false
             property real textScale: 1
             property bool increaseContrast: false
+            property bool osk: false
+            property bool autoRotate: true
+            property var inputMethods: []
             property bool screenReader: false
             property real zoom: 1
             property bool zoomKeys: false

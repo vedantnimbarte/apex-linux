@@ -29,6 +29,14 @@ Page {
         }
     }
     Timer { id: reprobe; interval: 1200; onTriggered: probe.running = true }
+    // 2-in-1s and tablets (iio-sensor-proxy): offer automatic rotation of the built-in screen (opal-autorotate).
+    property bool accel: false
+    Process {
+        running: true
+        command: ["gdbus", "call", "--system", "--dest", "net.hadess.SensorProxy", "--object-path", "/net/hadess/SensorProxy",
+                  "--method", "org.freedesktop.DBus.Properties.Get", "net.hadess.SensorProxy", "HasAccelerometer"]
+        stdout: StdioCollector { onStreamFinished: page.accel = text.includes("true") }
+    }
     Timer {
         interval: 1000; repeat: true
         running: page.countdown > 0
@@ -102,7 +110,7 @@ Page {
                 Layout.fillWidth: true
                 text: I18n.tr("Keep these display settings? Reverting in ") + page.countdown + " s."
                 color: "white"
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Button { text: I18n.tr("Revert"); onClicked: page.revert() }
             Button { text: I18n.tr("Keep"); onClicked: page.keep() }
@@ -145,7 +153,7 @@ Page {
                         anchors.centerIn: parent
                         text: box.modelData.name
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.t(11) }
                     }
                     Rectangle {      // menu bar marks the main display (where the first desktop is)
                         visible: box.modelData.focused
@@ -235,6 +243,12 @@ Page {
             }
         }
         SRow {
+            visible: page.accel && /^(eDP|DSI|LVDS)/.test(page.cur?.name ?? "")
+            label: I18n.tr("Rotate automatically")
+            detail: I18n.tr("Turns the screen when you turn the computer.")
+            Toggle { checked: Theme.prefs.autoRotate; onToggled: on => Theme.set("autoRotate", on) }
+        }
+        SRow {
             label: I18n.tr("Rotation")
             Select {
                 options: [[0, "Standard"], [1, "90°"], [2, "180°"], [3, "270°"]]
@@ -271,14 +285,14 @@ Page {
             visible: (Theme.prefs.nightShift?.mode ?? "schedule") === "schedule"
             label: I18n.tr("From")
             Field { implicitWidth: 70; text: Theme.prefs.nightShift?.from ?? "21:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("nightShift", "from", t) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } }
             Field { implicitWidth: 70; text: Theme.prefs.nightShift?.to ?? "07:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("nightShift", "to", t) }
         }
         SRow {
             label: I18n.tr("Colour temperature")
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Warmer"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Warmer"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl { from: 2500; to: 6000; stepSize: 100; value: Theme.prefs.nightShift?.temp ?? 4000; onReleased: v => Theme.setIn("nightShift", "temp", Math.round(v)) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Cooler"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Cooler"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
         }
     }
     Caption { text: I18n.tr("Type a time and press Return. Night Light also has a switch in Quick Settings.") }

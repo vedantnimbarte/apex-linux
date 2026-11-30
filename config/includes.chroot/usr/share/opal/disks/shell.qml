@@ -183,7 +183,7 @@ ShellRoot {
                                 anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 5 }
                                 text: item.modelData.head ?? ""
                                 color: Theme.textDim
-                                font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                             }
                             Rectangle {
                                 visible: !item.modelData.head
@@ -209,7 +209,7 @@ ShellRoot {
                                         text: item.modelData.disk ? root.diskName(item.modelData.disk) : item.modelData.vol ? root.volName(item.modelData.vol) : ""
                                         color: item.on ? Theme.onAccent : Theme.text
                                         elide: Text.ElideRight
-                                        font { family: Theme.font; pixelSize: 13 }
+                                        font { family: Theme.font; pixelSize: Theme.t(13) }
                                     }
                                     UsageBar {
                                         visible: item.modelData.vol?.used !== null && item.modelData.vol?.used !== undefined
@@ -234,7 +234,7 @@ ShellRoot {
                         Layout.leftMargin: 8
                         text: I18n.tr("No disks")
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.t(12) }
                     }
                     Item { Layout.fillHeight: true }
                 }
@@ -252,7 +252,7 @@ ShellRoot {
                     Layout.topMargin: -6
                     elide: Text.ElideRight
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                     text: !root.cur ? "" : root.v
                         ? [root.size(root.v.size), root.fsNames[root.v.fstype] ?? (root.v.fstype || "Not formatted"),
                            root.v.mounts.length ? "mounted at " + root.v.mounts[0] : root.v.locked ? "locked" : "not mounted"].join(" · ")
@@ -291,7 +291,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                             text: root.busy !== "" ? root.busy
                                 : root.code === 0 ? "No problems found."
                                 : root.action === "check" ? "The check found problems, or couldn't run."
@@ -302,7 +302,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             color: Theme.textDim
-                            font { family: "JetBrains Mono"; pixelSize: 11 }
+                            font { family: "JetBrains Mono"; pixelSize: Theme.t(11) }
                             text: (root.out + "\n" + root.err).trim().split("\n").slice(-12).join("\n")
                         }
                     }
@@ -343,9 +343,9 @@ ShellRoot {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: I18n.tr("Erase “") + (root.wholeDisk ? (root.d ? root.diskName(root.d) : "") : (root.v ? root.volName(root.v) : "")) + "”?"
+                            text: I18n.tr("Erase “%1”?", root.wholeDisk ? (root.d ? root.diskName(root.d) : "") : (root.v ? root.volName(root.v) : ""))
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                         }
                         Text {
                             Layout.fillWidth: true
@@ -353,16 +353,16 @@ ShellRoot {
                             text: I18n.tr("Everything on ") + root.eraseTarget + " will be deleted and can't be recovered."
                                 + (root.wholeDisk ? " The disk gets a new GUID partition table with one volume." : "")
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.t(12) }
                         }
                         RowLayout {
                             spacing: 10
-                            Text { Layout.preferredWidth: 56; text: I18n.tr("Name"); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+                            Text { Layout.preferredWidth: 56; text: I18n.tr("Name"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12) } }
                             Field { id: eraseName; implicitWidth: 220 }
                         }
                         RowLayout {
                             spacing: 10
-                            Text { Layout.preferredWidth: 56; text: I18n.tr("Format"); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+                            Text { Layout.preferredWidth: 56; text: I18n.tr("Format"); color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12) } }
                             Select {
                                 implicitWidth: 220
                                 options: root.formats.map(f => [f, root.formatNames[f] ?? f])
@@ -376,7 +376,7 @@ ShellRoot {
                             text: I18n.tr("Up to ") + (root.nameMax[root.eraseFs] ?? 0) + " letters, digits, spaces and . _ -"
                                 + (root.eraseFs === "fat32" ? " (shown in capitals)." : ".")
                             color: root.nameOk(root.eraseFs, eraseName.text) ? Theme.textDim : Theme.red
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.t(11) }
                         }
                         RowLayout {
                             Item { Layout.fillWidth: true }
@@ -437,8 +437,8 @@ ShellRoot {
                                     required property var modelData
                                     spacing: 6
                                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; radius: 2; color: modelData[2] }
-                                    Text { text: modelData[0]; color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
-                                    Text { text: modelData[1]; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } }
+                                    Text { text: modelData[0]; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(12) } }
+                                    Text { text: modelData[1]; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } }
                                 }
                             }
                         }
@@ -470,7 +470,7 @@ ShellRoot {
                             Text {
                                 text: modelData[1]
                                 color: Theme.textDim
-                                font { family: Theme.font; pixelSize: 12 }
+                                font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
                         }
                     }
@@ -482,7 +482,7 @@ ShellRoot {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.d ? (root.smart[root.d.path] ?? "") : ""
                             color: (root.d && root.smart[root.d.path] === "Failing") ? Theme.red : Theme.textDim
-                            font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold }
                         }
                         Button { visible: root.smartTool; text: I18n.tr("Check"); enabled: !smartProc.running; onClicked: root.checkSmart() }
                     }

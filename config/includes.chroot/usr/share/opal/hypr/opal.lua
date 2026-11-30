@@ -73,6 +73,15 @@ hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 -- Flatpak apps (App Store) in launchers and the Dock.
 hl.env("XDG_DATA_DIRS", (os.getenv("HOME") or "") .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
+-- Input sources (Keyboard settings, opal-input): fcitx5 for X11, Qt and SDL apps; GTK and Wayland apps
+-- reach it through the text-input protocol without a variable.
+-- ponytail: Electron/Chromium apps need --enable-wayland-ime to take part; add it to their launchers if asked.
+local typing = type(prefs.inputMethods) == "table" and #prefs.inputMethods > 0
+if typing then
+	hl.env("XMODIFIERS", "@im=fcitx")
+	hl.env("QT_IM_MODULE", "fcitx")
+	hl.env("SDL_IM_MODULE", "fcitx")
+end
 if readable("/proc/driver/nvidia/version") then
 	hl.env("LIBVA_DRIVER_NAME", "nvidia")
 	hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
@@ -358,13 +367,9 @@ end
 
 ------------------------------------------------------------------- desktops
 -- Desktops are workspaces 1, 2, 3…; the shell numbers them by position (Desktop 1, 2, 3…), so a gap left by
--- a removed desktop never shows, and ⌃1…⌃9 go to the first…ninth. As on a Mac, a window that goes full screen
--- (⌃⌘F, the green button, or the app itself: a video, a game) gets a desktop of its own right after the one
--- it was on, and goes back there when it leaves full screen or closes.
--- ponytail: one row of desktops for all screens; per-screen rows like the Mac's if multi-monitor needs it.
-opal.fs = opal.fs or {}          -- full-screen window address -> the desktop it came from (kept across reloads)
-local moving = false             -- our own moves fire window.fullscreen too: ignore those
-
+-- a removed desktop never shows, and ⌃1…⌃9 go to the first…ninth. A window that goes full screen stays on
+-- its desktop, as on other Linux desktops.
+-- ponytail: one row of desktops for all screens; per-screen rows if multi-monitor needs it.
 local function desktop_ids()
 	local ids = {}
 	for _, ws in ipairs(hl.get_workspaces()) do
@@ -380,72 +385,6 @@ local function desktop_at(n)
 	return ids[n] or (ids[#ids] or 0) + n - #ids
 end
 
--- A desktop's tiling choice moves with it when desktops shift along.
-local function move_tiling(from, to)
-	local t = opal.tiled[from]
-	opal.tiled[from] = nil
-	if wsRules[from] then wsRules[from]:set_enabled(false) end
-	opal.tiled[to] = t
-	local on = t == nil and tileDefault or t
-	if wsRules[to] then
-		wsRules[to]:set_enabled(on ~= tileDefault)
-	elseif on ~= tileDefault then
-		ws_rule(to)
-		float_overrides()
-	end
-end
-
--- Free the number after `id`: the desktops right after it move one along, with their windows.
-local function make_room(id)
-	local taken = {}
-	for _, i in ipairs(desktop_ids()) do taken[i] = true end
-	local last = id
-	while taken[last + 1] do last = last + 1 end
-	for i = last, id + 1, -1 do
-		for _, w in ipairs(hl.get_workspace_windows(i)) do
-			hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(i + 1), follow = false }))
-		end
-		move_tiling(i, i + 1)
-		for a, from in pairs(opal.fs) do
-			if from == i then opal.fs[a] = i + 1 end
-		end
-	end
-end
-
-hl.on("window.fullscreen", function(w)
-	if moving or not w or not w.workspace or w.workspace.special or w.workspace.id < 1 then return end
-	local full, from = w.fullscreen >= 2, opal.fs[w.address]
-	if full and not from then
-		local ws = w.workspace
-		if ws.windows <= 1 then return end            -- alone already: this is its own desktop
-		moving = true
-		make_room(ws.id)
-		opal.fs[w.address] = ws.id
-		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(ws.id + 1) }))
-		local now = hl.get_window(sel(w))             -- moving can drop full screen: keep it
-		if now and now.fullscreen < 2 then
-			hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "set" }))
-		end
-		moving = false
-	elseif not full and from then
-		opal.fs[w.address] = nil
-		moving = true
-		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(from) }))
-		moving = false
-	end
-end)
-
--- Closing a full-screen app goes back to the desktop it came from (its own one then disappears).
-hl.on("window.close", function(w)
-	local from = w and opal.fs[w.address]
-	if not from then return end
-	opal.fs[w.address] = nil
-	local active = hl.get_active_workspace()
-	if active and w.workspace and active.id == w.workspace.id then
-		hl.dispatch(hl.dsp.focus({ workspace = tostring(from) }))
-	end
-end)
-
 -- Remove a desktop (Mission Control's ×, the menu bar's desktop menu). Its windows move to the desktop before
 -- it (after it, for the first one), out of full screen; nothing closes. The last desktop stays.
 function opal.remove_desktop(id)
@@ -458,15 +397,9 @@ function opal.remove_desktop(id)
 		if i == id then to = ids[k - 1] or ids[k + 1] end
 	end
 	if not to then return end
-	moving = true
 	for _, w in ipairs(hl.get_workspace_windows(id)) do
 		if w.fullscreen >= 2 then hl.dispatch(hl.dsp.window.fullscreen({ window = sel(w), mode = "fullscreen", action = "unset" })) end
-		opal.fs[w.address] = nil
 		hl.dispatch(hl.dsp.window.move({ window = sel(w), workspace = tostring(to), follow = false }))
-	end
-	moving = false
-	for a, from in pairs(opal.fs) do
-		if from == id then opal.fs[a] = to end
 	end
 	if active and active.id == id then hl.dispatch(hl.dsp.focus({ workspace = tostring(to) })) end
 end
@@ -761,6 +694,11 @@ hl.on("hyprland.start", function()
 	-- nice -5 (allowed by /etc/security/limits.d/90-opal.conf): the shell stays smooth under load.
 	hl.exec_cmd("nice -n -5 qs -p " .. SHARE .. "/shell")
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
+	if typing then hl.exec_cmd("opal-input apply") end
+	-- Accessibility › On-screen keyboard: ready, hidden until the keyboard button in the menu bar.
+	if prefs.osk then hl.exec_cmd("wvkbd-mobintl -L 280 --hidden") end
+	-- 2-in-1s and tablets: the built-in screen follows the accelerometer (exits at once without one).
+	hl.exec_cmd("opal-autorotate")
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("opal-agent import-keys")
 	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.

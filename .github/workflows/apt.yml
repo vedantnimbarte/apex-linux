@@ -2,7 +2,7 @@ name: Apt updates
 
 # Publishes opal-desktop (package.sh) to the "apt" release: a flat apt repository that installed systems
 # read through /etc/apt/sources.list.d/opal.sources, so every change merged to main reaches them in
-# Software Update. Unsigned for now (Trusted: yes; HTTPS from GitHub only).
+# Software Update. Signed with the APT_SIGNING_KEY secret (tools/apt-key.sh) once the public key is in the tree.
 on:
   push:
     branches: [main]
@@ -30,6 +30,26 @@ jobs:
           echo "DEB=${deb##*/}" >> "$GITHUB_ENV"
           ls -l
 
+      # Installed systems check the index against /usr/share/keyrings/opal-archive-keyring.asc once that file
+      # is in the package, so from then on an unsigned index would stop every update: fail instead.
+      - name: Sign the index
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          cd dist
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            if [ -f ../config/includes.chroot/usr/share/keyrings/opal-archive-keyring.asc ]; then
+              echo "::error::opal-archive-keyring.asc is in the tree but the APT_SIGNING_KEY secret isn't set"; exit 1
+            fi
+            echo "::warning::APT_SIGNING_KEY isn't set: publishing an unsigned index (see tools/apt-key.sh)"; exit 0
+          fi
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s
+' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          gpg --batch --yes --armor --detach-sign -o Release.gpg Release
+          gpg --batch --yes --clearsign -o InRelease Release
+          gpg --batch --verify Release.gpg Release
+
       # The new .deb goes up before the index that names it, and older ones go after, so apt never
       # reads an index whose package is missing.
       - name: Publish
@@ -42,6 +62,6 @@ jobs:
             gh release create apt --prerelease --title "Opal updates (apt)" \
               --notes "Opal's apt repository: installed systems get opal-desktop from here. Not an ISO release."
           gh release upload apt "$DEB" --clobber
-          gh release upload apt Packages Packages.gz Release --clobber
+          gh release upload apt Packages Packages.gz Release $(ls InRelease Release.gpg 2>/dev/null) --clobber
           gh release view apt --json assets -q '.assets[].name' | grep '\.deb$' | grep -vxF "$DEB" |
             while read -r old; do gh release delete-asset apt "$old" -y; done

@@ -27,7 +27,7 @@ Page {
             visible: f.schedule === true
             label: I18n.tr("From")
             Field { implicitWidth: 70; text: f.from ?? "22:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("focus", "from", t) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: Theme.textDim; font { family: Theme.font; pixelSize: 12 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "to"; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(12) } }
             Field { implicitWidth: 70; text: f.to ?? "07:00"; onAccepted: t => /^\d{1,2}:\d{2}$/.test(t) && Theme.setIn("focus", "to", t) }
         }
         SRow {

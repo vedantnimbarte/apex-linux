@@ -17,6 +17,7 @@ ShellRoot {
         { id: "bluetooth", title: I18n.tr("Bluetooth"), icon: "bluetooth-active-symbolic", color: "#0a84ff" },
         { id: "network", title: I18n.tr("Network"), icon: "network-wired-symbolic", color: "#0a84ff" },
         { id: "phone", title: I18n.tr("Phone"), icon: "phone-symbolic", color: "#30d158" },
+        { id: "internet", title: I18n.tr("Internet Accounts"), icon: "x-office-address-book-symbolic", color: "#0a84ff" },
         { sep: true },
         { id: "appearance", title: I18n.tr("Appearance"), icon: "applications-graphics-symbolic", color: "#5e5ce6" },
         { id: "accessibility", title: I18n.tr("Accessibility"), icon: "preferences-desktop-accessibility-symbolic", color: "#0a84ff" },
@@ -121,7 +122,7 @@ ShellRoot {
                                     text: modelData.title ?? ""
                                     color: root.page === modelData.id ? Theme.onAccent : Theme.text
                                     elide: Text.ElideRight
-                                    font { family: Theme.font; pixelSize: 13 }
+                                    font { family: Theme.font; pixelSize: Theme.t(13) }
                                 }
                             }
                             MouseArea {

@@ -15,8 +15,7 @@ Row {
         model: [
             { sym: "×", col: Theme.red, run: () => { dots.window.visible = false } },
             { sym: "–", col: Theme.c.yellow ?? "#ffd60a", run: () => Quickshell.execDetached(["hyprctl", "eval", "opal.minimize()"]) },
-            // green: full screen, on a desktop of its own (as on a Mac; opal.lua moves it). Double-click the
-            // title bar to maximize instead (TitleDrag).
+            // green: full screen, on the same desktop. Double-click the title bar to maximize instead (TitleDrag).
             { sym: "+", col: Theme.green, run: () => Quickshell.execDetached(["hyprctl", "dispatch",
                   'hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })']) },
         ]
@@ -32,7 +31,7 @@ Row {
                 visible: dots.hot
                 text: parent.modelData.sym
                 color: Theme.window
-                font { family: Theme.font; pixelSize: 11; weight: Font.Bold }
+                font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.Bold }
             }
             MouseArea { anchors.fill: parent; onClicked: parent.modelData.run() }
         }

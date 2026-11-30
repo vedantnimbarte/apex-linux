@@ -17,7 +17,7 @@ Rectangle {
         x: 8; y: 5
         text: g.title
         color: Theme.textDim
-        font { family: Theme.font; pixelSize: 10; weight: Font.DemiBold }
+        font { family: Theme.font; pixelSize: Theme.t(10); weight: Font.DemiBold }
     }
     Canvas {
         id: cv

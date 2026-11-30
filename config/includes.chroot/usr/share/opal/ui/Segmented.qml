@@ -27,7 +27,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: modelData[1]
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 12; weight: parent.on ? Font.DemiBold : Font.Normal }
+                    font { family: Theme.font; pixelSize: Theme.t(12); weight: parent.on ? Font.DemiBold : Font.Normal }
                 }
                 MouseArea { anchors.fill: parent; onClicked: s.picked(modelData[0]) }
             }

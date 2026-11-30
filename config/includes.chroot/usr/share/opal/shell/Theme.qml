@@ -12,13 +12,15 @@ Singleton {
     readonly property var s: look.style
     readonly property bool dark: look.dark
     readonly property string chosenTheme: prefs.theme || look.id   // "auto" or a theme id
-    readonly property bool glass: s.glass !== false
+    // Accessibility › Increase contrast: solid panels, stronger secondary text and outlines.
+    readonly property bool contrast: prefs.increaseContrast
+    readonly property bool glass: s.glass !== false && !contrast
 
     // Theme colour with transparency.
     function a(color, alpha) { const q = Qt.lighter(color, 1.0); return Qt.rgba(q.r, q.g, q.b, alpha) }
 
     readonly property color text: c.foreground
-    readonly property color textDim: a(c.foreground, 0.6)
+    readonly property color textDim: a(c.foreground, contrast ? 0.85 : 0.6)
     readonly property color accent: c.accent
     // Text/icons on an accent fill: white on deep accents, the theme's background on pastel ones.
     readonly property color onAccent: lum(c.accent) > 0.55 ? c.background : "white"
@@ -28,7 +30,7 @@ Singleton {
     readonly property color panel: a(c.surface, glass ? (dark ? 0.74 : 0.80) : 0.98)
     readonly property color tile: a(c.foreground, dark ? 0.08 : 0.05)
     readonly property color hover: a(c.foreground, dark ? 0.12 : 0.08)
-    readonly property color stroke: a(c.foreground, 0.12)
+    readonly property color stroke: a(c.foreground, contrast ? 0.45 : 0.12)
     readonly property color dock: a(c.surface, glass ? (dark ? 0.45 : 0.5) : 0.97)
     // Opal signature: a light hairline along the top of glass panels ("light catching the glass").
     readonly property color edge: a(dark ? "#ffffff" : "#ffffff", dark ? 0.16 : 0.75)
@@ -45,6 +47,7 @@ Singleton {
     readonly property var widgets: prefs.widgets ?? {}
     readonly property bool clock24: prefs.clock24 === true      // System Settings > Date & Time
     readonly property bool menuBarDate: prefs.menuBarDate !== false
+    readonly property bool osk: prefs.osk      // Accessibility › On-screen keyboard
 
     // Change a setting (any JSON value) through opal-settings, which keeps keys the shell doesn't know.
     function set(key, value) { Quickshell.execDetached(["opal-settings", "set", key, JSON.stringify(value)]) }
@@ -55,7 +58,10 @@ Singleton {
     }
 
     readonly property string font: s.font ?? "Inter"
-    readonly property int fontSize: 13
+    // Accessibility › Text size scales every text in the shell: Theme.t(11) instead of 11.
+    readonly property real textScale: prefs.textScale > 0 ? prefs.textScale : 1
+    function t(px) { return Math.round(px * textScale) }
+    readonly property int fontSize: t(13)
     readonly property int radius: s.radius ?? 12
     // Corner radius scaled to the theme: r(10) is 10 with Opal's 12 px windows, 0 with square themes.
     function r(n) { return Math.round(n * radius / 12) }
@@ -113,6 +119,9 @@ Singleton {
             property var widgets: ({})
             property bool clock24: false
             property bool menuBarDate: true
+            property real textScale: 1
+            property bool increaseContrast: false
+            property bool osk: false
         }
     }
 }

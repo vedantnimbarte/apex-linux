@@ -62,7 +62,7 @@ Page {
         }
         SRow {
             label: I18n.tr("Pointer size")
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Normal"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Normal"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl {
                 from: 24; to: 96; stepSize: 8
                 value: page.p.cursorSize
@@ -73,7 +73,23 @@ Page {
                     page.gset("org.gnome.desktop.interface", "cursor-size", n)
                 }
             }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Large"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Large"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
+        }
+    }
+
+    Header { text: I18n.tr("Touch") }
+    Group {
+        SRow {
+            label: I18n.tr("On-screen keyboard")
+            icon: "input-keyboard-symbolic"
+            detail: I18n.tr("A keyboard on the screen, for tablets and touchscreens. The keyboard button in the menu bar shows and hides it.")
+            Toggle {
+                checked: page.p.osk
+                onToggled: on => {
+                    Theme.set("osk", on)
+                    Theme.sh(on ? "pgrep -x wvkbd-mobintl || setsid wvkbd-mobintl -L 280 >/dev/null 2>&1 &" : "pkill -x wvkbd-mobintl")
+                }
+            }
         }
     }
 
@@ -82,9 +98,9 @@ Page {
         SRow {
             label: I18n.tr("Zoom")
             detail: page.p.zoom > 1 ? "Magnified " + page.p.zoom + "×, following the pointer." : "Off"
-            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Off"); color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Off"); color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
             SliderControl { from: 1; to: 4; stepSize: 0.25; value: page.p.zoom; onReleased: v => Theme.set("zoom", Math.round(v * 4) / 4) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "4×"; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "4×"; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
         }
         SRow {
             label: I18n.tr("Use keyboard shortcuts to zoom")

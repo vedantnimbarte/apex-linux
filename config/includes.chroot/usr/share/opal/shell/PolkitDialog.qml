@@ -62,7 +62,7 @@ PanelWindow {
                 color: Theme.text
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
@@ -71,7 +71,7 @@ PanelWindow {
                 color: dlg.wrong || dlg.flow?.supplementaryIsError ? Theme.red : Theme.textDim
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.t(11) }
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -85,7 +85,7 @@ PanelWindow {
                     verticalAlignment: TextInput.AlignVCenter
                     echoMode: dlg.flow?.responseVisible ? TextInput.Normal : TextInput.Password
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.t(13) }
                     onAccepted: dlg.flow.submit(text)
                     Keys.onEscapePressed: dlg.flow.cancelAuthenticationRequest()
                     Text {

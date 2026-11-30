@@ -37,8 +37,8 @@ Page {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; color: Theme.text; font { family: Theme.font; pixelSize: 14; weight: Font.DemiBold } }
-                        Text { Layout.fillWidth: true; text: modelData.detail; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; color: Theme.textDim; font { family: Theme.font; pixelSize: 11 } }
+                        Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; color: Theme.text; font { family: Theme.font; pixelSize: Theme.t(14); weight: Font.DemiBold } }
+                        Text { Layout.fillWidth: true; text: modelData.detail; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; color: Theme.textDim; font { family: Theme.font; pixelSize: Theme.t(11) } }
                     }
                     Button {
                         text: modelData.installed ? "Installed" : view.busy[modelData.id] ? "Installing…" : "Get"

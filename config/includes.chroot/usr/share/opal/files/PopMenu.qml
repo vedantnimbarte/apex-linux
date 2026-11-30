@@ -109,7 +109,7 @@ Popup {
             anchors.verticalCenter: parent.verticalCenter
             text: "✓"
             color: row.hovered && row.on ? Theme.onAccent : Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.t(12) }
         }
         Text {
             id: label
@@ -118,7 +118,7 @@ Popup {
             anchors.verticalCenter: parent.verticalCenter
             text: row.sep ? "" : row.modelData.text
             color: row.hovered && row.on ? Theme.onAccent : row.on ? Theme.text : Theme.textDim
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.t(13) }
         }
         Text {
             id: keyText

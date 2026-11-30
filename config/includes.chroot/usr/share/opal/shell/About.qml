@@ -48,13 +48,13 @@ Singleton {
                 Layout.topMargin: 8
                 text: I18n.tr("Opal")
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 26; weight: Font.Bold }
+                font { family: Theme.font; pixelSize: Theme.t(26); weight: Font.Bold }
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.info[0] ?? ""
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             GridLayout {
                 Layout.topMargin: 14
@@ -74,7 +74,7 @@ Singleton {
                         text: modelData ?? ""
                         wrapMode: Text.Wrap
                         color: isLabel ? Theme.text : Theme.textDim
-                        font { family: Theme.font; pixelSize: 12; weight: isLabel ? Font.DemiBold : Font.Normal }
+                        font { family: Theme.font; pixelSize: Theme.t(12); weight: isLabel ? Font.DemiBold : Font.Normal }
                     }
                 }
             }

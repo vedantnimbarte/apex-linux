@@ -124,7 +124,7 @@ ShellRoot {
                         elide: Text.ElideLeft
                         text: !root.done && root.preview !== null && root.fmt(root.preview) !== root.expr ? "= " + root.fmt(root.preview) : " "
                         color: Theme.textDim
-                        font { family: Theme.font; pixelSize: 18 }
+                        font { family: Theme.font; pixelSize: Theme.t(18) }
                     }
                     Text {
                         Layout.fillWidth: true
@@ -134,7 +134,7 @@ ShellRoot {
                         color: Theme.text
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 20
-                        font { family: Theme.font; pixelSize: 44; weight: Font.Light }
+                        font { family: Theme.font; pixelSize: Theme.t(44); weight: Font.Light }
                     }
                 }
 

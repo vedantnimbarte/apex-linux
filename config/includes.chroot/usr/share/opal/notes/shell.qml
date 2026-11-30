@@ -158,7 +158,7 @@ ShellRoot {
                             elide: Text.ElideRight
                             text: item.modelData.title || I18n.tr("New Note")
                             color: Theme.text
-                            font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
                         }
                         Text {
                             width: parent.width
@@ -166,7 +166,7 @@ ShellRoot {
                             // the date, then the line after the title
                             text: root.when(item.modelData.mtime) + "   " + (item.modelData.snippet.split("\n").filter(l => l.trim()).slice(1, 2)[0] ?? "")
                             color: Theme.textDim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.t(11) }
                         }
                     }
                     MouseArea { id: pick; anchors.fill: parent; hoverEnabled: true; onClicked: root.open(item.modelData.file) }
@@ -176,7 +176,7 @@ ShellRoot {
                     visible: !root.shown.length
                     text: root.found === null ? I18n.tr("No notes yet") : I18n.tr("No matches")
                     color: Theme.textDim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.t(12) }
                 }
             }
         }
@@ -191,7 +191,7 @@ ShellRoot {
                 elide: Text.ElideRight
                 text: root.current ? root.when((root.notes.find(n => n.file === root.current) ?? { mtime: Date.now() / 1000 }).mtime) : ""
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             ToolIcon { icon: "user-trash-symbolic"; tip: I18n.tr("Delete Note"); enabled: !!root.current; onClicked: root.remove() }
             ToolIcon { icon: "document-new-symbolic"; tip: I18n.tr("New Note (⌘N)"); onClicked: root.create() }
@@ -210,7 +210,7 @@ ShellRoot {
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.onAccent
                 background: null
-                font { family: Theme.font; pixelSize: 15 }
+                font { family: Theme.font; pixelSize: Theme.t(15) }
                 placeholderText: I18n.tr("Start typing. The first line is the title.")
                 placeholderTextColor: Theme.textDim
                 onTextChanged: if (!root.loading) { root.dirty = true; saveDelay.restart() }
@@ -224,7 +224,7 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: I18n.tr("Notes are kept in your Notes folder as plain text.")
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.t(13) }
             }
             Button { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.tr("New Note"); primary: true; onClicked: root.create() }
         }

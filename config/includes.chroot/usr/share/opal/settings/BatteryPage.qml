@@ -24,6 +24,17 @@ Page {
     }
     Command { id: helper; onDone: limitProbe.running = true }
 
+    // Hibernate (settings-root hibernate): "locked" while Secure Boot keeps the kernel from hibernating.
+    property string hib: ""          // on | pending (restart needed) | off | locked
+    Process {
+        id: hibProbe
+        running: true
+        command: ["sh", "-c", "if [ -f /swap/hibernate ]; then grep -q resume= /proc/cmdline && echo on || echo pending; " +
+                              "elif grep -qsF '[none]' /sys/kernel/security/lockdown || [ ! -e /sys/kernel/security/lockdown ]; then echo off; else echo locked; fi"]
+        stdout: StdioCollector { onStreamFinished: page.hib = text.trim() }
+    }
+    Command { id: hibHelper; onDone: hibProbe.running = true }
+
     function duration(s) {
         const m = Math.round(s / 60), h = Math.floor(m / 60)
         return h > 0 ? h + " h " + (m % 60) + " min" : m + " min"
@@ -66,6 +77,22 @@ Page {
         }
     }
     Caption { visible: helper.error !== ""; text: helper.error; color: Theme.red }
+
+    Header { text: I18n.tr("Hibernate") }
+    Group {
+        SRow {
+            label: I18n.tr("Hibernate")
+            detail: page.hib === "locked" ? I18n.tr("Not available while Secure Boot is on: the kernel locks hibernation to protect what's in memory.")
+                  : page.hib === "pending" ? I18n.tr("Restart once to finish setting it up.")
+                  : I18n.tr("Saves everything to the disk and turns the computer off, so it uses no battery. Hibernate appears in the Opal menu. Uses disk space the size of your memory.")
+            Toggle {
+                checked: page.hib === "on" || page.hib === "pending"
+                enabled: page.hib !== "locked" && !hibHelper.running
+                onToggled: on => hibHelper.root(["hibernate", on ? "on" : "off"])
+            }
+        }
+    }
+    Caption { visible: hibHelper.error !== ""; text: hibHelper.error; color: Theme.red }
 
     Header { text: I18n.tr("Energy Mode") }
     Group {

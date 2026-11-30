@@ -52,14 +52,14 @@ Page {
                 wrapMode: Text.Wrap
                 text: I18n.tr("You started Opal from snapshot ") + page.booted + "."
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.tr("Changes to the system are kept in memory and lost when you restart (your home folder is not affected). If this snapshot works, restore it to make it your system again.")
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
@@ -105,14 +105,14 @@ Page {
                 wrapMode: Text.Wrap
                 text: I18n.tr("Restore the system to snapshot #") + (page.confirm?.number ?? "") + "?"
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.tr("Apps and system settings go back to how they were (") + (page.confirm?.description ?? "") + "). Your files in the home folder stay as they are. The current system is kept as a backup. Restart to finish."
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }

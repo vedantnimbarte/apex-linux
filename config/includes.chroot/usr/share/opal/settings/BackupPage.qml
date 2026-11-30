@@ -143,7 +143,7 @@ Page {
                     width: 18; height: 18; radius: 5
                     color: page.picked[entry.path] ? Theme.accent : "transparent"
                     border.color: page.picked[entry.path] ? Theme.accent : Theme.stroke
-                    Text { anchors.centerIn: parent; text: "✓"; visible: page.picked[entry.path] ?? false; color: Theme.onAccent; font.pixelSize: 12 }
+                    Text { anchors.centerIn: parent; text: "✓"; visible: page.picked[entry.path] ?? false; color: Theme.onAccent; font.pixelSize: Theme.t(12) }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(entry.path, !page.picked[entry.path]) }
                 }
             }
@@ -178,14 +178,14 @@ Page {
                 wrapMode: Text.Wrap
                 text: I18n.tr("Restore your whole home folder from ") + (page.backup ? page.when(page.backup.time) : "") + "?"
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.tr("Every file in your home folder goes back to how it was then; files made since are removed. A snapshot of your home folder is taken first, so you can get today's files back. Log out and back in afterwards.")
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
@@ -244,16 +244,16 @@ Page {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: I18n.tr("Erase “") + (page.confirmErase?.label || page.confirmErase?.model || page.confirmErase?.path || "") + "” (" + page.size(page.confirmErase?.size ?? 0) + ")?"
+                text: I18n.tr("Erase “%1” (%2)?", page.confirmErase?.label || page.confirmErase?.model || page.confirmErase?.path || "", page.size(page.confirmErase?.size ?? 0))
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(13); weight: Font.DemiBold }
             }
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: I18n.tr("Everything on ") + (page.confirmErase?.path ?? "") + " will be deleted and can't be recovered. The disk will be used only for Opal backups."
                 color: Theme.textDim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.t(12) }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }

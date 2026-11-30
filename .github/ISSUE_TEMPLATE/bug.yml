@@ -1,0 +1,21 @@
+name: Something doesn't work
+description: A bug in Opal (the desktop, its apps, the installer or updates)
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Opal version
+      description: Opal menu › About This Computer, or `cat /usr/share/opal/version`
+  - type: textarea
+    id: report
+    attributes:
+      label: System report
+      description: Help menu › Report a Problem (or `opal-report`) writes one with your user and computer name left out. Drag the file here.

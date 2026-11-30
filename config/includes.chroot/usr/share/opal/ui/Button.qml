@@ -20,7 +20,7 @@ Rectangle {
         anchors.centerIn: parent
         text: b.text
         color: b.primary ? Theme.onAccent : b.destructive ? Theme.red : Theme.text
-        font { family: Theme.font; pixelSize: 12; weight: b.primary ? Font.DemiBold : Font.Normal }
+        font { family: Theme.font; pixelSize: Theme.t(12); weight: b.primary ? Font.DemiBold : Font.Normal }
     }
     MouseArea { id: mouse; anchors.fill: parent; enabled: b.enabled; onClicked: b.clicked() }
 }
