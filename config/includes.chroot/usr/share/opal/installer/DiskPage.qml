@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 
 // Step 4: where to install. Erase a disk, use free space next to Windows, or assign partitions.
 Flickable {
@@ -14,7 +15,18 @@ Flickable {
         if (Plan.mode === "manual" && !(Plan.root && Plan.efi)) return false
         if (Plan.secure && !Plan.encrypt) return false
         if (Plan.encrypt && (Plan.passphrase.length < Plan.minPassphrase || Plan.passphrase !== confirm.text)) return false
+        if (pinOffered && Plan.usePin && !pinOk) return false
         return true
+    }
+
+    // Unlock with the TPM and a PIN: only with a TPM 2.0 and Secure Boot on (as settings-root tpm on needs).
+    property bool tpmReady: false
+    readonly property bool pinOffered: tpmReady && Plan.encrypt
+    readonly property bool pinOk: Plan.tpmPin.length >= 6 && Plan.tpmPin.length <= 64 && Plan.tpmPin === pin2.text
+    Process {
+        running: true
+        command: ["sh", "-c", "[ -e /dev/tpmrm0 ] && [ \"$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')\" = 1 ] && echo yes; true"]
+        stdout: StdioCollector { onStreamFinished: page.tpmReady = text.trim() === "yes" }
     }
 
     // (QML lists lack flatMap, hence concat.)
@@ -227,6 +239,34 @@ Flickable {
         Text {
             visible: Plan.encrypt && confirm.text !== "" && confirm.text !== Plan.passphrase
             text: I18n.tr("The passwords don't match.")
+            color: Style.red
+            font { family: Style.font; pixelSize: 12 }
+        }
+
+        Choice {
+            Layout.fillWidth: true
+            visible: page.pinOffered
+            title: I18n.tr("Unlock with a PIN at start")
+            detail: I18n.tr("Type a short PIN at start instead of the long disk password. The TPM chip only releases the key to this computer, unchanged, and locks after too many wrong PINs. The disk password keeps working.")
+            selected: Plan.usePin
+            onClicked: Plan.usePin = !Plan.usePin
+        }
+        RowLayout {
+            visible: page.pinOffered && Plan.usePin
+            Layout.fillWidth: true
+            spacing: 8
+            Field { Layout.fillWidth: true; password: true; placeholder: I18n.tr("PIN"); onTextChanged: Plan.tpmPin = text }
+            Field { id: pin2; Layout.fillWidth: true; password: true; placeholder: I18n.tr("Verify PIN") }
+        }
+        Text {
+            visible: page.pinOffered && Plan.usePin && Plan.tpmPin !== "" && (Plan.tpmPin.length < 6 || Plan.tpmPin.length > 64)
+            text: I18n.tr("The PIN needs 6 to 64 characters.")
+            color: Style.dim
+            font { family: Style.font; pixelSize: 12 }
+        }
+        Text {
+            visible: page.pinOffered && Plan.usePin && pin2.text !== "" && pin2.text !== Plan.tpmPin
+            text: I18n.tr("The PINs don't match.")
             color: Style.red
             font { family: Style.font; pixelSize: 12 }
         }

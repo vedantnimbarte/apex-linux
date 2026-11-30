@@ -16,6 +16,7 @@ Singleton {
     property real progress: 0
     property string message: ""
     property string error: ""
+    property string warning: ""       // something optional didn't work (the TPM PIN); the install went on
     property bool done: false
 
     readonly property var engine: ["sudo", "-n", "/usr/lib/opal/install-engine"]
@@ -28,6 +29,7 @@ Singleton {
 
     function install(plan) {
         error = ""
+        warning = ""
         done = false
         progress = 0
         message = "Starting…"
@@ -67,6 +69,7 @@ Singleton {
                 if (r.progress !== undefined) root.progress = r.progress
                 if (r.message) root.message = r.message
                 if (r.error) root.error = r.error
+                if (r.warning) root.warning = r.warning
                 if (r.done) root.done = true
             }
         }

@@ -14,11 +14,13 @@ Plan:
     "root": "/dev/sda3", "home": "/dev/sda4" | null, "formatHome": false,   # manual
     "efi": "/dev/sda1",                           # manual (optional for alongside: reuse)
     "encrypt": false, "passphrase": "...",
+    "tpmPin": "...",                              # optional, with encrypt: also unlock with the TPM and a PIN
     "locale": "en_US.UTF-8", "keyboard": {"layout": "us", "variant": ""},
     "timezone": "UTC", "hostname": "opal",
     "user": {"name": "testu", "fullName": "Test User", "password": "..."} | null
   }
 With no "user", the installed system starts the Setup Assistant on first boot.
+A {"warning": "..."} line means something optional (the TPM PIN) didn't work; the install carries on.
 UEFI only. Never resizes or deletes existing partitions outside "erase".
 """
 import json
@@ -32,6 +34,7 @@ EFI_TYPE = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
 LINUX_TYPE = "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
 EFI_SIZE = 512 * MiB
 MIN_PASSPHRASE = 8               # same as the installer (Plan.qml)
+MIN_PIN, MAX_PIN = 6, 64         # same as the installer and settings-root tpm on
 BOOT_SIZE = 1024 * MiB          # separate /boot only when encrypting (GRUB can't open LUKS2/argon2)
 MIN_INSTALL = 20 * 1024 * MiB
 ALIGN = MiB
@@ -123,6 +126,18 @@ def edition():
         return ""
 
 
+def has_tpm():
+    return os.path.exists("/dev/tpmrm0")
+
+
+def secure_boot_on():
+    try:
+        with open("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", "rb") as f:
+            return f.read()[4:5] == b"\x01"       # 4 bytes of attributes, then the value
+    except OSError:
+        return False
+
+
 def validate_plan(plan):
     mode = plan.get("mode")
     if mode not in ("erase", "alongside", "manual"):
@@ -135,6 +150,20 @@ def validate_plan(plan):
         raise ValueError("manual install needs a root and an EFI partition")
     if plan.get("encrypt") and len(plan.get("passphrase") or "") < MIN_PASSPHRASE:
         raise ValueError("encryption password is too short")
+    pin = plan.get("tpmPin")
+    if pin is not None:
+        if not plan.get("encrypt"):
+            raise ValueError("unlocking with a PIN needs encryption")
+        if not isinstance(pin, str) or not MIN_PIN <= len(pin) <= MAX_PIN:
+            raise ValueError(f"the PIN needs {MIN_PIN} to {MAX_PIN} characters")
+        if re.search(r"[\x00-\x1f\x7f-\x9f]", pin):
+            raise ValueError("the PIN can't contain control characters")
+        if not has_tpm():
+            raise ValueError("unlocking with a PIN needs a TPM 2.0 chip, which this computer doesn't have "
+                             "or has turned off in its firmware settings: install without the PIN")
+        if not secure_boot_on():
+            raise ValueError("unlocking with a PIN needs Secure Boot: turn it on in the firmware settings, "
+                             "or install without the PIN")
     if edition() == "secure" and not plan.get("encrypt"):
         raise ValueError("the Secure edition is always encrypted")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", plan.get("hostname", "opal")):
@@ -160,6 +189,29 @@ def chroot(*cmd, input=None, check=True):
     if check and r.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd[:3])}… failed: {(r.stderr or r.stdout).strip()[-400:]}")
     return r.stdout
+
+
+def enroll_tpm(device, passphrase, pin, tpm="auto"):
+    """Add a TPM2 + PIN key slot to the LUKS volume, as settings-root tpm_on does. Returns None, or why not.
+    Sealed to PCR 7 (Secure Boot's state and keys). The live system boots through the same signed shim and
+    GRUB as the installed one, so PCR 7 now is what the installed system will see at start. (Not if the USB
+    drive was started through another boot manager, e.g. Ventoy: then the TPM refuses the PIN at start and
+    the disk password is asked, until the PIN is set again in Settings.)"""
+    env = dict(os.environ, PASSWORD=passphrase, NEWPIN=pin)     # secrets in the environment, never in argv
+    try:
+        r = subprocess.run(["systemd-cryptenroll", f"--tpm2-device={tpm}", "--tpm2-pcrs=7", "--tpm2-with-pin=yes",
+                            "--wipe-slot=tpm2", device], env=env, text=True, capture_output=True,
+                           stdin=subprocess.DEVNULL)
+    except OSError as e:
+        return f"systemd-cryptenroll couldn't run: {e.strerror}"
+    out = r.stdout + r.stderr
+    if r.returncode != 0:
+        return (out.strip().splitlines() or ["systemd-cryptenroll failed"])[-1]
+    if "unenforced" in out:   # the firmware didn't measure PCR 7: refuse rather than pretend
+        subprocess.run(["systemd-cryptenroll", "--wipe-slot=tpm2", device], env=env, capture_output=True,
+                       stdin=subprocess.DEVNULL)
+        return "this computer's firmware doesn't record Secure Boot in the TPM"
+    return None
 
 
 def uuid(dev):
@@ -376,6 +428,18 @@ def configure(plan, root_dev, root_fs, efi, boot_dev, home, encrypt, erase):
         with open(TARGET + "/etc/crypttab", "w") as f:
             f.write(f"opalroot UUID={uuid(root_dev)} none luks,discard\n")
         os.chmod(TARGET + "/etc/crypttab", 0o600)       # CIS: only root reads which disks are encrypted, and how
+        if plan.get("tpmPin"):
+            # A convenience, never a reason to fail the install: the disk password always works.
+            emit(77, "Setting up the PIN…")
+            problem = enroll_tpm(root_dev, plan["passphrase"], plan["tpmPin"])
+            if problem:
+                print(f"install-engine: TPM unlock not set up: {problem}", file=sys.stderr)
+                emit(warning=f"Unlocking with a PIN couldn't be set up ({problem}). Opal will ask for the disk "
+                     "password at start; you can try again in System Settings › Fingerprint & Password.")
+            else:   # read by initramfs-tools/hooks/opal-tpm when the boot image is built below (update-initramfs)
+                os.makedirs(TARGET + "/etc/opal", exist_ok=True)
+                with open(TARGET + "/etc/opal/tpm-unlock", "w") as f:
+                    f.write(f"NAME=opalroot\nUUID={uuid(root_dev)}\n")
 
     hostname = plan.get("hostname") or "opal"
     with open(TARGET + "/etc/hostname", "w") as f:

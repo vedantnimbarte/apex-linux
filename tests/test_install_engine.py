@@ -112,4 +112,34 @@ for bad in [
     except ValueError:
         pass
 
+
+# --- validate_plan: unlock with the TPM and a PIN ----------------------------
+def refused(plan, why):
+    try:
+        E.validate_plan(plan)
+    except ValueError as e:
+        assert why in str(e), (plan, str(e))
+        return
+    raise AssertionError(f"accepted bad plan {plan}")
+
+
+enc = {**ok, "encrypt": True, "passphrase": "long enough"}
+E.has_tpm, E.secure_boot_on = (lambda: True), (lambda: True)
+assert E.validate_plan({**enc, "tpmPin": "482916"})
+assert E.validate_plan({**enc, "tpmPin": "x" * 64})
+assert E.validate_plan({**enc, "tpmPin": "über-geheim"})     # letters and non-ASCII are fine
+assert E.validate_plan(dict(enc))                           # no PIN: nothing to check
+refused({**enc, "tpmPin": "12345"}, "6 to 64")
+refused({**enc, "tpmPin": "x" * 65}, "6 to 64")
+refused({**enc, "tpmPin": ""}, "6 to 64")
+refused({**enc, "tpmPin": 482916}, "6 to 64")
+refused({**enc, "tpmPin": "1234\n5678"}, "control characters")
+refused({**enc, "tpmPin": "1234\x7f5678"}, "control characters")
+refused({**ok, "tpmPin": "482916"}, "needs encryption")
+E.has_tpm = lambda: False
+refused({**enc, "tpmPin": "482916"}, "TPM 2.0")
+assert E.validate_plan(dict(enc))                           # without the PIN, no TPM is fine
+E.has_tpm, E.secure_boot_on = (lambda: True), (lambda: False)
+refused({**enc, "tpmPin": "482916"}, "Secure Boot")
+
 print("install-engine: all checks passed")
