@@ -1,0 +1,112 @@
+# System Settings' root half: pkexec (polkit action org.opal.settings), and opal-charge-limit.service at boot.
+# Shipped in complain mode (flags=(complain)) until tried on a booted Opal: docs/security.md, tools/apparmor-check.sh.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile opal-settings-root /usr/lib/opal/settings-root flags=(complain) {
+  include <abstractions/opal-helper>
+  include <abstractions/dbus-strict>
+
+  capability dac_override,
+  capability dac_read_search,
+  capability fowner,
+  capability chown,
+  capability sys_admin,          # mount, swapon, btrfs
+
+  /usr/lib/opal/settings-root r,
+  /usr/bin/opal-policy rix,       # get autoLogin
+  /etc/opal/{,**} r,
+  /etc/opal/ w,
+  /etc/opal/{charge-limit,no-auto-security,tpm-unlock} rw,
+
+  # systemctl enable/disable/daemon-reload (opal-charge-limit.service, after /etc/fstab changes)
+  /usr/bin/systemctl ix,
+  @{run}/systemd/private rw,
+  @{run}/systemd/system/ r,
+  /etc/systemd/{,**} r,
+  /usr/lib/systemd/{,**} r,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+
+  # charge-limit, charge-apply
+  @{sys}/devices/**/power_supply/BAT*/charge_control_{start,end}_threshold rw,
+
+  # locale: generate it if missing, then systemd-localed sets it
+  /usr/share/i18n/{,**} r,
+  /etc/locale.gen rw,
+  /usr/sbin/locale-gen rix,
+  /usr/bin/localedef ix,
+  /usr/lib/locale/{,**} rwk,
+  /usr/bin/localectl ix,
+  dbus send bus=system path=/org/freedesktop/locale1 peer=(name=org.freedesktop.locale1),
+
+  # user-add, user-admin, user-delete: the shadow tools run in their own profile (opal-helper-tools)
+  /usr/{,s}bin/{useradd,userdel,gpasswd,chpasswd} Px -> opal-accounts,
+
+  # autologin
+  /etc/greetd/config.toml rw,
+
+  # firewall (opal-helper-tools)
+  /usr/{,s}bin/ufw Px -> opal-ufw,
+
+  # usb-allow, usb-block (Secure edition): usbguard talks to usbguard-daemon over libqb IPC
+  /usr/bin/usbguard ix,
+  /etc/usbguard/{,**} r,
+  /dev/shm/ r,
+  /dev/shm/qb-* rw,
+  unix (connect, send, receive) type=stream,
+  unix (connect, send, receive) type=seqpacket,
+
+  # domain-join, domain-leave (Secure edition): realm asks realmd over D-Bus; pam-auth-update is debconf's
+  /usr/sbin/realm ix,
+  dbus send bus=system peer=(name=org.freedesktop.realmd),
+  dbus receive bus=system,       # realmd's progress signals
+  /usr/sbin/pam-auth-update PUx,
+
+  # hibernate: @swap subvolume, swap file, fstab, resume= for GRUB and the initramfs
+  /usr/{,s}bin/{btrfs,mount,umount,swapon,swapoff} ix,
+  @{run}/mount/{,**} rwk,
+  mount fstype=btrfs -> /tmp/tmp.*/,
+  mount fstype=btrfs -> /swap/,
+  umount /tmp/tmp.*/,
+  umount /swap/,
+  /tmp/tmp.*/ rw,
+  /tmp/tmp.*/@swap/ w,
+  /swap/ rw,
+  /swap/hibernate rw,
+  /etc/fstab rw,
+  /etc/sed?????? rw,             # sed -i
+  /etc/default/grub.d/ rw,
+  /etc/default/grub.d/opal-hibernate.cfg rw,
+  /etc/initramfs-tools/conf.d/ rw,
+  /etc/initramfs-tools/conf.d/resume rw,
+
+  # update-initramfs and update-grub run every hook installed: unconfined
+  /usr/sbin/update-initramfs PUx,
+  /usr/sbin/update-grub PUx,
+
+  # tpm on/off
+  /etc/crypttab r,
+  /usr/bin/systemd-cryptenroll Cx -> cryptenroll,
+
+  include if exists <local/usr.lib.opal.settings-root>
+
+  profile cryptenroll flags=(complain) {
+    include <abstractions/base>
+
+    capability sys_admin,
+    capability ipc_lock,
+    capability dac_override,
+    capability dac_read_search,
+
+    /usr/bin/systemd-cryptenroll mr,
+    /dev/tpmrm0 rw,
+    /dev/mapper/control rw,
+    /dev/{sd*,nvme*,vd*,mmcblk*,xvd*,hd*,dm-*} rwk,
+    /dev/disk/{,**} r,
+    @{run}/cryptsetup/{,**} rwk,
+    @{sys}/** r,
+    @{PROC}/@{pid}/{mountinfo,stat} r,
+    /etc/tpm2-tss/{,**} r,
+  }
+}

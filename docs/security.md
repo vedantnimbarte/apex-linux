@@ -13,7 +13,7 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 | Disk encryption | On by default in the installer (LUKS2, argon2id), at least 8 characters. Turning it off is a choice you make |
 | PIN unlock with the TPM | Optional (System Settings › Fingerprint & Password): a short PIN at start instead of the disk password, below |
 | Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed. System Settings › Firewall |
-| Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`) |
+| Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`), and profiles for Opal's own root helpers, in complain mode until they've been tested ([below](#apparmor-profiles-for-opals-root-helpers)) |
 | Kernel and network hardening | `/etc/sysctl.d/60-opal-hardening.conf`: kernel pointers and logs hidden, ptrace limited to a process's own children, no kexec, no unprivileged BPF, redirects and source routing ignored, spoofed sources dropped. Override one in `/etc/sysctl.d/99-local.conf` |
 | Updates | Debian security fixes install by themselves every day, with a snapshot first. Opal's own updates come from a signed apt repository (`tools/apt-key.sh`) |
 | Recovery | Btrfs snapshots before every update, bootable from GRUB; optional atomic updates and a read-only system |
@@ -55,6 +55,69 @@ Secure Boot turned on.
 - **Tested** against a software TPM (`tests/tpm-unlock-swtpm.sh`): right PIN, wrong PINs, lockout, empty
   PIN, a changed PCR 7, a new PIN replacing the old one, turning it off, and the disk password still
   working. It hasn't been tried on real hardware yet.
+
+## AppArmor profiles for Opal's root helpers
+
+Each helper that pkexec runs as root has a profile in `/etc/apparmor.d/`, which apparmor.service loads at
+boot. A profile lists the programs a helper may run and the files it may change. A bug in a helper then
+can't be turned into "anything root can do".
+
+**They ship in complain mode** (`flags=(complain)`): AppArmor logs what a profile would block, and blocks
+nothing. They haven't been tried on a booted Opal yet, and a profile that blocks a real feature is worse than
+none. They move to enforce mode after a run in a VM (below).
+
+| Helper (profile) | Runs, confined | Runs unconfined | Changes |
+|---|---|---|---|
+| `settings-root` (`opal-settings-root`) | localectl, locale-gen, systemctl, btrfs, mount, swapon, usbguard, realm; useradd, userdel, gpasswd, chpasswd (`opal-accounts`); ufw (`opal-ufw`); systemd-cryptenroll (its own child profile: the TPM, the disk, nothing else) | update-initramfs, update-grub, pam-auth-update | `/etc/opal`, battery thresholds, `/etc/locale.gen` and locales, greetd's config, `/etc/fstab`, `/swap`, the resume settings for GRUB and the initramfs |
+| `opal-get-root` (`opal-get-root`) | curl, tar, zstd, lspci, systemctl; useradd, usermod (`opal-accounts`); ufw (`opal-ufw`) | apt-get, dpkg, debconf-set-selections, flatpak, opal-atomic, nvidia-ctk | `/usr/local` (Ollama), NVIDIA's key and apt source |
+| `snapshots` (`opal-snapshots`) | snapper, btrfs, mount; sudo and notify-send (child profile, for the "restart" notice) | | the top-level subvolume at `/run/opal-top` (rollback) |
+| `backup-root` (`opal-backup-root`) | btrbk, btrfs, mount, wipefs, mkfs.btrfs, udevadm, systemctl, snapper, rsync | | `/etc/opal/backup.json`, `/var/lib/opal/backup-status.json`, `/run/opal-backup`, block devices, `/home` (restore) |
+| `disks-root` (`opal-disks-root`) | wipefs, sfdisk, partx, mkfs.*, the label tools, read-only fsck, smartctl, jq, cryptsetup, mount, udevadm | | block devices, its own temporary mount |
+
+Every profile also gets the shell, the coreutils, Python and what they read (`abstractions/opal-helper`).
+`opal-accounts` and `opal-ufw` (`/etc/apparmor.d/opal-helper-tools`) have no path: useradd or ufw run any
+other way aren't affected. Local additions go in `/etc/apparmor.d/local/<file name>`.
+
+**What they don't stop:**
+
+- Package managers and the boot-file tools run unconfined. Their maintainer scripts and hooks can run
+  anything, and confining them would break installs. A helper that was taken over could still have apt
+  install a package.
+- Block devices: `disks-root` and `backup-root` may write to any disk. The "never the disk Opal runs from"
+  check stays in their code.
+- D-Bus and Unix socket rules (which services a helper may call) are written, but Debian 13's kernel doesn't
+  enforce them; `apparmor_parser` says so. They apply on kernels that do.
+
+**Getting to enforce mode.** `bash tools/apparmor-check.sh parse` checks that every profile parses (CI runs
+it). Then, in a VM installed from the ISO:
+
+1. `sudo apt install apparmor-utils`. `sudo aa-status | grep opal-` lists 9 profiles in complain mode (7, and
+   2 child profiles). Copy `tools/apparmor-check.sh` over.
+2. Use every feature:
+   - **System Settings:**
+     - charge limit, then a restart (opal-charge-limit.service)
+     - a language and region that isn't generated yet
+     - users: add one, make one an administrator, delete one (keep, then erase); automatic login on and off
+     - firewall: on and off, block all, allow a port, a range and an app, delete a rule
+     - hibernation on and off (Secure Boot off); automatic security updates
+     - TPM unlock on and off (swtpm, Secure Boot on)
+     - Secure edition: allow and block a USB device; join and leave a domain
+   - **opal-get:** chromium, vscode (Flathub), docker, ollama, phone, localsend, steam, an `im-*` engine, and
+     one item on a read-only atomic system.
+   - **Snapshots:** list, create, roll back.
+   - **Backup:**
+     - erase a USB disk, then wait for the hourly run (opal-backup.service)
+     - `auto` off and on, `forget`, `restore-home`
+   - **Disk Utility:**
+     - erase a USB disk as ext4, btrfs, exFAT, FAT32 and NTFS, and erase one partition
+     - rename and check each kind; S.M.A.R.T.
+3. `sudo bash apparmor-check.sh log` counts what would have been blocked (from the kernel log, or auditd's on
+   the Secure edition). `sudo aa-logprof` turns those entries into rules. Put the rules in the repo's
+   profiles, not only the VM's.
+4. `sudo bash apparmor-check.sh enforce`, then step 2 again. Nothing may fail, and
+   `sudo journalctl -k | grep 'apparmor="DENIED"'` must stay empty (`/var/log/audit/audit.log` with auditd).
+5. In the repo: `bash tools/apparmor-check.sh enforce config/includes.chroot/etc/apparmor.d`, then `parse`, then
+   commit. `complain` instead of `enforce` undoes it, in the VM or the repo.
 
 ## The Secure edition (`sudo ./build.sh --secure`)
 
@@ -120,7 +183,10 @@ without the administrator password.
 - **Separate administrator account by default.** The account made in Setup Assistant is an administrator.
   Organisations should create standard accounts for daily use (System Settings › Users) and keep the
   administrator for changes.
-- **AppArmor profiles for Opal's own root helpers.** They validate their input, but aren't confined yet.
+- **Enforcing AppArmor profiles for Opal's root helpers.** The five pkexec helpers have profiles, but they log
+  instead of block until they've been tried on a booted Opal ([above](#apparmor-profiles-for-opals-root-helpers)).
+  The other root programs aren't confined: `compliance-scan` (pkexec or sudo), `setup-helper` (first-boot
+  Setup Assistant), `install-engine` (the live session), and the systemd jobs `auto-update` and `power-profile`.
 - **Certification.** Opal isn't certified (Common Criteria, FIPS 140-3, DISA STIG); see
   [compliance.md](compliance.md) for what that would take. An independent security audit and a penetration
   test haven't been done.
