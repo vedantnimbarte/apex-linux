@@ -25,24 +25,31 @@ rename_apps() {
 	rename_app io.bassi.Amberol Music
 	rename_app org.gnome.seahorse.Application Passwords
 }
-if [ "$1" = triggered ]; then rename_apps; exit 0; fi
-[ "$1" = configure ] || exit 0
-version=$(cat /usr/share/opal/version)
-
-# Branding: Opal's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades).
-dpkg-divert --quiet --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
-cat > /usr/lib/os-release <<EOF
+# Branding: Opal's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades). The
+# codename is Debian's, from that copy (or debian_version on testing: "forky/sid"), so it follows a release
+# upgrade: a trigger on Debian's copy runs this again when base-files changes it.
+os_release() {
+	dpkg-divert --quiet --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+	codename=$(sed -n 's/^VERSION_CODENAME=//p' /usr/lib/os-release.debian 2>/dev/null | tr -d '"')
+	[ -n "$codename" ] || codename=$(sed -n 's#^\([a-z]*\)/sid$#\1#p' /etc/debian_version 2>/dev/null || true)
+	version=$(cat /usr/share/opal/version)
+	cat > /usr/lib/os-release <<EOF
 PRETTY_NAME="Opal $version"
 NAME="Opal"
 VERSION_ID="$version"
-VERSION="$version (trixie)"
-VERSION_CODENAME=trixie
+VERSION="$version${codename:+ ($codename)}"
+VERSION_CODENAME=$codename
 ID=opal
 ID_LIKE=debian
 HOME_URL="https://github.com/vedantnimbarte/opal-linux"
 BUG_REPORT_URL="https://github.com/vedantnimbarte/opal-linux/issues"
 EOF
-ln -sf ../usr/lib/os-release /etc/os-release
+	ln -sf ../usr/lib/os-release /etc/os-release
+}
+if [ "$1" = triggered ]; then rename_apps; os_release; exit 0; fi
+[ "$1" = configure ] || exit 0
+
+os_release
 
 # Files is the file manager: Nautilus stays installed only because Preview (gnome-sushi) depends on it, so its
 # launcher moves aside, and Files answers "Show in Folder" (org.freedesktop.FileManager1) instead.
