@@ -701,6 +701,9 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("opal-autorotate")
 	-- Secure edition: a notice when USBGuard blocks a device you plug in (exits at once without USBGuard).
 	hl.exec_cmd("opal-usb-watch")
+	-- TPM unlock (Settings › Fingerprint & Password): say why the disk password was asked, when the TPM refused
+	-- because Secure Boot or the firmware changed (/run/opal/tpm-unlock, from the initramfs).
+	hl.exec_cmd([[sh -c 'grep -qs ^changed /run/opal/tpm-unlock && a=$(notify-send -a "Disk Encryption" -i security-high -A open="Set PIN Again" "Set your PIN again" "Opal asked for the disk password because Secure Boot or the firmware changed. Set your PIN again to go on using it.") && [ "$a" = open ] && opal-settings password']])
 	-- API keys typed in Setup Assistant move into the login keyring (now that it's open).
 	hl.exec_cmd("opal-agent import-keys")
 	-- Programs that install a login item (/etc/xdg/autostart): KDE Connect, printer status, user dirs.

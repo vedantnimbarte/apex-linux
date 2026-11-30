@@ -17,6 +17,7 @@
 #   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
 #   settings-root domain-join DOMAIN USER    join Active Directory / FreeIPA (realmd); USER's password on stdin
 #   settings-root domain-leave
+#   settings-root tpm on|off                 unlock the system disk with the TPM and a PIN; on: disk password, then PIN, on stdin
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -201,6 +202,60 @@ hibernate_off() {
 	update-grub >/dev/null 2>&1
 }
 
+# ---------------------------------------------------------------- TPM unlock
+# The system disk opens with the TPM and a PIN (initramfs: hooks/opal-tpm, scripts/init-premount/opal-tpm).
+# The key is sealed to PCR 7 (Secure Boot's state and keys): kernel updates don't disturb it; turning Secure
+# Boot off, or a firmware update that changes its keys, does, and then the disk password is asked instead.
+# The disk password always stays as the recovery key: this only adds a key slot, or removes the TPM one.
+TPM_CONF=/etc/opal/tpm-unlock
+root_luks() { # -> "NAME UUID" of the LUKS volume under /
+	local src name uuid
+	src=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	[[ $src == /dev/mapper/* ]] || die "The system disk isn't encrypted, so there's nothing to unlock."
+	name=${src#/dev/mapper/}
+	uuid=$(awk -v n="$name" '$1 == n { print $2 }' /etc/crypttab | sed -n 's/^UUID=//p')
+	[[ $uuid =~ ^[0-9a-f-]{36}$ ]] || die "Couldn't find the encrypted system disk in /etc/crypttab."
+	echo "$name $uuid"
+}
+secure_boot_on() {
+	[ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')" = 1 ]
+}
+tpm_on() {
+	local name uuid pw pin out
+	read -r name uuid < <(root_luks)
+	[ -n "$uuid" ] || exit 1                       # root_luks said why
+	[ -e /dev/tpmrm0 ] || die "This computer has no TPM 2.0 chip, or it's turned off in the firmware settings."
+	command -v systemd-cryptenroll >/dev/null || die "systemd-cryptenroll isn't installed (apt install systemd-cryptsetup)."
+	# Without Secure Boot, PCR 7 doesn't change when someone swaps the boot files: the TPM would protect nothing.
+	secure_boot_on || die "Turn on Secure Boot in the firmware settings first: TPM unlock relies on it."
+	IFS= read -r pw || true
+	IFS= read -r pin || true
+	[ -n "$pw" ] || die "Enter the disk password."
+	{ [ ${#pin} -ge 6 ] && [ ${#pin} -le 64 ]; } || die "The PIN needs 6 to 64 characters."
+	[[ $pin =~ [[:cntrl:]] ]] && die "The PIN can't contain control characters."
+	# In the environment, which only root can read; --wipe-slot=tpm2 replaces an earlier TPM key (a new PIN).
+	if ! out=$(PASSWORD=$pw NEWPIN=$pin systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes \
+		--wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" 2>&1); then
+		[[ $out == *"did not work"* ]] && die "The disk password is wrong."
+		die "Couldn't set up TPM unlock: $(tail -1 <<<"$out")"
+	fi
+	if [[ $out == *unenforced* ]]; then          # the firmware didn't measure PCR 7: refuse rather than pretend
+		systemd-cryptenroll --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" >/dev/null 2>&1
+		die "This computer's firmware doesn't record Secure Boot in the TPM, so TPM unlock can't protect the disk."
+	fi
+	mkdir -p /etc/opal
+	printf 'NAME=%s\nUUID=%s\n' "$name" "$uuid" > "$TPM_CONF"
+	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
+}
+tpm_off() {
+	local name uuid
+	read -r name uuid < <(root_luks)
+	[ -n "$uuid" ] || exit 1
+	systemd-cryptenroll --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" >/dev/null || die "Couldn't remove the TPM key."
+	rm -f "$TPM_CONF"
+	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
+}
+
 # ---------------------------------------------------------------- firewall
 need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
 port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
@@ -279,5 +334,7 @@ auto-security)
 	off) mkdir -p /etc/opal && touch /etc/opal/no-auto-security ;;
 	*) die "auto-security on|off" ;;
 	esac ;;
-*) sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+tpm)
+	case "${2:-}" in on) tpm_on ;; off) tpm_off ;; *) die "tpm on|off" ;; esac ;;
+*) sed -n '2,21s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

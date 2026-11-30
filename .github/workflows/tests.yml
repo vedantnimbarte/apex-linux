@@ -46,6 +46,7 @@ jobs:
           bash -n build.sh || fail=1
           bash -n package.sh || fail=1
           sh -n packaging/postinst || fail=1
+          for f in config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/*; do sh -n "$f" || fail=1; done
           for f in tests/*.sh; do [ -f "$f" ] && { bash -n "$f" || fail=1; }; done
           exit $fail
 
