@@ -72,6 +72,12 @@ cryptsetup-initramfs
 systemd-cryptsetup
 libtss2-esys-3.0.2-0t64
 libtss2-rc0t64
+# Verified boot, off unless turned on (docs/verified-boot.md): builds, signs and enrolls the boot image.
+systemd-ukify
+systemd-boot-efi
+sbsigntool
+mokutil
+efibootmgr
 snapper
 inotify-tools
 grub-efi
