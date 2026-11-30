@@ -302,7 +302,10 @@ keys_set() { # STICKY SLOW
 	if [ "$1" = off ] && [ "$2" = 0 ]; then
 		rm -f "$KEYD_CONF"
 		if compgen -G '/etc/keyd/*.conf' >/dev/null; then systemctl try-restart keyd.service
-		else systemctl disable --now keyd.service 2>/dev/null || true; fi
+		else   # keyd exits non-zero when stopped: don't leave it listed as failed
+			systemctl disable --now keyd.service 2>/dev/null || true
+			systemctl reset-failed keyd.service 2>/dev/null || true
+		fi
 		return 0
 	fi
 	command -v keyd.rvaiya >/dev/null || die "Sticky Keys and Slow Keys need keyd (sudo apt install keyd)."

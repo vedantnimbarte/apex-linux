@@ -31,6 +31,11 @@ profile opal-settings-root /usr/lib/opal/settings-root flags=(complain) {
   # charge-limit, charge-apply
   @{sys}/devices/**/power_supply/BAT*/charge_control_{start,end}_threshold rw,
 
+  # sticky-keys, slow-keys: keyd's config, written through a temporary file (found in complain mode in a VM)
+  /etc/keyd/ rw,
+  /etc/keyd/{opal-a11y.conf,.opal-a11y.*} rw,
+  /usr/bin/chmod ix,
+
   # locale: generate it if missing, then systemd-localed sets it
   /usr/share/i18n/{,**} r,
   /etc/locale.gen rw,
