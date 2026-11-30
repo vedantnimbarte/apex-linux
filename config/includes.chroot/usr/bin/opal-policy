@@ -76,6 +76,7 @@ def apply_usb(mode):
     os.makedirs("/etc/usbguard/IPCAccessControl.d", exist_ok=True)
     with open("/etc/usbguard/IPCAccessControl.d/:sudo", "w") as f:
         f.write("Devices=list,listen\nExceptions=listen\n")
+    os.chmod("/etc/usbguard/IPCAccessControl.d/:sudo", 0o600)   # usbguard refuses to start if it's readable
     conf = "/etc/usbguard/usbguard-daemon.conf"
     with open(conf) as f:
         text = f.read()
