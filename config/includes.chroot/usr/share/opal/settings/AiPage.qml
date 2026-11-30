@@ -25,6 +25,13 @@ Page {
     }
     Timer { interval: 5000; running: true; repeat: true; onTriggered: indexProbe.running = true }
 
+    Caption {
+        visible: !Theme.allows("cloudAI") || !Theme.allows("agents")
+        text: !Theme.allows("cloudAI") && !Theme.allows("agents") ? I18n.tr("Your administrator allows only AI that runs on this computer, and no coding agents.")
+            : !Theme.allows("cloudAI") ? I18n.tr("Your administrator allows only AI that runs on this computer: Claude isn't available.")
+            : I18n.tr("Your administrator has turned coding agents off.")
+    }
+
     Header { text: I18n.tr("Ask") }
     Group {
         SRow {

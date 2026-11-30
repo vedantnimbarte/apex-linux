@@ -1,5 +1,6 @@
 #!/bin/bash
-# One-time setup on the installed system: Btrfs snapshots and the NVIDIA driver.
+# One-time setup on the installed system: Btrfs snapshots, the firewall, the NVIDIA driver, and the
+# Secure edition's protections.
 # Re-runs on every boot until it fully succeeds (e.g. NVIDIA needs the network).
 set -uo pipefail
 mkdir -p /var/lib/opal
@@ -32,6 +33,15 @@ if [ "$(findmnt -no FSTYPE /home)" = btrfs ] && [ ! -e /etc/snapper/configs/home
 		NUMBER_CLEANUP=yes NUMBER_LIMIT=40 NUMBER_LIMIT_IMPORTANT=0
 fi
 
+# Firewall on from the first start: nothing gets in unless it was asked for (replies, mDNS for printers are
+# allowed by ufw's own rules). Apps that need a port open it when installed (opal-get-root: phone, localsend);
+# System Settings › Firewall changes it. Only new installs: an existing system keeps its choice.
+if [ ! -e /var/lib/opal/firewall-default ] && command -v ufw >/dev/null; then
+	log "turning on the firewall"
+	ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null && ufw --force enable >/dev/null &&
+		touch /var/lib/opal/firewall-default || ok=0
+fi
+
 # NVIDIA: let nvidia-detect pick the driver series that supports this card.
 if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; then
 	if ! dpkg -s nvidia-driver >/dev/null 2>&1 && ! dpkg -s nvidia-tesla-535-driver >/dev/null 2>&1; then
@@ -54,10 +64,20 @@ if lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; the
 	fi
 fi
 
-# Atomic edition (build.sh --atomic): atomic updates and a read-only system from the start.
-if [ "$(cat /etc/opal/edition 2>/dev/null)" = atomic ] && [ ! -f /etc/opal/updates ]; then
-	log "atomic edition: turning on atomic updates and the read-only system"
+# Atomic and Secure editions (build.sh --atomic / --secure): atomic updates and a read-only system from the start.
+edition=$(cat /etc/opal/edition 2>/dev/null)
+if { [ "$edition" = atomic ] || [ "$edition" = secure ]; } && [ ! -f /etc/opal/updates ]; then
+	log "$edition edition: turning on atomic updates and the read-only system"
 	/usr/bin/opal-atomic enable --readonly || ok=0
+fi
+
+# Secure edition: the strict policy (no cloud AI, agents, Flathub or internet installs; unknown USB devices
+# blocked), then its system-wide parts: USBGuard with the devices plugged in now, and the audit log.
+if [ "$edition" = secure ] && [ ! -e /var/lib/opal/secure-setup ]; then
+	log "secure edition: policy, USBGuard, audit log"
+	/usr/bin/opal-policy write-secure && /usr/bin/opal-policy apply &&
+		systemctl enable --now auditd.service && augenrules --load >/dev/null &&
+		touch /var/lib/opal/secure-setup || ok=0
 fi
 
 [ "$ok" = 1 ] && touch /var/lib/opal/firstboot-done

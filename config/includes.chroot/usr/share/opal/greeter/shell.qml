@@ -12,15 +12,23 @@ ShellRoot {
     id: root
 
     property var users: []          // [{ name, full }]
+    // Joined to a directory (Settings › Users › Network Accounts: sssd): network accounts aren't in
+    // /etc/passwd, so "Other User" lets you type the account name.
+    property bool network: false
+    Process { running: true; command: ["systemctl", "is-active", "-q", "sssd"]; onExited: code => root.network = code === 0 }
+    readonly property var choices: network ? users.concat([{ name: "", full: I18n.tr("Other User…"), other: true }]) : users
     property int selected: 0
     property string error: ""
-    readonly property var user: users[selected] ?? null
+    property string otherName: ""
+    readonly property var user: choices[selected] ?? null
 
     function login(password) {
         if (!user) return
+        const name = user.other ? otherName.trim() : user.name
+        if (!name) { error = I18n.tr("Enter an account name"); return }
         error = ""
         pending = password
-        Greetd.createSession(user.name)
+        Greetd.createSession(name)
     }
     property string pending: ""
     signal failed()
@@ -140,8 +148,8 @@ ShellRoot {
                     }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: root.users.length > 1
-                        onClicked: root.selected = (root.selected + 1) % root.users.length
+                        enabled: root.choices.length > 1
+                        onClicked: root.selected = (root.selected + 1) % root.choices.length
                     }
                 }
                 Text {
@@ -149,6 +157,29 @@ ShellRoot {
                     text: root.user?.full ?? ""
                     color: "white"
                     font { family: "Inter"; pixelSize: 15; weight: Font.DemiBold }
+                }
+                Rectangle {          // network account name (Other User)
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.user?.other ?? false
+                    implicitWidth: 220; implicitHeight: 34; radius: 17
+                    color: Qt.rgba(1, 1, 1, 0.18)
+                    TextInput {
+                        id: acct
+                        anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
+                        verticalAlignment: TextInput.AlignVCenter
+                        horizontalAlignment: TextInput.AlignHCenter
+                        color: "white"
+                        font { family: "Inter"; pixelSize: 14 }
+                        onTextChanged: root.otherName = text
+                        onAccepted: pw.forceActiveFocus()
+                        Text {
+                            visible: !acct.text
+                            anchors.centerIn: parent
+                            text: I18n.tr("Account name")
+                            color: Qt.rgba(1, 1, 1, 0.6)
+                            font: acct.font
+                        }
+                    }
                 }
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter

@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+"""opal-policy: what an administrator allows on this computer, from /etc/opal/policy.json (root-owned).
+Opal's commands and System Settings check it; anything not in the file is allowed. The Secure edition
+(build.sh --secure) writes a strict one at the first start. See docs/security.md for every key.
+
+  opal-policy get KEY        the value (JSON), the default when the file doesn't set it
+  opal-policy allows KEY     exit 0 when KEY isn't turned off (scripts: opal-policy allows agents || exit)
+  opal-policy show           the whole policy with defaults filled in
+  sudo opal-policy apply     put the system-wide parts into effect: remote logging, USB devices, automatic login
+
+Keys:
+  cloudAI           false: no AI on outside services (Claude API); local models (Ollama) still work
+  agents            false: no coding agents (opal-agent, opal-mcp)
+  flathub           false: no apps from Flathub (App Store, opal-get)
+  internetInstalls  false: no catalog items fetched from outside Debian and Flathub (mise, uv, Node, agents,
+                    Ollama, LM Studio, Docker images…)
+  autoLogin         false: automatic login can't be turned on, and is turned off by apply
+  usb               "allow" (default) | "block-new": only USB devices present at the first start, and ones an
+                    administrator allows later (System Settings › USB Devices), work (USBGuard)
+  remoteLog         "" | "https://host:19532": send the system journal there (systemd-journal-upload)
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+PATH = "/etc/opal/policy.json"
+DEFAULTS = {"cloudAI": True, "agents": True, "flathub": True, "internetInstalls": True, "autoLogin": True,
+            "usb": "allow", "remoteLog": ""}
+# What the Secure edition starts with (opal-firstboot); an administrator edits the file afterwards.
+SECURE = {"cloudAI": False, "agents": False, "flathub": False, "internetInstalls": False, "autoLogin": False,
+          "usb": "block-new", "remoteLog": ""}
+UPLOAD_CONF = "/etc/systemd/journal-upload.conf.d/opal.conf"
+
+
+def load(path=PATH):
+    try:
+        with open(path) as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        p = {}
+    return {**DEFAULTS, **{k: v for k, v in (p if isinstance(p, dict) else {}).items() if k in DEFAULTS}}
+
+
+def allows(p, key):
+    return p.get(key, True) is not False
+
+
+def run(*cmd):
+    return subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def apply_usb(mode):
+    rules = "/etc/usbguard/rules.conf"
+    if mode != "block-new":
+        run("systemctl", "disable", "--now", "usbguard.service")
+        return
+    if not os.path.exists("/usr/sbin/usbguard-daemon"):
+        sys.exit("opal-policy: usb is block-new but USBGuard isn't installed (apt install usbguard)")
+    # Allow what's plugged in now (keyboard, mouse, built-in camera…) before anything is blocked. The image
+    # ships no rules file (the chroot hook deletes the one usbguard's install made from the build machine).
+    if not os.path.exists(rules) or os.path.getsize(rules) == 0:
+        out = subprocess.run(["usbguard", "generate-policy"], capture_output=True, text=True, check=True).stdout
+        with open(rules, "w") as f:
+            f.write(out)
+        os.chmod(rules, 0o600)
+    # Administrators (sudo) may list and watch devices, for the shell's notice and Settings; changes go
+    # through pkexec (settings-root usb-allow).
+    os.makedirs("/etc/usbguard/IPCAccessControl.d", exist_ok=True)
+    with open("/etc/usbguard/IPCAccessControl.d/:sudo", "w") as f:
+        f.write("Devices=list,listen\nExceptions=listen\n")
+    conf = "/etc/usbguard/usbguard-daemon.conf"
+    with open(conf) as f:
+        text = f.read()
+    with open(conf, "w") as f:
+        f.write(re.sub(r"(?m)^IPCAllowedGroups=.*$", "IPCAllowedGroups=root sudo", text))
+    run("systemctl", "enable", "--now", "usbguard.service")
+
+
+def apply_remote_log(url):
+    if url:
+        if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d+)?/?", url):
+            sys.exit("opal-policy: remoteLog must look like https://logs.example.org:19532")
+        os.makedirs(os.path.dirname(UPLOAD_CONF), exist_ok=True)
+        with open(UPLOAD_CONF, "w") as f:
+            f.write(f"# Written by opal-policy apply from /etc/opal/policy.json\n[Upload]\nURL={url}\n")
+        if not run("systemctl", "enable", "--now", "systemd-journal-upload.service"):
+            sys.exit("opal-policy: couldn't start systemd-journal-upload (apt install systemd-journal-remote)")
+    elif os.path.exists(UPLOAD_CONF):
+        os.remove(UPLOAD_CONF)
+        run("systemctl", "disable", "--now", "systemd-journal-upload.service")
+
+
+def apply(p):
+    if os.geteuid() != 0:
+        sys.exit("opal-policy apply: run as root (sudo)")
+    apply_usb(p["usb"])
+    apply_remote_log(p["remoteLog"])
+    if not allows(p, "autoLogin"):
+        run("/usr/lib/opal/settings-root", "autologin", "off")
+    print("Policy applied.")
+
+
+def demo():
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump({"agents": False, "usb": "block-new", "unknown": 1}, f)
+    p = load(f.name)
+    os.remove(f.name)
+    assert not allows(p, "agents") and allows(p, "cloudAI") and p["usb"] == "block-new" and "unknown" not in p
+    assert load("/nonexistent") == DEFAULTS
+
+
+def main(args):
+    p = load()
+    cmd = args[0] if args else ""
+    if cmd == "get" and len(args) == 2 and args[1] in DEFAULTS:
+        print(json.dumps(p[args[1]]))
+    elif cmd == "allows" and len(args) == 2 and args[1] in DEFAULTS:
+        return 0 if allows(p, args[1]) else 1
+    elif cmd == "show":
+        print(json.dumps(p, indent=2))
+    elif cmd == "apply":
+        apply(p)
+    elif cmd == "write-secure":      # opal-firstboot, Secure edition: the strict starting point, once
+        if not os.path.exists(PATH):
+            os.makedirs(os.path.dirname(PATH), exist_ok=True)
+            with open(PATH, "w") as f:
+                json.dump(SECURE, f, indent=2)
+                f.write("\n")
+    else:
+        sys.exit(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    demo()
+    sys.exit(main(sys.argv[1:]))

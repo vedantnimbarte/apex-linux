@@ -303,6 +303,12 @@ except Exception: pass')
 	exec opal-terminal --dir "$dir" --title "$(setting agent claude) — ${dir/#$HOME/\~}" -- bash -c 'opal-agent; exec bash'
 }
 
+# An administrator can turn coding agents off (/etc/opal/policy.json "agents": false).
+case "${1:-}" in
+sessions|undo|keys|import-keys|-h|--help) ;;
+*) opal-policy allows agents || { echo "Coding agents are turned off on this computer by its administrator." >&2; exit 3; } ;;
+esac
+
 case "${1:-}" in
 --here) here ;;
 --sandbox-exec) shift; dir=$1; shift; sandbox_run "$dir" "$@" ;;   # internal: sandbox inside the session's scope

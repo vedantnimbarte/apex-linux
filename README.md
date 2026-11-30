@@ -108,8 +108,9 @@ Opal can replace the whole disk, or install into free space next to Windows.
 | Dev tools | **Profiles**: `opal-get profile web` (build tools, Node, Docker, PostgreSQL, Redis, lazydocker), `python`, `ai`, `data` in one go; `opal-get install docker / mise / node / uv / lazydocker / db-postgres / db-mysql / db-redis / db-mongodb / ollama / lmstudio / cuda / nvidia-container / rocm …` (one password prompt, user tools in ~/.local); git, gh, lazygit, neovim, ripgrep, fzf, jq preinstalled; terminal and editor colours follow the theme; `opal-doctor` checks GPU, drivers, Docker GPU access, Ollama, agents and keys |
 | Snapshots | snapper (snapshot before every apt run) + grub-btrfs (boot old snapshots from GRUB: press Esc). A booted snapshot runs on a RAM overlay (fully usable, changes discarded) and System Settings > Snapshots restores it in one click (the old system is kept) |
 | Updates | Daily check, count in the Opal menu; **Debian security updates install by themselves** (with a snapshot first, or staged for the next restart on atomic systems; off in Software Update). Opal itself is the `opal-desktop` package: every change merged to `main` reaches installed systems through Software Update (apt repository in the [`apt` release](https://github.com/vedantnimbarte/opal-linux/releases/tag/apt), signed once the archive key is in, see `tools/apt-key.sh`; config files you changed are kept), and new default apps arrive with it. **Atomic updates** (optional): prepared in a copy of the system, switched in at the next restart, previous system kept; settings changed meanwhile are carried over. **Read-only system** option on top (installs then also take effect after a restart) |
-| Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Opal menu ("Switch to Desktop" in Steam returns) |
+| Editions | `build.sh --atomic`: atomic updates and a read-only system from the first boot. `build.sh --secure`: **Secure edition** for organisations: Atomic plus required encryption, a strict policy (`/etc/opal/policy.json`: no cloud AI, agents, Flathub or outside installs), USBGuard, an audit log, central logging, Active Directory / FreeIPA sign-in and an OpenSCAP compliance scan ([docs/security.md](docs/security.md)). `build.sh --arch arm64`: arm64 ISO for generic UEFI machines. **Game Mode**: Steam Big Picture in gamescope, chosen at the login screen or from the Opal menu ("Switch to Desktop" in Steam returns) |
 | GPUs | AMD/Intel via Mesa; laptops with two GPUs get **Open on Dedicated GPU** in the Dock's right-click menu (`opal-gpu run CMD`); NVIDIA: driver (picked by `nvidia-detect`) + `nvidia-persistenced` installed on first boot; CUDA toolkit, GPU-in-Docker and ROCm tools via `opal-get`. Laptops switch to the Performance profile while plugged in (`touch /etc/opal/no-performance-on-ac` to opt out) |
+| Security | Secure Boot, disk encryption on by default, firewall on from the first start, AppArmor, kernel and network hardening (`60-opal-hardening.conf`), daily security updates, signed updates and release checksums, an SBOM per release, a reproducible `opal-desktop` package; see [docs/security.md](docs/security.md) and [SECURITY.md](SECURITY.md) |
 | Speed | zram (zstd), no swap partition, tuned sysctl (swappiness, BBR, max_map_count), I/O schedulers, `preempt=full`, dbus-broker, trimmed services, gamemode, VRR + direct scanout for games |
 | Responsiveness | Hyprland runs real-time (SCHED_RR); the shell runs at nice −5; MGLRU thrashing protection (`min_ttl_ms=1000`); earlyoom ends the biggest offender (browsers/Electron/compilers first, never the desktop) before the system freezes; 2-pass blur; no Btrfs quotas (snapper cleanup by count, no qgroup stalls) |
 
@@ -166,6 +167,7 @@ Needs Debian 13 (a WSL2 "Debian" distro works) and ~15 GB free.
 sudo ./build.sh                       # -> /var/tmp/opal-build/live-image-amd64.hybrid.iso
 sudo ./build.sh --dev ~/.ssh/id.pub   # test build: SSH into the live session on port 22
 sudo ./build.sh --atomic              # Atomic edition (atomic updates + read-only system)
+sudo ./build.sh --secure              # Secure edition (docs/security.md)
 sudo ./build.sh --arch arm64          # arm64 ISO -> /var/tmp/opal-build-arm64 (cross-builds via qemu-user-static: slow)
 ```
 
@@ -266,6 +268,6 @@ hardware reboots normally.
 ## Contributing and license
 
 Bug reports, hardware reports (`opal-hwtest`), translations and pull requests are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md). Opal's own code is under the [GNU GPL v3 or later](LICENSE); the Debian
+[CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md), privately. Opal's own code is under the [GNU GPL v3 or later](LICENSE); the Debian
 packages it installs keep their own licenses, and the theme wallpapers are public domain or CC0
 (`themes/CREDITS.md`).

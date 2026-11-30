@@ -60,6 +60,9 @@ jobs:
           mkdir dist
           mv "$(ls -t "$VARTMP/${{ matrix.work }}"/*.iso | head -1)" "dist/$name"
           (cd dist && sha256sum "$name" > "$name.sha256")
+          # What's in the image, for scanners: same list, same SBOM (dated by the commit).
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python3 tools/sbom.py \
+            "$VARTMP/${{ matrix.work }}/live-image-${{ matrix.arch }}.packages" "${version#v}" > "dist/${name%.iso}.sbom.cdx.json"
           ls -l dist
           # GitHub release assets can be at most 2 GiB each.
           [ "$(stat -c %s "dist/$name")" -lt 2147483648 ] || echo "::warning::$name is over 2 GiB: too big for a GitHub release asset"
@@ -111,14 +114,32 @@ jobs:
           pattern: iso-*
           path: dist
           merge-multiple: true
+      # Signed with the Opal archive key (tools/apt-key.sh), whose public half installed systems already have
+      # in /usr/share/keyrings: gpg --verify SHA256SUMS.sig SHA256SUMS, then sha256sum -c SHA256SUMS.
+      - name: Checksums
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          cd dist
+          sha256sum -c *.sha256
+          sha256sum *.iso *.sbom.cdx.json > SHA256SUMS
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::warning::APT_SIGNING_KEY isn't set: publishing unsigned checksums (see tools/apt-key.sh)"; exit 0
+          fi
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          gpg --batch --yes --clearsign -o SHA256SUMS.asc SHA256SUMS
+          gpg --batch --yes --detach-sign -o SHA256SUMS.sig SHA256SUMS
+          # From stdin: given SHA256SUMS.asc by name, gpg takes it for a detached signature of SHA256SUMS.
+          gpg --batch --verify < SHA256SUMS.asc && gpg --batch --verify SHA256SUMS.sig SHA256SUMS
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd dist
-          cat *.sha256 > SHA256SUMS
           for f in *.iso; do
             [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over GitHub's 2 GiB asset limit"; exit 1; }
           done
-          gh release create "$GITHUB_REF_NAME" *.iso SHA256SUMS --title "Opal $GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" *.iso *.sbom.cdx.json SHA256SUMS $(ls SHA256SUMS.asc SHA256SUMS.sig 2>/dev/null) \
+            --title "Opal $GITHUB_REF_NAME" --generate-notes

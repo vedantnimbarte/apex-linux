@@ -14,6 +14,9 @@
 #   settings-root fw-delete NUMBER           rule number from fw-status
 #   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
 #   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/opal/auto-update)
+#   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
+#   settings-root domain-join DOMAIN USER    join Active Directory / FreeIPA (realmd); USER's password on stdin
+#   settings-root domain-leave
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -226,7 +229,10 @@ user-add) user_add "${2:-}" "${3:-}" "${4:-}" ;;
 user-admin) user_admin "${2:-}" "${3:-}" ;;
 user-delete) user_delete "${2:-}" "${3:-}" ;;
 autologin)
-	if [ "${2:-}" != off ]; then valid_name "${2:-}"; human "$2" || die "No such account: $2"; fi
+	if [ "${2:-}" != off ]; then
+		[ "$(/usr/bin/opal-policy get autoLogin 2>/dev/null)" = false ] && die "Automatic login is turned off by the administrator."
+		valid_name "${2:-}"; human "$2" || die "No such account: $2"
+	fi
 	set_autologin "$2" ;;
 fw-status)
 	command -v ufw >/dev/null || { echo "missing"; exit 0; }
@@ -248,6 +254,23 @@ fw-delete)
 	need_ufw
 	[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER"
 	ufw --force delete "$2" ;;
+usb-allow|usb-block)
+	command -v usbguard >/dev/null || die "USB device control (USBGuard) isn't installed."
+	[[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "$1 ID"
+	if [ "$1" = usb-allow ]; then usbguard allow-device -p "$2"; else usbguard block-device -p "$2"; fi ;;
+domain-join)
+	command -v realm >/dev/null || die "Joining a domain needs the Secure edition's directory tools (realmd, sssd)."
+	[[ ${2:-} =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || die "Enter a domain name like corp.example.com."
+	[[ ${3:-} =~ ^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$ ]] || die "Enter the name of an account allowed to join computers."
+	IFS= read -r pw || true
+	[ -n "$pw" ] || die "The account's password is required."
+	# realm reads the password from stdin when it isn't a terminal; it never shows on the command line.
+	printf '%s\n' "$pw" | realm join --user="$3" "$2" || die "Couldn't join $2: check the name, the account and that this computer can reach the domain."
+	pam-auth-update --enable mkhomedir >/dev/null   # a home folder at a network account's first login
+	;;
+domain-leave)
+	command -v realm >/dev/null || die "realmd isn't installed."
+	realm leave ;;
 hibernate)
 	case "${2:-}" in on) hibernate_on ;; off) hibernate_off ;; *) die "hibernate on|off" ;; esac ;;
 auto-security)
@@ -256,5 +279,5 @@ auto-security)
 	off) mkdir -p /etc/opal && touch /etc/opal/no-auto-security ;;
 	*) die "auto-security on|off" ;;
 	esac ;;
-*) sed -n '2,17s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

@@ -229,6 +229,10 @@ gnome-online-accounts-gtk
 # Security updates install by themselves (/usr/lib/opal/auto-update)
 unattended-upgrades
 
+# Mandatory access control: confines the apps that ship a profile (docs/security.md)
+apparmor
+apparmor-profiles-extra
+
 # Game Mode (Steam Big Picture in gamescope; Steam itself installs from the App Store)
 #if ARCHITECTURES amd64
 gamescope
