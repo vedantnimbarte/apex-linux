@@ -5,6 +5,7 @@ and only works while /var/lib/opal/setup-pending exists (it removes both when do
   setup-helper status        {"pending": true|false}
   setup-helper apply         JSON on stdin:
     {"user": {"name", "fullName", "password", "autologin": bool},
+     "admin": {"password"},       (optional; required in the Secure edition) a separate administrator account
      "timezone": "Europe/Berlin",
      "prefs": {"theme": "opal-dark|auto|<a /usr/share/opal/themes id>", "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool,
                "agent": "claude|codex|gemini|opencode"},
@@ -12,6 +13,8 @@ and only works while /var/lib/opal/setup-pending exists (it removes both when do
      "keys": {"ANTHROPIC_API_KEY": "...", "OPENAI_API_KEY": "...", "GEMINI_API_KEY": "..."}}   (optional)
 API keys can't go into the keyring yet (it opens at the first login): they wait in a 0600 file in the new
 home, ~/.local/share/opal/pending-keys.json, which `opal-agent import-keys` moves into the keyring at login.
+With "admin", the person's account is a standard one and an administrator account ("Administrator", named
+admin, or admin2… when that's taken) is made too: only it is in the sudo group. Passwords come on stdin only.
 """
 import json
 import os
@@ -24,6 +27,7 @@ PENDING = "/var/lib/opal/setup-pending"
 SUDOERS = "/etc/sudoers.d/opal-setup"
 CATALOG = "/usr/share/opal/catalog.json"
 KEY_NAMES = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY")
+EDITION = "/etc/opal/edition"
 GROUPS = ["sudo", "audio", "video", "render", "input", "netdev", "plugdev", "bluetooth", "lpadmin", "scanner"]
 DEFAULT_PREFS = {"theme": "opal-dark", "windows": "floating", "cmdKey": "super", "naturalScroll": True, "agent": "claude"}
 
@@ -33,17 +37,42 @@ def catalog_ids():
         return {i["id"] for i in json.load(f)}
 
 
+def check_password(pw, minimum=1):
+    # Like settings-root user-add; a newline would end chpasswd's line early.
+    if not isinstance(pw, str) or len(pw) < minimum:
+        raise ValueError("a password is required" if minimum == 1 else f"the administrator password needs at least {minimum} characters")
+    if len(pw) > 256 or "\n" in pw or "\r" in pw:
+        raise ValueError("that password can't be used")
+
+
+def free_name(name):
+    return name not in ("root", "_greetd") and not user_exists(name) and not group_exists(name)
+
+
+def admin_name(person):
+    # "admin", or admin2… if that's taken (by the person's account or an existing one).
+    return next(n for n in ["admin"] + [f"admin{i}" for i in range(2, 100)] if n != person and free_name(n))
+
+
 def validate(req):
     u = req.get("user") or {}
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", u.get("name", "")):
         raise ValueError("invalid account name")
-    if u["name"] in ("root", "_greetd") or user_exists(u["name"]):
+    if not free_name(u["name"]):
         raise ValueError("that account name is taken")
-    if not u.get("password"):
-        raise ValueError("a password is required")
+    check_password(u.get("password"))
     full = u.get("fullName", "")
-    if any(c in full for c in ":,\n"):
-        raise ValueError("the full name can't contain : or ,")
+    if len(full) > 64:
+        raise ValueError("the full name is too long")
+    if any(c in full for c in ":,=") or any(ord(c) < 32 or ord(c) == 127 for c in full):
+        raise ValueError("the full name can't contain : , or =")
+    admin = req.get("admin")
+    if admin is None and secure_edition():
+        raise ValueError("the Secure edition needs a separate administrator account")
+    if admin is not None:
+        check_password(admin.get("password") if isinstance(admin, dict) else None, 8)
+        if admin["password"] == u["password"]:
+            raise ValueError("use a different password for the administrator")
     tz = req.get("timezone", "UTC")
     if not re.fullmatch(r"[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+)*", tz) or not os.path.isfile("/usr/share/zoneinfo/" + tz):
         raise ValueError("unknown time zone")
@@ -70,7 +99,7 @@ def validate(req):
         if k not in KEY_NAMES or not re.fullmatch(r"[A-Za-z0-9_\-.]{16,400}", v):
             raise ValueError("that API key doesn't look right")
         keys[k] = v
-    return u, tz, prefs, apps, keys
+    return u, admin, tz, prefs, apps, keys
 
 
 def user_exists(name):
@@ -78,6 +107,18 @@ def user_exists(name):
         pwd.getpwnam(name)
         return True
     except KeyError:
+        return False
+
+
+def group_exists(name):
+    return subprocess.run(["getent", "group", name], capture_output=True).returncode == 0
+
+
+def secure_edition():
+    try:
+        with open(EDITION) as f:
+            return f.read().strip() == "secure"
+    except OSError:
         return False
 
 
@@ -117,10 +158,16 @@ def write_pending_keys(user, keys):
 
 
 def apply(req):
-    u, tz, prefs, apps, keys = validate(req)
-    groups = [g for g in GROUPS if subprocess.run(["getent", "group", g], capture_output=True).returncode == 0]
-    run("useradd", "-m", "-s", "/bin/bash", "-c", u.get("fullName") or u["name"], "-G", ",".join(groups), u["name"])
+    u, admin, tz, prefs, apps, keys = validate(req)
+    groups = [g for g in GROUPS if group_exists(g)]
+    # With a separate administrator, only it is in sudo: the person's everyday account is a standard one.
+    mine = [g for g in groups if g != "sudo"] if admin is not None else groups
+    run("useradd", "-m", "-s", "/bin/bash", "-c", u.get("fullName") or u["name"], "-G", ",".join(mine), u["name"])
     run("chpasswd", input=f'{u["name"]}:{u["password"]}\n')
+    if admin is not None:
+        name = admin_name(u["name"])
+        run("useradd", "-m", "-s", "/bin/bash", "-c", "Administrator", "-G", ",".join(groups), name)
+        run("chpasswd", input=f'{name}:{admin["password"]}\n')
     run("ln", "-sf", "/usr/share/zoneinfo/" + tz, "/etc/localtime")
     with open("/etc/timezone", "w") as f:
         f.write(tz + "\n")
@@ -128,7 +175,7 @@ def apply(req):
     if keys:
         write_pending_keys(u["name"], keys)
 
-    if u.get("autologin"):
+    if u.get("autologin"):   # the person's account only: never the administrator
         # Replace any existing [initial_session] table: TOML rejects duplicates and greetd would not start.
         with open("/etc/greetd/config.toml") as f:
             conf = re.sub(r"\n*^\[initial_session\]\n(?:[^\[].*\n?)*", "", f.read(), flags=re.M).rstrip("\n")

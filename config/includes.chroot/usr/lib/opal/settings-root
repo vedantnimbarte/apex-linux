@@ -287,6 +287,9 @@ autologin)
 	if [ "${2:-}" != off ]; then
 		[ "$(/usr/bin/opal-policy get autoLogin 2>/dev/null)" = false ] && die "Automatic login is turned off by the administrator."
 		valid_name "${2:-}"; human "$2" || die "No such account: $2"
+		# Logging in automatically as an administrator hands their rights to whoever turns the computer on:
+		# only an administrator's own choice (not the separate administrator account for a standard user).
+		if is_admin "$2" && [ "$2" != "$caller" ]; then die "Automatic login can't be used for another administrator."; fi
 	fi
 	set_autologin "$2" ;;
 fw-status)

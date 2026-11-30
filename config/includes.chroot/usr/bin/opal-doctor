@@ -71,7 +71,7 @@ id -nG | grep -qw render && ok "Your account can use the GPU (render group)" || 
 section "Containers"
 if command -v docker >/dev/null; then
 	systemctl is-active -q docker && ok "Docker $(ver docker --version) running" || bad "Docker installed but not running" "sudo systemctl enable --now docker"
-	id -nG | grep -qw docker && ok "You can use docker without sudo" || warn "Not in the docker group yet" "log out and back in (opal-get adds you)"
+	id -nG | grep -qw docker && ok "You can use docker without sudo" || warn "Not in the docker group yet" "log out and back in (opal-get adds administrators; a standard account needs an administrator to add it)"
 	if [ "$vendor" = nvidia ]; then
 		docker info 2>/dev/null | grep -q 'Runtimes:.*nvidia' && ok "Containers can use the GPU (--gpus all)" || warn "Containers can't use the GPU" "opal-get install nvidia-container"
 	fi
@@ -100,7 +100,7 @@ for a in claude:claude codex:codex gemini:gemini opencode:opencode; do
 	command -v "$bin" >/dev/null && ok "$name $(ver "$bin" --version)$mark" || warn "$name not installed$mark" "it installs on first use: opal-agent $name"
 done
 snapper -c home list >/dev/null 2>&1 && ok "Agent sessions can be undone (Btrfs snapshots of your home)" \
-	|| warn "Agent undo unavailable (needs Btrfs /home; set up on first boot)"
+	|| warn "Agent undo unavailable (needs Btrfs /home, set up on first boot, and an administrator account: snapshots of /home are for the sudo group)"
 command -v bwrap >/dev/null && ok "Sandbox available (opal-agent --sandbox)" || warn "bubblewrap missing" "sudo apt install bubblewrap"
 
 section "Developer tools"

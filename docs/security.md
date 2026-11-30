@@ -18,9 +18,33 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 | Updates | Debian security fixes install by themselves every day, with a snapshot first. Opal's own updates come from a signed apt repository (`tools/apt-key.sh`) |
 | Recovery | Btrfs snapshots before every update, bootable from GRUB; optional atomic updates and a read-only system |
 | Least privilege | Opal's root helpers (`/usr/lib/opal/*-root`, `settings-root`) run through polkit and check every argument; changes need an administrator's password |
+| Separate administrator | Optional in Setup Assistant (always in the Secure edition): your everyday account is a standard one, and an administrator account (below) makes changes |
 | Sandboxed agents | `opal-agent --sandbox`: a coding agent sees only its project (bubblewrap), with its network full, allowlisted or off |
 | Privacy | No telemetry. Weather is opt-in. Cloud AI is used only with your own API key |
 | Verifiable releases | `SHA256SUMS` signed with Opal's key, a CycloneDX SBOM of every package in the ISO, and a byte-for-byte reproducible `opal-desktop` package |
+
+## A separate administrator account
+
+Setup Assistant › Create Your Account › **Use a separate administrator account** (off by default; on, and
+can't be turned off, in the Secure edition). Your account is then a standard one (not in the `sudo` group),
+and a second account is made: full name "Administrator", account name `admin` (or `admin2`… if that's
+taken), its own password of at least 8 characters, different from yours. Organisations expect this: daily
+work, mail and the browser never run with the rights to change the system.
+
+- **Installing apps and changing settings**: the password prompt names the administrator and takes its
+  password; with several administrators, click the name to pick another. In a terminal use `su - admin`,
+  then `sudo`. Software Update asks through the same prompt (pkexec) instead of `sudo`.
+- **No automatic login as the administrator.** Setup Assistant only logs in your account automatically, and
+  System Settings › Users doesn't offer another administrator (`settings-root autologin` refuses it).
+- **What an administrator gets without a password** (`50-opal.rules`: snapshot list, starting a backup or
+  the update check, the firewall status) asks a standard account for the administrator's password instead.
+- **Docker**: the `docker` group is as powerful as root, so installing Docker adds administrators to it but
+  not a standard account. An administrator can add one on purpose: `sudo usermod -aG docker NAME`.
+- **Coding agents' undo**: snapshots of `/home` can roll back anyone's files, so snapper allows only the
+  `sudo` group; agents still run for a standard account, without snapshots and `opal-agent undo`. An
+  administrator can allow one person: `sudo snapper -c home set-config ALLOW_USERS=NAME`.
+- **Later**: System Settings › Users turns administrator rights on or off for any account; the last
+  administrator can't be removed.
 
 ## Unlocking the disk with the TPM and a PIN
 
@@ -62,6 +86,8 @@ For organisations: everything above, plus:
 
 - **Encryption is required.** The installer won't install without it, and the install engine refuses a plan
   that skips it.
+- **A separate administrator account** (above): the account made in Setup Assistant is a standard one;
+  setup-helper refuses to finish without the administrator.
 - **Read-only system with atomic updates**: apps and system files can't be changed while Opal runs, not by
   malware and not by mistake. Updates are prepared in a copy and switched in at a restart.
 - **A strict policy** in `/etc/opal/policy.json` (below): no cloud AI, no coding agents, no Flathub, nothing
@@ -117,9 +143,6 @@ without the administrator password.
   kernel but not the initramfs. The fix is a signed unified kernel image (kernel, initramfs and command line
   in one signed file, enrolled with shim's MOK) so that PCR 7 covers all of it. TPM unlock would then also
   stop someone who tampers with `/boot`. It needs testing on real hardware first.
-- **Separate administrator account by default.** The account made in Setup Assistant is an administrator.
-  Organisations should create standard accounts for daily use (System Settings › Users) and keep the
-  administrator for changes.
 - **AppArmor profiles for Opal's own root helpers.** They validate their input, but aren't confined yet.
 - **Certification.** Opal isn't certified (Common Criteria, FIPS 140-3, DISA STIG); see
   [compliance.md](compliance.md) for what that would take. An independent security audit and a penetration
