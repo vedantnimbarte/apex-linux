@@ -49,7 +49,7 @@ jobs:
           mkdir -p "$VARTMP"
           docker run --rm --privileged -v "$PWD:/src" -v "$VARTMP:/var/tmp" debian:trixie bash -c '
             apt-get update -q && apt-get install -y -q live-build xorriso squashfs-tools mtools dosfstools curl ca-certificates python3 git &&
-            bash /src/build.sh'
+            bash /src/build.sh --arch ${{ matrix.arch }}'
 
       - name: Collect the ISO
         run: |
@@ -58,7 +58,9 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; else version=${GITHUB_SHA::7}; fi
           name=opal-$version-${{ matrix.arch }}.iso
           mkdir dist
-          mv "$(ls -t "$VARTMP/${{ matrix.work }}"/*.iso | head -1)" "dist/$name"
+          # The build folder belongs to root (the container): moving out of it needs sudo, then the file is ours.
+          sudo mv "$(ls -t "$VARTMP/${{ matrix.work }}"/*.iso | head -1)" "dist/$name"
+          sudo chown "$(id -u):$(id -g)" "dist/$name"
           (cd dist && sha256sum "$name" > "$name.sha256")
           # What's in the image, for scanners: same list, same SBOM (dated by the commit).
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python3 tools/sbom.py \
