@@ -7,11 +7,3 @@ for f in boot/grub/grub.cfg isolinux/live.cfg; do
 	       -e 's/Live system ([a-z0-9]*)/Start Opal/' \
 	       -e "s/'Utilities\.\.\.'/'Utilities'/" "$f"
 done
-
-# live-build puts the kernel and initramfs on the ISO twice (live/vmlinuz and live/vmlinuz-VERSION, the same
-# for initrd.img): about 230 MB, enough to push the ISO past GitHub's 2 GiB limit for a release file. One
-# kernel flavour per ISO, so every menu entry can use the plain names.
-for f in boot/grub/*.cfg isolinux/*.cfg; do
-	[ -f "$f" ] && sed -i -E 's#/live/(vmlinuz|initrd\.img)-[^ ]+#/live/\1#g' "$f"
-done
-rm -f live/vmlinuz-* live/initrd.img-*

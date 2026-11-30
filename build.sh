@@ -189,6 +189,9 @@ fi
 mkdir -p config/packages.chroot
 bash "$SRC/package.sh" config/packages.chroot
 
+# Bigger squashfs blocks and xz's x86 filter: about 18% smaller (2.0 GB to 1.64 GB measured), which keeps the
+# ISO under GitHub's 2 GiB limit for a release file. live-build adds its own options to these.
+export MKSQUASHFS_OPTIONS="-b 1M${ARCH:+$([ "$ARCH" = amd64 ] && echo ' -Xbcj x86')}"
 lb config "${LB_ARGS[@]}"
 lb build 2>&1 | tee build.log
 iso=$(ls -t "$WORK"/*.iso | head -1)
