@@ -10,7 +10,7 @@ systemctl enable greetd NetworkManager bluetooth power-profiles-daemon
 # keyboard could be blocked.
 if [ -e /usr/sbin/usbguard-daemon ]; then
 	rm -f /etc/usbguard/rules.conf
-	systemctl disable usbguard.service 2>/dev/null || true
+	systemctl disable usbguard.service usbguard-dbus.service 2>/dev/null || true   # -dbus pulls usbguard in
 fi
 # Firmware update metadata, daily (Software Update lists what fwupd finds).
 systemctl enable fwupd-refresh.timer 2>/dev/null || true

@@ -62,6 +62,12 @@ cp /usr/share/opal/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/
 
 rename_apps
 
+# The read-only system was an fstab line for /usr, which Debian's initramfs tried to mount and couldn't, so the
+# computer didn't start after the next restart: opal-readonly-usr.service does it now.
+if grep -q '# opal-atomic readonly$' /etc/fstab 2>/dev/null; then
+	sed -i '/# opal-atomic readonly$/d' /etc/fstab
+fi
+
 # Hibernate's kernel options were in opal-hibernate.cfg, which GRUB reads before opal.cfg: opal.cfg then reset
 # them and resuming never worked. Same file, read last now.
 if [ -f /etc/default/grub.d/opal-hibernate.cfg ]; then
@@ -70,7 +76,7 @@ if [ -f /etc/default/grub.d/opal-hibernate.cfg ]; then
 fi
 
 # Opal's services: enabled on first install; one the user turned off stays off.
-for unit in opal-firstboot.service opal-power.service opal-update-check.timer opal-atomic-merge.service; do
+for unit in opal-firstboot.service opal-power.service opal-update-check.timer opal-atomic-merge.service opal-readonly-usr.service; do
 	if deb-systemd-helper --quiet was-enabled "$unit"; then
 		deb-systemd-helper enable "$unit" >/dev/null || true
 	else

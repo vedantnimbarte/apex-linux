@@ -1,0 +1,17 @@
+[Unit]
+# Read-only system (atomic updates, System Settings › Software Update): /usr can't be changed while Opal runs.
+# A unit, not an fstab line: Debian's initramfs mounts a /usr it finds in fstab, treats "/usr" as a device, and
+# the computer doesn't start.
+Description=Opal: read-only /usr
+DefaultDependencies=no
+After=local-fs.target opal-atomic-merge.service
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/bin/grep -qw readonly /etc/opal/updates
+ExecStart=/usr/bin/mount -o bind,ro /usr /usr
+
+[Install]
+WantedBy=sysinit.target

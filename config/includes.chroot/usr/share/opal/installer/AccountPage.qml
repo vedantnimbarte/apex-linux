@@ -73,6 +73,7 @@ ColumnLayout {
     }
     // Automatic login is for the person's account only, never the administrator.
     Choice {
+        visible: !SetupState.secure          // the Secure edition's policy forbids it (autoLogin: false)
         Layout.fillWidth: true
         Layout.topMargin: 6
         implicitHeight: 44

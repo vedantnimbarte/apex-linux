@@ -77,7 +77,7 @@ prepare() { # apt arguments...
 	printf '#!/bin/sh\nexit 101\n' > "$NEXT/usr/sbin/policy-rc.d"; chmod 755 "$NEXT/usr/sbin/policy-rc.d"   # no service restarts
 	# snapper's apt hook can't reach snapperd from the chroot; the safety snapshot above covers it.
 	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper" "$NEXT/etc/apt/apt.conf.d/80snapper.off"
-	# Writable /usr inside the copy even in read-only mode (the bind is only in the live system's fstab).
+	# Writable /usr inside the copy even in read-only mode (opal-readonly-usr.service only acts at boot).
 	local ok=0
 	{ [ ${#BEFORE[@]} = 0 ] || "${BEFORE[@]}"; } && chroot "$NEXT" apt-get -q update && chroot "$NEXT" apt-get -y -q "$@" && ok=1
 	[ -f "$NEXT/etc/apt/apt.conf.d/80snapper.off" ] && mv "$NEXT/etc/apt/apt.conf.d/80snapper.off" "$NEXT/etc/apt/apt.conf.d/80snapper"
@@ -174,9 +174,10 @@ boot() {
 	umount "$TOP"
 }
 
-readonly_fstab() { # on|off
+# Read-only /usr is opal-readonly-usr.service, which follows $CONF. It used to be an fstab line, which
+# Debian's initramfs tried to mount at boot and couldn't: remove one left from then.
+readonly_fstab() {
 	sed -i '/# opal-atomic readonly$/d' /etc/fstab
-	[ "$1" = on ] && echo "/usr  /usr  none  bind,ro  0 0  # opal-atomic readonly" >> /etc/fstab
 	return 0
 }
 
@@ -198,11 +199,12 @@ enable)
 	ro=""
 	case "${2:-}" in --readonly) ro=" readonly" ;; --writable) ro="" ;; "") case "$(mode)" in *readonly*) ro=" readonly" ;; esac ;; esac
 	echo "atomic$ro" > "$CONF"
-	readonly_fstab "$([ -n "$ro" ] && echo on || echo off)"
+	readonly_fstab
+	systemctl enable --quiet opal-readonly-usr.service 2>/dev/null || true
 	systemctl daemon-reload
 	echo "Atomic updates on$([ -n "$ro" ] && echo ' (read-only system from the next restart)')." ;;
 disable)
-	need_root "$@"; echo standard > "$CONF"; readonly_fstab off; systemctl daemon-reload
+	need_root "$@"; echo standard > "$CONF"; readonly_fstab; systemctl daemon-reload
 	echo "Atomic updates off: updates install directly again (with a snapshot first)." ;;
 merge) need_root "$@"; merge ;;
 boot) need_root "$@"; boot ;;

@@ -175,7 +175,8 @@ def apply(req):
     if keys:
         write_pending_keys(u["name"], keys)
 
-    if u.get("autologin"):   # the person's account only: never the administrator
+    # The person's account only, never the administrator; and never where the policy forbids it.
+    if u.get("autologin") and subprocess.run(["opal-policy", "allows", "autoLogin"]).returncode != 1:
         # Replace any existing [initial_session] table: TOML rejects duplicates and greetd would not start.
         with open("/etc/greetd/config.toml") as f:
             conf = re.sub(r"\n*^\[initial_session\]\n(?:[^\[].*\n?)*", "", f.read(), flags=re.M).rstrip("\n")

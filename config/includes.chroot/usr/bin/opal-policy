@@ -61,7 +61,13 @@ def apply_usb(mode):
     # Allow what's plugged in now (keyboard, mouse, built-in camera…) before anything is blocked. The image
     # ships no rules file (the chroot hook deletes the one usbguard's install made from the build machine).
     if not os.path.exists(rules) or os.path.getsize(rules) == 0:
-        out = subprocess.run(["usbguard", "generate-policy"], capture_output=True, text=True, check=True).stdout
+        if os.path.isdir("/sys/bus/usb/devices"):
+            r = subprocess.run(["usbguard", "generate-policy"], capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit("opal-policy: usbguard generate-policy failed: " + (r.stderr.strip() or "no output"))
+            out = r.stdout
+        else:
+            out = "# No USB bus when Opal was set up: nothing plugged in to allow.\n"
         with open(rules, "w") as f:
             f.write(out)
         os.chmod(rules, 0o600)
