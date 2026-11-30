@@ -104,9 +104,10 @@ install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
 sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
 # Opal's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
 # …and give apps Opal's names again whenever a package changes a launcher (postinst); /usr/share/opal too,
-# where the renamed apps' own launchers go (dpkg sees their removal there).
+# where the renamed apps' own launchers go (dpkg sees their removal there); and the os-release again when
+# base-files changes Debian's (a release upgrade: opal-release-upgrade).
 printf '%s\n' "activate-noawait update-initramfs" "interest-noawait /usr/share/applications" \
-	"interest-noawait /usr/share/opal" > "$pkg/DEBIAN/triggers"
+	"interest-noawait /usr/share/opal" "interest-noawait /usr/lib/os-release" "interest-noawait /usr/lib/os-release.debian" > "$pkg/DEBIAN/triggers"
 
 # A checkout's mtimes are when it was cloned: give every file the commit's time.
 find "$pkg" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
