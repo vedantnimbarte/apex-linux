@@ -3,5 +3,8 @@
 # the desktop, where the dock's "Install Osprey" can reopen the installer.
 if [ ! -e "$XDG_RUNTIME_DIR/osprey-try" ]; then
 	Hyprland -c /usr/share/osprey/installer/hyprland.lua >/dev/null 2>&1
+	# Portals the installer started belong to its compositor: they start again, for the desktop, when an app asks.
+	systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-hyprland.service 2>/dev/null
+	systemctl --user reset-failed 'xdg-desktop-portal*' 2>/dev/null
 fi
 exec systemd-cat -t hyprland start-hyprland

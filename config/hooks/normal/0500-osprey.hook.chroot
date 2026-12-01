@@ -19,6 +19,10 @@ systemctl set-default graphical.target
 for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer keyd.service; do
 	systemctl disable "$unit" 2>/dev/null || true
 done
+# Debian's per-user hypridle and hyprsunset start with every graphical session. Osprey runs its own: hypridle with
+# its config (osprey.lua), hyprsunset only while Night Shift is on (NightShift.qml). Debian's hypridle has no
+# config and fails; its hyprsunset would hold the screen's colours all the time.
+systemctl --global disable hypridle.service hyprsunset.service 2>/dev/null || true
 
 # The greeter runs Hyprland as _greetd; it needs GPU and input access.
 usermod -aG video,render,input _greetd
