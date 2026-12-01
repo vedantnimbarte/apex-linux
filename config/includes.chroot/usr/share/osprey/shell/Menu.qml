@@ -15,9 +15,11 @@ PanelWindow {
 
     property var items: []
     property Item source: null
-    property bool upward: false        // open above the source (dock)
+    property bool upward: false        // open above the source (dock at the bottom)
+    property string beside: ""         // "left" | "right": open beside the source instead (dock on a side)
     property int passTop: 0            // leave this strip at the top (the menu bar) uncovered
     property real ownerOffsetY: 0      // y of the owner window (bar/dock) on screen
+    property real ownerOffsetX: 0      // x of the owner window on screen
     property var pending: null
     // the open submenu: its items and the row it hangs from (in this layer's coordinates)
     property var subItems: []
@@ -31,7 +33,7 @@ PanelWindow {
         closeSub()
         source = src
         const p = src.mapToItem(null, 0, 0)
-        srcX = p.x; srcY = p.y; srcH = src.height
+        srcX = p.x; srcY = p.y; srcH = src.height; srcW = src.width
         visible = true
     }
     function close() { visible = false }
@@ -52,8 +54,12 @@ PanelWindow {
     property real srcX: 0
     property real srcY: 0
     property real srcH: 0
-    readonly property real boxX: Math.max(4, Math.min(srcX, (screen?.width ?? 1920) - box.width - 4))
-    readonly property real boxY: upward ? srcY + ownerOffsetY - passTop - box.height - 8
+    property real srcW: 0
+    readonly property real boxX: beside === "right" ? srcX + ownerOffsetX + srcW + 8
+                               : beside === "left" ? srcX + ownerOffsetX - box.width - 8
+                               : Math.max(4, Math.min(srcX + ownerOffsetX, (screen?.width ?? 1920) - box.width - 4))
+    readonly property real boxY: beside !== "" ? Math.max(4, Math.min(srcY + ownerOffsetY - passTop, height - box.height - 4))
+                               : upward ? srcY + ownerOffsetY - passTop - box.height - 8
                                         : srcY + ownerOffsetY + srcH - passTop + 2
 
     visible: false

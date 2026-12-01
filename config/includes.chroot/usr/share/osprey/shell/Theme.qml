@@ -67,8 +67,22 @@ Singleton {
     function r(n) { return Math.round(n * radius / 12) }
 
     readonly property int barHeight: 30      // keep in sync with BAR in osprey.lua
-    readonly property int dockIcon: 50
-    readonly property int dockReserve: 76    // keep in sync with DOCK in osprey.lua
+    // Desktop & Dock: icon size 32–80 (System Settings previews a size live via `dock preview`),
+    // magnification 0 (off)–1, auto-hide, and which screen edge the dock sits on.
+    function dockClamp(n) { return Math.max(32, Math.min(80, Math.round(n) || 50)) }
+    readonly property int dockSaved: dockClamp(prefs.dockSize)
+    property int dockPreview: 0
+    onDockSavedChanged: dockPreview = 0      // the saved size takes over from the preview
+    readonly property int dockIcon: dockPreview || dockSaved
+    readonly property real dockMagnify: Math.max(0, Math.min(1, prefs.dockMagnify))
+    readonly property bool dockAutohide: prefs.dockAutohide
+    readonly property string dockEdge: ["left", "right"].includes(prefs.dockPosition) ? prefs.dockPosition : "bottom"
+    // Space kept free for the dock; keep in sync with DOCK in osprey.lua.
+    readonly property int dockReserve: dockAutohide ? 0 : dockIcon + 26
+    IpcHandler {
+        target: "dock"
+        function preview(size: int): void { theme.dockPreview = size > 0 ? theme.dockClamp(size) : 0 }
+    }
 
     readonly property string share: "/usr/share/osprey"
     readonly property string shareUrl: "file:///usr/share/osprey"   // use for Image/IconImage sources
@@ -122,6 +136,10 @@ Singleton {
             property real textScale: 1
             property bool increaseContrast: false
             property bool osk: false
+            property int dockSize: 50
+            property real dockMagnify: 0.55
+            property bool dockAutohide: false
+            property string dockPosition: "bottom"
         }
     }
 }

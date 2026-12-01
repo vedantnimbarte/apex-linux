@@ -20,7 +20,8 @@ LUA_PATH = os.path.join(DIR, "settings.lua")
 APP = "/usr/share/osprey/settings"
 # Keys osprey.lua reads; changing one reloads Hyprland.
 HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors",
-             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods"}
+             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods",
+             "dockSize", "dockAutohide", "dockPosition"}
 
 
 def load():
@@ -106,7 +107,7 @@ PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "network", "vpn": "network"
          "login": "login", "startup": "login", "autostart": "login",
          "notifications": "notifications", "notification": "notifications",
          "firewall": "firewall", "ufw": "firewall", "usb": "usb", "usbguard": "usb",
-         "appearance": "appearance", "wallpaper": "appearance", "theme": "appearance", "themes": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop",
+         "appearance": "appearance", "wallpaper": "appearance", "theme": "appearance", "themes": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop", "widgets": "widgets", "widget": "widgets",
          "display": "displays", "displays": "displays", "monitor": "displays", "night": "displays", "sound": "sound",
          "audio": "sound", "focus": "focus", "keyboard": "keyboard", "trackpad": "trackpad", "mouse": "trackpad",
          "password": "password", "fingerprint": "password", "tpm": "password", "pin": "password", "encryption": "password", "printer": "printers", "printers": "printers", "ai": "ai",

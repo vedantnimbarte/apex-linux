@@ -82,7 +82,7 @@ PanelWindow {
 
     GridView {
         id: grid
-        anchors { top: searchBox.bottom; topMargin: 40; bottom: parent.bottom; bottomMargin: Theme.dockReserve + 20; horizontalCenter: parent.horizontalCenter }
+        anchors { top: searchBox.bottom; topMargin: 40; bottom: parent.bottom; bottomMargin: (Theme.dockEdge === "bottom" ? Theme.dockReserve : 0) + 20; horizontalCenter: parent.horizontalCenter }
         width: lp.cols * cellWidth
         cellWidth: 150
         cellHeight: 130

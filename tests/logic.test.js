@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/osprey/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops, autoPlace, parseStats, nextAlarm, countdown, ago, parseOffset, zoneName }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -129,6 +129,43 @@ const two = [{ id: 1, screen: "A" }, { id: 2, screen: "B" }, { id: 5, screen: "A
 assert.deepStrictEqual(L.desktops(two, "A"), [{ id: 1, n: 1 }, { id: 5, n: 2 }, { id: 7, n: 3 }])
 assert.deepStrictEqual(L.desktops(two, "B"), [{ id: 2, n: 1 }, { id: 3, n: 2 }, { id: 7, n: 3 }])
 assert.strictEqual(L.desktops(two).length, 5, "no screen: every desktop")
+
+// autoPlace: a right-aligned column from the top right; a new column to the left when it's full
+const m = { top: 50, right: 20, bottom: 100, gap: 10 }
+assert.deepStrictEqual(L.autoPlace([{ id: "a", w: 200, h: 200 }, { id: "b", w: 416, h: 200 }], 1000, 800, m),
+    { a: [780, 50], b: [564, 260] })
+const full = L.autoPlace([{ id: "a", w: 200, h: 300 }, { id: "b", w: 200, h: 300 }, { id: "c", w: 200, h: 300 }], 1000, 800, m)
+assert.deepStrictEqual(full.c, [570, 50], "third card doesn't fit under the dock: next column")
+assert.deepStrictEqual(L.autoPlace([], 1000, 800, m), {})
+
+// parseStats
+const st = L.parseStats(["cpu  100 0 50 800 50 0 0 0 0 0", "MemTotal:  1000 kB", "MemAvailable:  250 kB",
+                         "net 10 20", "net 5 1", "disk 1000 400", ""].join("\n"))
+assert.deepStrictEqual(st, { cpu: [1000, 850], mem: [1024000, 256000], net: [15, 21], disk: [409600, 1024000] })
+
+// nextAlarm: Tuesday 1 December 2026, 08:00
+const now = new Date(2026, 11, 1, 8, 0)
+assert.strictEqual(L.nextAlarm([], now), null)
+assert.strictEqual(L.nextAlarm([{ time: "09:00", days: [], on: false }], now), null, "off")
+assert.strictEqual(L.nextAlarm([{ time: "07:30", days: [] }], now).at.getDate(), 2, "once, already past today: tomorrow")
+const weekday = L.nextAlarm([{ time: "07:00", days: [1, 2, 3, 4, 5], label: "Work" }, { time: "09:00", days: [6, 7] }], now)
+assert.strictEqual(weekday.label, "Work")
+assert.strictEqual(weekday.at.getDate(), 2, "Wednesday 07:00 beats Saturday 09:00")
+assert.strictEqual(L.nextAlarm([{ time: "07:00", days: [2] }], now).at.getDate(), 8, "Tuesdays only, past today: next week")
+
+// countdown, ago, parseOffset, zoneName
+assert.strictEqual(L.countdown(245), "4:05")
+assert.strictEqual(L.countdown(3723), "1:02:03")
+assert.strictEqual(L.countdown(-5), "0:00")
+assert.strictEqual(L.ago(30), "just now")
+assert.strictEqual(L.ago(300), "5 min ago")
+assert.strictEqual(L.ago(7200), "2 h ago")
+assert.strictEqual(L.ago(90000), "yesterday")
+assert.strictEqual(L.ago(3 * 86400), "3 days ago")
+assert.strictEqual(L.parseOffset("+0530"), 330)
+assert.strictEqual(L.parseOffset("-0800"), -480)
+assert.strictEqual(L.parseOffset("junk"), 0)
+assert.strictEqual(L.zoneName("America/New_York"), "New York")
 
 console.log("logic.js: all checks passed")
 

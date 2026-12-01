@@ -1,28 +1,35 @@
 import QtQuick
 
 // One dock tile: icon, running dot, name label on hover, bounce while launching.
-// The tile is a fixed-height slot; the icon sits on its bottom edge and grows upward.
+// The tile is a fixed-depth slot; the icon sits on the screen-edge side and grows away from it.
 Item {
     id: tile
     property real size: Theme.dockIcon
     property string source
     property string label
     property bool running: false
+    readonly property string edge: Theme.dockEdge       // bottom | left | right
+    readonly property bool vertical: edge !== "bottom"
+    property real hop: 0                                // bounce distance, away from the edge
     default property alias overlay: face.data     // extra content drawn over the icon
     signal clicked()
     signal rightClicked()
 
     function bounce() { bounceAnim.restart() }
 
-    width: size
-    height: Theme.dockIcon * 1.6
+    width: vertical ? Theme.dockIcon * 1.6 : size
+    height: vertical ? size : Theme.dockIcon * 1.6
 
     Item {
         id: face
         width: tile.size
         height: tile.size
-        anchors.bottom: parent.bottom
-        transform: Translate { id: lift }
+        x: tile.edge === "left" ? 0 : tile.edge === "right" ? tile.width - width : 0
+        y: tile.vertical ? 0 : tile.height - height
+        transform: Translate {
+            x: tile.edge === "left" ? tile.hop : tile.edge === "right" ? -tile.hop : 0
+            y: tile.vertical ? 0 : -tile.hop
+        }
 
         AppTile {
             visible: tile.source !== ""
@@ -34,13 +41,14 @@ Item {
     SequentialAnimation {
         id: bounceAnim
         loops: 2
-        NumberAnimation { target: lift; property: "y"; to: -Theme.dockIcon * 0.4; duration: 280; easing.type: Easing.OutQuad }
-        NumberAnimation { target: lift; property: "y"; to: 0; duration: 280; easing.type: Easing.InQuad }
+        NumberAnimation { target: tile; property: "hop"; to: Theme.dockIcon * 0.4; duration: 280; easing.type: Easing.OutQuad }
+        NumberAnimation { target: tile; property: "hop"; to: 0; duration: 280; easing.type: Easing.InQuad }
     }
 
     Rectangle {
         visible: tile.running
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 2 }
+        x: tile.edge === "left" ? -6 : tile.edge === "right" ? tile.width + 2 : (tile.width - width) / 2
+        y: tile.vertical ? (tile.height - height) / 2 : tile.height + 2
         width: 4; height: 4; radius: 2
         color: Theme.text
         opacity: 0.8
@@ -48,8 +56,9 @@ Item {
 
     Rectangle {
         visible: mouse.containsMouse && tile.label !== ""
-        anchors { horizontalCenter: face.horizontalCenter; bottom: face.top; bottomMargin: 8 }
-        width: name.implicitWidth + 18
+        x: tile.edge === "left" ? face.x + face.width + 8 : tile.edge === "right" ? face.x - width - 8 : face.x + (face.width - width) / 2
+        y: tile.vertical ? face.y + (face.height - height) / 2 : face.y - height - 8
+        width: name.width + 18
         height: 24
         radius: Theme.r(7)
         color: Theme.panel
@@ -57,6 +66,8 @@ Item {
         Text {
             id: name
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, 220)     // long window titles, mostly beside a side dock
+            elide: Text.ElideRight
             text: tile.label
             color: Theme.text
             font { family: Theme.font; pixelSize: Theme.t(12) }

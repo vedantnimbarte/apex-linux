@@ -1,0 +1,99 @@
+#!/usr/bin/python3
+"""osprey-events [DAYS]: calendar events from now to the end of DAYS days (default 2: today and tomorrow), as
+JSON [{"title", "start", "end", "allDay", "calendar", "color"}] sorted by start (Unix seconds). Reads
+evolution-data-server, where GNOME Calendar and Internet Accounts keep them. Prints [] when it can't."""
+import json
+import sys
+import time
+
+
+def unix(t, zone):
+    """ICalTime -> Unix seconds. Dates and floating times are local."""
+    if t.is_date() or zone is None:
+        return time.mktime((t.get_year(), t.get_month(), t.get_day(), t.get_hour(), t.get_minute(), t.get_second(), 0, 0, -1))
+    return t.as_timet_with_zone(zone)
+
+
+def events(days):
+    import gi
+    gi.require_version("EDataServer", "1.2")
+    gi.require_version("ECal", "2.0")
+    gi.require_version("ICalGLib", "3.0")
+    from gi.repository import ECal, EDataServer, GLib, ICalGLib
+
+    now = time.time()
+    lt = time.localtime(now)
+    end = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + days, 0, 0, 0, 0, 0, -1))
+    utc = ICalGLib.Timezone.get_utc_timezone()
+    stamp = lambda s: time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(s))
+    query = '(occur-in-time-range? (make-time "%s") (make-time "%s"))' % (stamp(now), stamp(end))
+    out = []
+    registry = EDataServer.SourceRegistry.new_sync(None)
+    for source in registry.list_enabled(EDataServer.SOURCE_EXTENSION_CALENDAR):
+        try:
+            client = ECal.Client.connect_sync(source, ECal.ClientSourceType.EVENTS, 10, None)
+            r = client.get_object_list_as_comps_sync(query, None)
+            comps = r[1] if isinstance(r, tuple) else r
+        except GLib.Error:
+            continue        # offline account, calendar that won't open
+        color = source.get_extension(EDataServer.SOURCE_EXTENSION_CALENDAR).get_color() or ""
+
+        def zone_of(dt):
+            tzid = dt.get_tzid()
+            if dt.get_value().is_utc() or tzid == "UTC":
+                return utc
+            if not tzid:
+                return None
+            try:
+                z = client.get_timezone_sync(tzid, None)
+                return z[1] if isinstance(z, tuple) else z
+            except GLib.Error:
+                return None
+
+        for comp in comps or []:
+            s = comp.get_dtstart()
+            if s is None or s.get_value() is None:
+                continue
+            zone = zone_of(s)
+            start = unix(s.get_value(), zone)
+            e = comp.get_dtend()
+            all_day = s.get_value().is_date()
+            length = (unix(e.get_value(), zone_of(e)) - start) if e and e.get_value() else (86400 if all_day else 0)
+            summary = comp.get_summary()
+            title = (summary.get_value() if summary else "") or "Untitled"
+            starts = [start]
+            if comp.has_recurrences():
+                # ponytail: rules and EXDATEs only; a moved or edited single instance shows at its old time too.
+                # Use e_cal_client_generate_instances once PyGObject can take its GError callback.
+                skip = {unix(x.get_value(), zone) for x in (comp.get_exdates() or []) if x.get_value()}
+                starts = []
+                for rule in comp.get_rrules() or []:
+                    it = ICalGLib.RecurIterator.new(rule, s.get_value())
+                    for _ in range(2000):
+                        t = it.next()
+                        if t is None or t.is_null_time():
+                            break
+                        u = unix(t, zone)
+                        if u >= end:
+                            break
+                        if u + length > now and u not in skip:
+                            starts.append(u)
+            for u in starts:
+                if u < end and u + length > now:
+                    out.append({"title": title, "start": int(u), "end": int(u + length), "allDay": all_day,
+                                "calendar": source.get_display_name(), "color": color})
+    return sorted(out, key=lambda x: (x["start"], x["title"]))
+
+
+def main(argv):
+    days = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 2
+    try:
+        print(json.dumps(events(max(1, min(days, 31)))))
+    except Exception as e:        # typelibs missing, no session bus, evolution-data-server not running
+        print("osprey-events:", e, file=sys.stderr)
+        print("[]")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

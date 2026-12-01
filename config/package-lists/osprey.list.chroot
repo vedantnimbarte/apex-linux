@@ -179,6 +179,9 @@ btop
 opus-tools
 # More apps, out of the box (Osprey names some: packaging/postinst rename_apps)
 gnome-calendar
+# Up Next widget (osprey-events reads its events)
+gir1.2-ecal-2.0
+gir1.2-edataserver-1.2
 gnome-contacts
 thunderbird
 amberol
