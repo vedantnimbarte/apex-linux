@@ -1,0 +1,3 @@
+## Osprey: the rules above can't be changed until the next restart (as CIS asks), so an intruder with root
+## can't quietly switch auditing off. To change them: edit rules.d, then restart.
+-e 2

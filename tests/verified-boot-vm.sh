@@ -1,14 +1,14 @@
 #!/bin/bash
 # Verified boot end to end (docs/verified-boot.md) in a VM with Secure Boot on and a TPM: OVMF with Microsoft's
-# keys, swtpm, Debian's signed shim, GRUB and kernel. Installs a small Debian 13 the way Opal's installer lays
-# it out (EFI, /boot, LUKS2 with Btrfs @) with Opal's boot files, then boots it over the serial console:
+# keys, swtpm, Debian's signed shim, GRUB and kernel. Installs a small Debian 13 the way Osprey's installer lays
+# it out (EFI, /boot, LUKS2 with Btrfs @) with Osprey's boot files, then boots it over the serial console:
 #   1 GRUB as installed (disk password): settings-root verified-boot on
 #   2 MokManager enrolls the key with the code it printed; the signed image starts; settings-root tpm on
 #   3 the signed image + the PIN unlocks; update-initramfs rebuilds and re-signs the image
 #   4 GRUB's normal entry (verified-boot menu): no PIN asked, the disk password
 #   5 attack: GRUB boots Debian's signed kernel with an initramfs that replays the image's PCR 11 measurements
 #     and carries its signature; the right PIN is typed: the TPM must refuse (PCR 7)
-#   6 attack: same, after GRUB first loads the signed image (so shim records Opal's key too): must refuse
+#   6 attack: same, after GRUB first loads the signed image (so shim records Osprey's key too): must refuse
 #   7 the rebuilt image + the PIN unlocks again
 #   8 a damaged image: shim refuses it (two "Verification failed" messages to confirm, MokManager times out),
 #     the firmware goes on to GRUB, the disk password
@@ -17,7 +17,7 @@
 #   sudo bash tests/verified-boot-vm.sh
 # Without installing anything: unpack qemu-system-x86 (and the libraries it lacks), qemu-system-data, ovmf, swtpm,
 # swtpm-libs, libtpms0 and debootstrap into a folder and pass it as VBTEST_ROOT=/that/folder.
-# VBTEST_DIR (default /var/tmp/opal-vbtest) keeps the disk image; VBTEST_REUSE=1 starts again from the one
+# VBTEST_DIR (default /var/tmp/osprey-vbtest) keeps the disk image; VBTEST_REUSE=1 starts again from the one
 # already built. VBTEST_ONLY=N stops after boot N.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
@@ -30,7 +30,7 @@ if [ -n "$R" ]; then
 fi
 if [ -z "${VBTEST_NS:-}" ]; then exec env VBTEST_NS=1 unshare -m --propagation private bash "$0" "$@"; fi
 OVMF=$R/usr/share/OVMF
-W=${VBTEST_DIR:-/var/tmp/opal-vbtest}
+W=${VBTEST_DIR:-/var/tmp/osprey-vbtest}
 PASS=recovery-pass-1 PIN=482916
 M=$W/mnt
 mkdir -p "$W" "$M"
@@ -39,7 +39,7 @@ cleanup() {
 	set +e
 	[ -n "${swtpm_pid:-}" ] && kill "$swtpm_pid" 2>/dev/null
 	for m in $(findmnt -rno TARGET | grep "^$M" | sort -r); do umount -l "$m"; done
-	[ -e /dev/mapper/opalroot ] && cryptsetup close opalroot
+	[ -e /dev/mapper/ospreyroot ] && cryptsetup close ospreyroot
 	[ -n "$loop" ] && losetup -d "$loop"
 }
 trap cleanup EXIT
@@ -61,21 +61,21 @@ build_disk() {
 	mkfs.vfat -F 32 -n EFI "${loop}p1" >/dev/null
 	mkfs.ext4 -q -L boot "${loop}p2"
 	printf %s "$PASS" | cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --batch-mode "${loop}p3" -
-	printf %s "$PASS" | cryptsetup open --key-file - "${loop}p3" opalroot
-	mkfs.btrfs -q /dev/mapper/opalroot
-	mount /dev/mapper/opalroot "$M"; btrfs -q subvolume create "$M/@"; umount "$M"
-	mount -o subvol=@ /dev/mapper/opalroot "$M"
+	printf %s "$PASS" | cryptsetup open --key-file - "${loop}p3" ospreyroot
+	mkfs.btrfs -q /dev/mapper/ospreyroot
+	mount /dev/mapper/ospreyroot "$M"; btrfs -q subvolume create "$M/@"; umount "$M"
+	mount -o subvol=@ /dev/mapper/ospreyroot "$M"
 	mkdir -p "$M/boot"; mount "${loop}p2" "$M/boot"; mkdir -p "$M/boot/efi"; mount "${loop}p1" "$M/boot/efi"
 	mkdir -p "$W/cache"
 	debootstrap --variant=minbase --cache-dir="$W/cache" trixie "$M" http://deb.debian.org/debian >/dev/null
 	esp=$(blkid -s UUID -o value "${loop}p1") boot=$(blkid -s UUID -o value "${loop}p2")
-	root=$(blkid -s UUID -o value /dev/mapper/opalroot) luks=$(cryptsetup luksUUID "${loop}p3")
+	root=$(blkid -s UUID -o value /dev/mapper/ospreyroot) luks=$(cryptsetup luksUUID "${loop}p3")
 	# As the install engine writes them.
 	printf 'UUID=%s  /  btrfs  subvol=@,compress=zstd:1,noatime  0 0\nUUID=%s  /boot  ext4  defaults,noatime  0 2\nUUID=%s  /boot/efi  vfat  umask=0077  0 1\n' \
 		"$root" "$boot" "$esp" > "$M/etc/fstab"
-	echo "opalroot UUID=$luks none luks,discard" > "$M/etc/crypttab"
+	echo "ospreyroot UUID=$luks none luks,discard" > "$M/etc/crypttab"
 	echo vbtest > "$M/etc/hostname"
-	install -D -m 644 -t "$M/etc/default/grub.d" "$INC/etc/default/grub.d/opal.cfg"
+	install -D -m 644 -t "$M/etc/default/grub.d" "$INC/etc/default/grub.d/osprey.cfg"
 	echo 'GRUB_CMDLINE_LINUX="console=ttyS0,115200"' > "$M/etc/default/grub.d/zz-vbtest.cfg"   # the test's serial console
 	# Each boot runs /boot/vbtest-step (written by this script), then powers off.
 	cat > "$M/etc/systemd/system/vbtest.service" <<-'EOF'
@@ -99,29 +99,29 @@ build_disk() {
 	chroot "$M" systemctl enable vbtest.service >/dev/null 2>&1
 	chroot "$M" systemctl mask serial-getty@ttyS0.service >/dev/null 2>&1   # its hangup would cut the step's output
 	# As the install engine runs it, plus the removable path (no boot entries in the VM's firmware yet).
-	chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Opal --uefi-secure-boot --no-nvram >/dev/null 2>&1
+	chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Osprey --uefi-secure-boot --no-nvram >/dev/null 2>&1
 	chroot "$M" grub-install --target=x86_64-efi --efi-directory=/boot/efi --uefi-secure-boot --removable --no-nvram >/dev/null 2>&1
 	chroot "$M" update-grub >/dev/null 2>&1
 	for d in sys proc dev/pts dev boot/efi boot; do umount "$M/$d"; done
-	umount "$M"; cryptsetup close opalroot
+	umount "$M"; cryptsetup close ospreyroot
 	losetup -d "$loop"; loop=""
 	cp --sparse=always "$W/disk.img" "$W/disk.fresh.img"
 }
-fresh() { # the installed system before any boot, with this checkout's Opal files; new firmware variables and TPM
+fresh() { # the installed system before any boot, with this checkout's Osprey files; new firmware variables and TPM
 	cp --sparse=always "$W/disk.fresh.img" "$W/disk.img"
 	attach
-	printf %s "$PASS" | cryptsetup open --key-file - "${loop}p3" opalroot
-	mount -o subvol=@ /dev/mapper/opalroot "$M"; mount "${loop}p2" "$M/boot"; mount "${loop}p1" "$M/boot/efi"
-	install -D -m 755 -t "$M/usr/lib/opal" "$INC/usr/lib/opal/settings-root" "$INC/usr/lib/opal/verified-boot"
-	install -D -m 755 -t "$M/etc/initramfs/post-update.d" "$INC/etc/initramfs/post-update.d/opal-verified-boot"
-	install -D -m 755 -t "$M/etc/kernel/postrm.d" "$INC/etc/kernel/postrm.d/zz-opal-verified-boot"
-	for f in hooks/opal-tpm hooks/opal-overlay scripts/init-premount/opal-tpm scripts/local-bottom/opal-overlay; do
+	printf %s "$PASS" | cryptsetup open --key-file - "${loop}p3" ospreyroot
+	mount -o subvol=@ /dev/mapper/ospreyroot "$M"; mount "${loop}p2" "$M/boot"; mount "${loop}p1" "$M/boot/efi"
+	install -D -m 755 -t "$M/usr/lib/osprey" "$INC/usr/lib/osprey/settings-root" "$INC/usr/lib/osprey/verified-boot"
+	install -D -m 755 -t "$M/etc/initramfs/post-update.d" "$INC/etc/initramfs/post-update.d/osprey-verified-boot"
+	install -D -m 755 -t "$M/etc/kernel/postrm.d" "$INC/etc/kernel/postrm.d/zz-osprey-verified-boot"
+	for f in hooks/osprey-tpm hooks/osprey-overlay scripts/init-premount/osprey-tpm scripts/local-bottom/osprey-overlay; do
 		install -D -m 755 "$INC/etc/initramfs-tools/$f" "$M/etc/initramfs-tools/$f"
 	done
 	for d in dev dev/pts proc sys; do mount --bind "/$d" "$M/$d"; done
 	chroot "$M" update-initramfs -u -k all >/dev/null 2>&1
 	for d in sys proc dev/pts dev boot/efi boot; do umount "$M/$d"; done
-	umount "$M"; cryptsetup close opalroot
+	umount "$M"; cryptsetup close ospreyroot
 	losetup -d "$loop"; loop=""
 	cp "$OVMF/OVMF_VARS_4M.ms.fd" "$W/vars.fd"    # Microsoft's keys, Secure Boot on
 	rm -rf "$W/tpm"; mkdir -p "$W/tpm"
@@ -144,7 +144,7 @@ out, seen, deadline = b"", 0, time.time() + 420
 DOWN, ENTER = b"\x1b[B", b"\r"
 rules = [  # (pattern, keys): answers each new match
     (rb"Please unlock disk", pw.encode() + ENTER),
-    (rb"Opal PIN \(leave empty", pin.encode() + ENTER),
+    (rb"Osprey PIN \(leave empty", pin.encode() + ENTER),
     (rb"Verification failed", ENTER),                   # shim's message for a damaged image: OK
 ]
 # MokManager redraws its screens, so it gets a timed sequence: any key, Enroll MOK, Continue, Yes, the code,
@@ -217,35 +217,35 @@ asked() { grep -q "$2" "$W/$1.log"; }
 
 [ "${VBTEST_REUSE:-}" = 1 ] && [ -f "$W/disk.fresh.img" ] || build_disk
 fresh
-REPORT='echo "VBTEST tpm=$(cat /run/opal/tpm-unlock 2>/dev/null || echo none)"; /usr/lib/opal/settings-root verified-boot status | sed "s/^/VBTEST status: /"'
+REPORT='echo "VBTEST tpm=$(cat /run/osprey/tpm-unlock 2>/dev/null || echo none)"; /usr/lib/osprey/settings-root verified-boot status | sed "s/^/VBTEST status: /"'
 
 boot 1-enable "$REPORT
-grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Opal --uefi-secure-boot >/dev/null 2>&1
-/usr/lib/opal/settings-root verified-boot on 2>&1 | sed 's/^/VBTEST on: /'
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Osprey --uefi-secure-boot >/dev/null 2>&1
+/usr/lib/osprey/settings-root verified-boot on 2>&1 | sed 's/^/VBTEST on: /'
 efibootmgr | sed 's/^/VBTEST efi: /'"
 code=$(sed -n 's/.*type the code \([0-9]\{8\}\).*/\1/p' "$W/1-enable.log" | head -1)
 check "verified boot on asks for a MOK enrollment code" test -n "$code"
 
 boot 2-enroll "$REPORT
-printf '%s\n%s\n' '$PASS' '$PIN' | /usr/lib/opal/settings-root tpm on 2>&1 | sed 's/^/VBTEST tpm-on: /'
-grep VERIFIED /etc/opal/tpm-unlock | sed 's/^/VBTEST conf: /'"
+printf '%s\n%s\n' '$PASS' '$PIN' | /usr/lib/osprey/settings-root tpm on 2>&1 | sed 's/^/VBTEST tpm-on: /'
+grep VERIFIED /etc/osprey/tpm-unlock | sed 's/^/VBTEST conf: /'"
 code=""     # nothing more to enroll: later MokManager screens are left to time out
 check "MokManager enrolled the key" grep -q "VBTEST status: key: enrolled" "$W/2-enroll.log"
 check "shim started the signed image" grep -q "VBTEST status: this start: verified" "$W/2-enroll.log"
 check "the PIN is tied to verified boot" grep -q "VBTEST conf: VERIFIED=1" "$W/2-enroll.log"
 
 boot 3-pin "$REPORT
-before=\$(sha256sum /boot/efi/EFI/Opal/opal.efi | cut -c1-16)
+before=\$(sha256sum /boot/efi/EFI/Osprey/osprey.efi | cut -c1-16)
 update-initramfs -u >/dev/null 2>&1
-echo \"VBTEST rebuilt=\$( [ \"\$(sha256sum /boot/efi/EFI/Opal/opal.efi | cut -c1-16)\" != \"\$before\" ] && sbverify --cert /etc/opal/verified-boot/mok.crt /boot/efi/EFI/Opal/opal.efi >/dev/null 2>&1 && echo yes || echo no)\"
-/usr/lib/opal/settings-root verified-boot menu 2>&1 | sed 's/^/VBTEST menu: /'"
+echo \"VBTEST rebuilt=\$( [ \"\$(sha256sum /boot/efi/EFI/Osprey/osprey.efi | cut -c1-16)\" != \"\$before\" ] && sbverify --cert /etc/osprey/verified-boot/mok.crt /boot/efi/EFI/Osprey/osprey.efi >/dev/null 2>&1 && echo yes || echo no)\"
+/usr/lib/osprey/settings-root verified-boot menu 2>&1 | sed 's/^/VBTEST menu: /'"
 check "signed image + PIN unlocks" test "$(v 3-pin tpm)" = unlocked
 check "update-initramfs rebuilt and re-signed the image" test "$(v 3-pin rebuilt)" = yes
 
-# The attacker's initramfs: Opal's own, plus the image's PCR signature, plus commands that extend PCR 11 with
+# The attacker's initramfs: Osprey's own, plus the image's PCR signature, plus commands that extend PCR 11 with
 # exactly what systemd-stub measures for the image (all public: the image is on the unencrypted EFI partition).
 attach; mount "${loop}p1" "$M"
-python3 - "$M/EFI/Opal/opal.efi" "$W/evil" <<'EOF'
+python3 - "$M/EFI/Osprey/osprey.efi" "$W/evil" <<'EOF'
 import hashlib, os, struct, sys
 pe, out = sys.argv[1], sys.argv[2]
 d = open(pe, "rb").read()
@@ -285,8 +285,8 @@ mkdir -p "$W/evil/scripts/init-premount"
 sed -e '/^if \[ -n "\$SIG" \]; then$/i for c in /vbtest-replay/*.bin; do cat "$c" > /dev/tpmrm0; done' \
 	-e '/^\ttrap /a echo "VBTEST evil-pcr11=$(tr A-F a-f < /sys/class/tpm/tpm0/pcr-sha256/11)" > /dev/console' \
 	-e '/out=\$(PIN=/a echo "VBTEST evil-unlock=$(echo $out)" > /dev/console' \
-	"$INC/etc/initramfs-tools/scripts/init-premount/opal-tpm" > "$W/evil/scripts/init-premount/opal-tpm"
-chmod 755 "$W/evil/scripts/init-premount/opal-tpm"
+	"$INC/etc/initramfs-tools/scripts/init-premount/osprey-tpm" > "$W/evil/scripts/init-premount/osprey-tpm"
+chmod 755 "$W/evil/scripts/init-premount/osprey-tpm"
 (cd "$W/evil" && find .extra vbtest-replay scripts | cpio -o -H newc --quiet) > "$M/boot/evil.cpio"
 root=$(sed -n 's/^.*root=UUID=\([0-9a-f-]*\).*/\1/p' "$M/boot/grub/grub.cfg" | head -1)
 bootuuid=$(blkid -s UUID -o value "${loop}p2")
@@ -299,7 +299,7 @@ menuentry 'attack: replay' --id attack-replay {
 menuentry 'attack: load the signed image first' --id attack-chain {
 	search --no-floppy --fs-uuid --set=root $bootuuid
 	search --no-floppy --fs-uuid --set=esp $(blkid -s UUID -o value "${loop}p1")
-	chainloader (\$esp)/EFI/Opal/opal.efi
+	chainloader (\$esp)/EFI/Osprey/osprey.efi
 	linux /vmlinuz-$ver root=UUID=$root ro rootflags=subvol=@ console=ttyS0,115200
 	initrd /initrd.img-$ver /evil.cpio
 }
@@ -314,14 +314,14 @@ if [ -x /usr/lib/systemd/systemd-measure ]; then   # what ukify signed comes fro
 fi
 
 boot 4-grub "$REPORT
-/usr/lib/opal/settings-root verified-boot menu >/dev/null; grub-editenv /boot/grub/grubenv set next_entry=attack-replay"
+/usr/lib/osprey/settings-root verified-boot menu >/dev/null; grub-editenv /boot/grub/grubenv set next_entry=attack-replay"
 check "GRUB's normal entry: no PIN asked" test "$(v 4-grub tpm)" = "skipped: not started from the verified boot image"
 check "GRUB's normal entry: the disk password works" grep -q "VBTEST step-done" "$W/4-grub.log"
 
 boot 5-attack-replay "$REPORT
-/usr/lib/opal/settings-root verified-boot menu >/dev/null; grub-editenv /boot/grub/grubenv set next_entry=attack-chain"
+/usr/lib/osprey/settings-root verified-boot menu >/dev/null; grub-editenv /boot/grub/grubenv set next_entry=attack-chain"
 check "attack: PCR 11 replayed to the signed value" test "$(v 5-attack-replay evil-pcr11)" = "$expected"
-check "attack: the PIN was typed" asked 5-attack-replay "Opal PIN"
+check "attack: the PIN was typed" asked 5-attack-replay "Osprey PIN"
 refused() { [ "$(v "$1" tpm)" != unlocked ] && [[ $(v "$1" evil-unlock) == "Failed to unseal secret using TPM2: Operation not permitted"* ]]; }
 check "attack: the TPM refused the right PIN (policy, not an error)" refused 5-attack-replay
 
@@ -333,16 +333,16 @@ boot 7-pin "$REPORT"
 check "rebuilt image + PIN unlocks" test "$(v 7-pin tpm)" = unlocked
 
 attach; mount "${loop}p1" "$M"
-printf 'damaged' | dd of="$M/EFI/Opal/opal.efi" bs=1 seek=$(( $(stat -c %s "$M/EFI/Opal/opal.efi") / 2 )) conv=notrunc status=none
+printf 'damaged' | dd of="$M/EFI/Osprey/osprey.efi" bs=1 seek=$(( $(stat -c %s "$M/EFI/Osprey/osprey.efi") / 2 )) conv=notrunc status=none
 umount "$M"; detach
 boot 8-damaged "$REPORT
-/usr/lib/opal/verified-boot build; sbverify --cert /etc/opal/verified-boot/mok.crt /boot/efi/EFI/Opal/opal.efi >/dev/null 2>&1 && echo 'VBTEST repaired=yes'
-/usr/lib/opal/settings-root verified-boot off 2>&1 | sed 's/^/VBTEST off: /'"
+/usr/lib/osprey/verified-boot build; sbverify --cert /etc/osprey/verified-boot/mok.crt /boot/efi/EFI/Osprey/osprey.efi >/dev/null 2>&1 && echo 'VBTEST repaired=yes'
+/usr/lib/osprey/settings-root verified-boot off 2>&1 | sed 's/^/VBTEST off: /'"
 check "damaged image: started through GRUB instead" test "$(v 8-damaged tpm)" = "skipped: not started from the verified boot image"
 check "damaged image: rebuilt by verified-boot build" test "$(v 8-damaged repaired)" = yes
 
 boot 9-off "$REPORT
-efibootmgr | grep -q 'Opal (verified boot)' || echo 'VBTEST entry=gone'"
+efibootmgr | grep -q 'Osprey (verified boot)' || echo 'VBTEST entry=gone'"
 check "off: GRUB again, no PIN" test "$(v 9-off tpm)" = none
 check "off: status" grep -q "VBTEST status: verified boot: off" "$W/9-off.log"
 check "off: the boot entry is gone" test "$(v 9-off entry)" = gone

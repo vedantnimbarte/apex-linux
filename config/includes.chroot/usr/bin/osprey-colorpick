@@ -1,0 +1,8 @@
+#!/bin/sh
+# osprey-colorpick: click anywhere on screen to copy that pixel's colour (#rrggbb). ⌃⌘C, or Spotlight.
+pos=$(slurp -p -b 00000000) || exit 0
+# A 1×1 PPM at scale 1: the last three bytes are the pixel.
+hex=$(grim -s 1 -g "$pos" -t ppm - | python3 -c 'import sys; print("#%02x%02x%02x" % tuple(sys.stdin.buffer.read()[-3:]))') || exit 1
+printf %s "$hex" | wl-copy
+notify-send -a "Colour Picker" -i color-select "Colour copied" "$hex"
+echo "$hex"

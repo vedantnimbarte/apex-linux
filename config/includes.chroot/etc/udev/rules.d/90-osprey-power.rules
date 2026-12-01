@@ -1,0 +1,2 @@
+# Osprey: re-check the power profile when a laptop is plugged in or unplugged (see /usr/lib/osprey/power-profile).
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/bin/systemctl --no-block restart osprey-power.service"

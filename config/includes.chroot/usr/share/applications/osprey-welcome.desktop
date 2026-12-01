@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Osprey
+Comment=A quick tour: Search, Overview, windows, themes and more
+Exec=osprey-welcome
+Icon=help-about
+StartupWMClass=osprey-welcome
+Terminal=false
+Categories=System;Documentation;
+Keywords=welcome;tour;tips;help;shortcuts;getting started;

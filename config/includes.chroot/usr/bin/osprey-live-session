@@ -1,0 +1,7 @@
+#!/bin/sh
+# Live USB session (started by greetd): the full-screen installer first; "Try Osprey" continues to
+# the desktop, where the dock's "Install Osprey" can reopen the installer.
+if [ ! -e "$XDG_RUNTIME_DIR/osprey-try" ]; then
+	Hyprland -c /usr/share/osprey/installer/hyprland.lua >/dev/null 2>&1
+fi
+exec systemd-cat -t hyprland start-hyprland

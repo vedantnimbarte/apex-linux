@@ -19,23 +19,23 @@ jobs:
       - name: Shell logic (node)
         run: node tests/logic.test.js
 
-      - name: Desktops (lua, opal.lua against a fake Hyprland)
+      - name: Desktops (lua, osprey.lua against a fake Hyprland)
         run: |
           sudo apt-get install -y -qq lua5.4 >/dev/null
           lua5.4 tests/desktops.test.lua
 
       - name: Translation template is current (python3 tools/i18n.py template)
-        run: python3 tools/i18n.py template && git diff --exit-code config/includes.chroot/usr/share/opal/i18n/template.json
+        run: python3 tools/i18n.py template && git diff --exit-code config/includes.chroot/usr/share/osprey/i18n/template.json
 
       - name: Python tests
         run: |
           set -e
           for t in tests/test_*.py; do echo "== $t"; python3 "$t"; done
 
-      - name: Syntax of scripts in usr/bin and usr/lib/opal
+      - name: Syntax of scripts in usr/bin and usr/lib/osprey
         run: |
           fail=0
-          for f in config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/opal/*; do
+          for f in config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/osprey/*; do
             [ -f "$f" ] || continue
             case "$(head -1 "$f")" in
             '#!'*bash*) bash -n "$f" || fail=1 ;;
@@ -53,12 +53,12 @@ jobs:
       - name: AppArmor profiles of the root helpers parse
         run: bash tools/apparmor-check.sh parse
 
-      - name: opal-desktop package builds
+      - name: osprey-desktop package builds
         run: bash package.sh dist && dpkg-deb -I dist/*.deb | grep -E 'Package|Version'
 
       # Error severity only (real bugs, not style). Not blocking until the existing scripts are known clean.
       - name: shellcheck (errors)
         continue-on-error: true
         run: |
-          grep -l '^#!.*\(bash\|/sh\)' config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/opal/* |
+          grep -l '^#!.*\(bash\|/sh\)' config/includes.chroot/usr/bin/* config/includes.chroot/usr/lib/osprey/* |
             xargs shellcheck -S error build.sh tests/*.sh

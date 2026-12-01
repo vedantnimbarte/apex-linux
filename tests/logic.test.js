@@ -2,7 +2,7 @@
 const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
-const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/opal/shell/logic.js"), "utf8")
+const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/osprey/shell/logic.js"), "utf8")
 const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops }")()
 
 // calc
@@ -133,17 +133,17 @@ assert.strictEqual(L.desktops(two).length, 5, "no screen: every desktop")
 console.log("logic.js: all checks passed")
 
 // ---------------------------------------------------------------- keyboard shortcuts (settings/shortcuts.js)
-const OPAL = path.join(__dirname, "../config/includes.chroot/usr/share/opal")
-const K = new Function(fs.readFileSync(path.join(OPAL, "settings/shortcuts.js"), "utf8").replace(/^\.pragma library.*$/m, "") +
+const OSPREY = path.join(__dirname, "../config/includes.chroot/usr/share/osprey")
+const K = new Function(fs.readFileSync(path.join(OSPREY, "settings/shortcuts.js"), "utf8").replace(/^\.pragma library.*$/m, "") +
     "; return { parse, norm, split, expand, keysOf, isOff, changed, conflict, withKeys, withOff, withReset, fromQt, caps, isMouse }")()
-const cat = K.parse(fs.readFileSync(path.join(OPAL, "shortcuts.txt"), "utf8"))
+const cat = K.parse(fs.readFileSync(path.join(OSPREY, "shortcuts.txt"), "utf8"))
 assert.ok(cat.length > 80)
 assert.ok(cat.every(e => e.id && e.keys && e.name && e.cat), "every row has id, keys, name, category")
 assert.strictEqual(new Set(cat.map(e => e.id)).size, cat.length, "ids are unique")
 // no two defaults share a combo
 for (const e of cat) assert.strictEqual(K.conflict(cat, {}, e.id, e.keys.split(",")[0].trim()), null, e.id + " clashes")
-// every id has an action in opal.lua
-const lua = fs.readFileSync(path.join(OPAL, "hypr/opal.lua"), "utf8")
+// every id has an action in osprey.lua
+const lua = fs.readFileSync(path.join(OSPREY, "hypr/osprey.lua"), "utf8")
 for (const e of cat) assert.ok(lua.includes(`["${e.id}"] = `) || new RegExp(`[\\s,]${e.id} = `).test(lua), "no action for " + e.id)
 
 assert.strictEqual(K.norm("ctrl + super + c"), K.norm("SUPER + CTRL + C"))

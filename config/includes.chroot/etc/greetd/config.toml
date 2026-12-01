@@ -1,8 +1,8 @@
 [terminal]
 vt = 7
 
-# Opal login screen: a minimal Hyprland running the Quickshell greeter.
-# Output goes to the journal (tag opal-greeter), not over the boot screen.
+# Osprey login screen: a minimal Hyprland running the Quickshell greeter.
+# Output goes to the journal (tag osprey-greeter), not over the boot screen.
 [default_session]
-command = "systemd-cat -t opal-greeter Hyprland -c /usr/share/opal/greeter/hyprland.lua"
+command = "systemd-cat -t osprey-greeter Hyprland -c /usr/share/osprey/greeter/hyprland.lua"
 user = "_greetd"

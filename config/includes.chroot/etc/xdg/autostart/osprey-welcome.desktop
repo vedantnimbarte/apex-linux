@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Osprey
+Comment=The Welcome tour, once, at the first login
+Exec=osprey-welcome --login
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications

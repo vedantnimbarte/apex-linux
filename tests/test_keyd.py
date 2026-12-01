@@ -6,13 +6,13 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/lib/opal/settings-root")
+ROOT = os.path.join(os.path.dirname(__file__), "../config/includes.chroot/usr/lib/osprey/settings-root")
 src = open(ROOT).read()
 funcs = re.search(r"^KEYD_CONF=.*?(?=^keys_set\(\))", src, re.S | re.M).group(0)
 
 
 def sh(cmd, conf):
-    return subprocess.run(["bash", "-c", funcs.replace("/etc/keyd/opal-a11y.conf", conf) + cmd],
+    return subprocess.run(["bash", "-c", funcs.replace("/etc/keyd/osprey-a11y.conf", conf) + cmd],
                           capture_output=True, text=True, check=True).stdout
 
 
@@ -20,7 +20,7 @@ keyd = os.environ.get("KEYD") or shutil.which("keyd.rvaiya")
 names = set(subprocess.run([keyd, "list-keys"], capture_output=True, text=True).stdout.split()) if keyd else set()
 
 with tempfile.TemporaryDirectory() as d:
-    conf = os.path.join(d, "opal-a11y.conf")
+    conf = os.path.join(d, "osprey-a11y.conf")
     assert sh("keys_state", conf).strip() == "off 0", "no file: both off"
     for sticky, slow in [("on", "0"), ("off", "300"), ("on", "1000")]:
         out = sh(f"keys_conf {sticky} {slow}", conf)

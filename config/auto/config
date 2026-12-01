@@ -1,5 +1,5 @@
 #!/bin/sh
-# live-build configuration for the Opal ISO (Debian 13 "trixie" + backports).
+# live-build configuration for the Osprey ISO (Debian 13 "trixie" + backports).
 set -e
 
 lb config noauto \
@@ -17,8 +17,8 @@ lb config noauto \
 	--firmware-binary true \
 	--linux-flavours amd64 \
 	--memtest none \
-	--iso-application "Opal" \
-	--iso-publisher "Opal" \
-	--iso-volume "OPAL" \
-	--bootappend-live "boot=live components quiet splash loglevel=3 username=opal hostname=opal user-fullname=Opal preempt=full nowatchdog noprompt noeject" \
+	--iso-application "Osprey" \
+	--iso-publisher "Osprey" \
+	--iso-volume "OSPREY" \
+	--bootappend-live "boot=live components quiet splash loglevel=3 username=osprey hostname=osprey user-fullname=Osprey preempt=full nowatchdog noprompt noeject" \
 	"${@}"

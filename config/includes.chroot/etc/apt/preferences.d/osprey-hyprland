@@ -1,0 +1,6 @@
+# Osprey's Hyprland (Debian's, with Osprey's patches: title-bar dragging, server-side decorations…) and the
+# title-bar plugin built against it come from Osprey's apt repository, as a pair. A newer Hyprland from
+# Debian would drop the patches and break the plugin, so Osprey's wins until Osprey rebuilds on the newer one.
+Package: hyprland osprey-hyprbars
+Pin: release o=Osprey
+Pin-Priority: 1001

@@ -5,7 +5,7 @@ what it can't see. Tick each one on a real computer (note which), and on a VM wh
 
 ## Install
 
-- [ ] Boot the ISO from USB with Secure Boot **on**; "Try Opal" reaches the desktop.
+- [ ] Boot the ISO from USB with Secure Boot **on**; "Try Osprey" reaches the desktop.
 - [ ] Erase-disk install, with encryption; the first start asks for the passphrase and reaches Setup Assistant.
 - [ ] Install next to Windows (free space), with BitLocker on in Windows. Windows still boots, and still
       opens without asking for the recovery key.
@@ -14,7 +14,7 @@ what it can't see. Tick each one on a real computer (note which), and on a VM wh
 
 ## Every day
 
-- [ ] Sleep and wake (lid and menu); Wi-Fi and sound come back (`opal-hwtest` does this).
+- [ ] Sleep and wake (lid and menu); Wi-Fi and sound come back (`osprey-hwtest` does this).
 - [ ] External screen: plug in, arrange in Displays, unplug; windows come back to the laptop.
 - [ ] Wi-Fi, Bluetooth headphones, a USB stick (mount, eject), printing a page.
 - [ ] Firefox plays a video full screen, sound through the speakers and headphones.

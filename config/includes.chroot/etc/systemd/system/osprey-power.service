@@ -1,0 +1,11 @@
+[Unit]
+Description=Osprey: Performance power profile while plugged in (laptops)
+After=power-profiles-daemon.service
+Wants=power-profiles-daemon.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/osprey/power-profile
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Comment=Get apps, developer tools and AI from Osprey and Flathub
+Exec=osprey-store
+Icon=system-software-install
+StartupWMClass=osprey-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=install;software;apps;flathub;store;

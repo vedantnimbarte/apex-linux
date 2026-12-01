@@ -1,0 +1,7 @@
+#!/bin/sh
+# osprey-calculator: the Calculator (one window; a second call brings it forward).
+APP=/usr/share/osprey/calculator
+if qs ipc -p "$APP" call calculator open >/dev/null 2>&1; then
+	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^osprey-calculator$" })' >/dev/null
+fi
+exec qs -p "$APP"

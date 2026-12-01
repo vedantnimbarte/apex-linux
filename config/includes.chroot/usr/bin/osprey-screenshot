@@ -1,0 +1,38 @@
+#!/bin/bash
+# Screenshot like macOS: screen (Cmd+Shift+3), area (Cmd+Shift+4), pick a window (the Cmd+Shift+5 toolbar),
+# window (the focused one).
+# Saves to ~/Pictures/Screenshots and copies the image to the clipboard.
+# "ask" (Cmd+Shift+6): pick an area and ask AI about it in Spotlight (not saved).
+set -euo pipefail
+dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+mkdir -p "$dir"
+file="$dir/Screenshot $(date '+%Y-%m-%d at %H.%M.%S').png"
+
+if [ "${1:-}" = ask ]; then
+	geom=$(slurp -d) || exit 0
+	shot="${XDG_RUNTIME_DIR:-/tmp}/osprey-ask-$(date +%s).png"
+	grim -g "$geom" "$shot"
+	exec qs ipc -p /usr/share/osprey/shell call spotlight askImage "$shot"
+fi
+
+case "${1:-screen}" in
+	screen) grim "$file" ;;
+	area) geom=$(slurp -d) || exit 0; grim -g "$geom" "$file" ;;
+	window)
+		at=$(hyprctl activewindow | awk '$1 == "at:" { print $2 }')
+		size=$(hyprctl activewindow | awk '$1 == "size:" { print $2 }')
+		[ -n "$at" ] || exit 0
+		grim -g "$at ${size/,/x}" "$file" ;;
+	pick)   # click a window on the current desktops
+		geom=$(hyprctl clients -j | python3 -c '
+import json, subprocess, sys
+ws = {m["activeWorkspace"]["id"] for m in json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True).stdout)}
+for c in json.load(sys.stdin):
+    if c["workspace"]["id"] in ws and c["mapped"] and not c["hidden"]:
+        print(f"{c["at"][0]},{c["at"][1]} {c["size"][0]}x{c["size"][1]}")' | slurp -r) || exit 0
+		grim -g "$geom" "$file" ;;
+	*) echo "usage: osprey-screenshot screen|area|pick|window|ask" >&2; exit 2 ;;
+esac
+
+wl-copy --type image/png < "$file"
+notify-send -a Screenshot -i "$file" "Screenshot saved" "$(basename "$file")"

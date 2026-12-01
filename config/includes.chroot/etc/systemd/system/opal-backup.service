@@ -1,9 +1,0 @@
-[Unit]
-Description=Opal backup
-After=local-fs.target
-
-[Service]
-Type=oneshot
-ExecStart=/usr/lib/opal/backup-root run
-Nice=10
-IOSchedulingClass=idle

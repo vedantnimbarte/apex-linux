@@ -1,0 +1,9 @@
+# Osprey's desktop session (started from osprey.lua when Hyprland is up, stopped by osprey-session at log out).
+# graphical-session.target and xdg-desktop-autostart.target refuse to be started by hand; pulled in from here
+# they start, so login items in /etc/xdg/autostart and ~/.config/autostart run (Welcome tour, KDE Connect,
+# calendar reminders, user folders…) and services bound to the graphical session follow it.
+[Unit]
+Description=Osprey desktop session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target xdg-desktop-autostart.target
+After=graphical-session-pre.target

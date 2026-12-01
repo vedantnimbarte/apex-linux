@@ -1,11 +1,11 @@
-# Security in Opal
+# Security in Osprey
 
-What protects an Opal computer, what the Secure edition adds for organisations, and what isn't covered yet.
+What protects an Osprey computer, what the Secure edition adds for organisations, and what isn't covered yet.
 No operating system is impossible to break into; the aim is that attacks are expensive, contained, recorded,
 and checkable against a known baseline ([compliance.md](compliance.md)). Report a vulnerability:
 [SECURITY.md](../SECURITY.md).
 
-## Every Opal computer
+## Every Osprey computer
 
 | Protection | How |
 |---|---|
@@ -13,15 +13,15 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 | Disk encryption | On by default in the installer (LUKS2, argon2id), at least 8 characters. Turning it off is a choice you make |
 | PIN unlock with the TPM | Optional (System Settings › Fingerprint & Password): a short PIN at start instead of the disk password, below |
 | Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed. System Settings › Firewall |
-| Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`), and profiles for Opal's own root helpers, in complain mode until they've been tested ([below](#apparmor-profiles-for-opals-root-helpers)) |
-| Kernel and network hardening | `/etc/sysctl.d/60-opal-hardening.conf`: kernel pointers and logs hidden, ptrace limited to a process's own children, no kexec, no unprivileged BPF, redirects and source routing ignored, spoofed sources dropped. Override one in `/etc/sysctl.d/99-local.conf` |
-| Updates | Debian security fixes install by themselves every day, with a snapshot first. Opal's own updates come from a signed apt repository (`tools/apt-key.sh`) |
+| Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`), and profiles for Osprey's own root helpers, in complain mode until they've been tested ([below](#apparmor-profiles-for-ospreys-root-helpers)) |
+| Kernel and network hardening | `/etc/sysctl.d/60-osprey-hardening.conf`: kernel pointers and logs hidden, ptrace limited to a process's own children, no kexec, no unprivileged BPF, redirects and source routing ignored, spoofed sources dropped. Override one in `/etc/sysctl.d/99-local.conf` |
+| Updates | Debian security fixes install by themselves every day, with a snapshot first. Osprey's own updates come from a signed apt repository (`tools/apt-key.sh`) |
 | Recovery | Btrfs snapshots before every update, bootable from GRUB; optional atomic updates and a read-only system |
-| Least privilege | Opal's root helpers (`/usr/lib/opal/*-root`, `settings-root`) run through polkit and check every argument; changes need an administrator's password |
+| Least privilege | Osprey's root helpers (`/usr/lib/osprey/*-root`, `settings-root`) run through polkit and check every argument; changes need an administrator's password |
 | Separate administrator | Optional in Setup Assistant (always in the Secure edition): your everyday account is a standard one, and an administrator account (below) makes changes |
-| Sandboxed agents | `opal-agent --sandbox`: a coding agent sees only its project (bubblewrap), with its network full, allowlisted or off |
+| Sandboxed agents | `osprey-agent --sandbox`: a coding agent sees only its project (bubblewrap), with its network full, allowlisted or off |
 | Privacy | No telemetry. Weather is opt-in. Cloud AI is used only with your own API key |
-| Verifiable releases | `SHA256SUMS` signed with Opal's key, a CycloneDX SBOM of every package in the ISO, and a byte-for-byte reproducible `opal-desktop` package |
+| Verifiable releases | `SHA256SUMS` signed with Osprey's key, a CycloneDX SBOM of every package in the ISO, and a byte-for-byte reproducible `osprey-desktop` package |
 
 ## A separate administrator account
 
@@ -36,12 +36,12 @@ work, mail and the browser never run with the rights to change the system.
   then `sudo`. Software Update asks through the same prompt (pkexec) instead of `sudo`.
 - **No automatic login as the administrator.** Setup Assistant only logs in your account automatically, and
   System Settings › Users doesn't offer another administrator (`settings-root autologin` refuses it).
-- **What an administrator gets without a password** (`50-opal.rules`: snapshot list, starting a backup or
+- **What an administrator gets without a password** (`50-osprey.rules`: snapshot list, starting a backup or
   the update check, the firewall status) asks a standard account for the administrator's password instead.
 - **Docker**: the `docker` group is as powerful as root, so installing Docker adds administrators to it but
   not a standard account. An administrator can add one on purpose: `sudo usermod -aG docker NAME`.
 - **Coding agents' undo**: snapshots of `/home` can roll back anyone's files, so snapper allows only the
-  `sudo` group; agents still run for a standard account, without snapshots and `opal-agent undo`. An
+  `sudo` group; agents still run for a standard account, without snapshots and `osprey-agent undo`. An
   administrator can allow one person: `sudo snapper -c home set-config ALLOW_USERS=NAME`.
 - **Later**: System Settings › Users turns administrator rights on or off for any account; the last
   administrator can't be removed.
@@ -54,21 +54,21 @@ up from the USB drive, which starts through the same signed shim and GRUB as the
 PIN works from the first start; if setting it up fails, the install carries on with the disk password.
 
 - **How it works.** A new key for the encrypted disk is sealed inside the TPM chip
-  (`systemd-cryptenroll --tpm2-pcrs=7 --tpm2-with-pin=yes`). At start, Opal asks for the PIN, and the TPM
+  (`systemd-cryptenroll --tpm2-pcrs=7 --tpm2-with-pin=yes`). At start, Osprey asks for the PIN, and the TPM
   hands the key over only if the PIN is right **and** PCR 7 is what it was when the PIN was set. PCR 7 is
   the firmware's record of Secure Boot: whether it's on, and which keys it trusts.
 - **Wrong PINs.** After a few wrong PINs the TPM locks itself for a while (its dictionary-attack
   protection), so a stolen laptop's PIN can't be guessed.
-- **Always a way back.** The disk password stays as the recovery key. If the PIN can't be used, Opal asks
+- **Always a way back.** The disk password stays as the recovery key. If the PIN can't be used, Osprey asks
   for the disk password exactly as before:
   - no TPM found
   - Secure Boot turned off, or a firmware update changed its keys
   - three wrong PINs, or an empty PIN
 
   After a firmware change, a notice at login offers to set the PIN again.
-- **Kernel and Opal updates don't break it.** Only PCR 7 is used, and updates don't change it.
-- **How it boots.** Debian's initramfs-tools can't use a TPM, so Opal adds a step before Debian's own
-  (`/etc/initramfs-tools/scripts/init-premount/opal-tpm`), using systemd's unlock tool and TPM2 plugin.
+- **Kernel and Osprey updates don't break it.** Only PCR 7 is used, and updates don't change it.
+- **How it boots.** Debian's initramfs-tools can't use a TPM, so Osprey adds a step before Debian's own
+  (`/etc/initramfs-tools/scripts/init-premount/osprey-tpm`), using systemd's unlock tool and TPM2 plugin.
   Debian's step then finds the disk already open, or asks for the password.
 - **What it protects against:**
   - A lost or stolen computer: the key can't be read off the disk or out of the chip, and the PIN can't
@@ -83,26 +83,26 @@ PIN works from the first start; if setting it up fails, the install carries on w
   PIN, a changed PCR 7, a new PIN replacing the old one, turning it off, and the disk password still
   working. It hasn't been tried on real hardware yet.
 
-## AppArmor profiles for Opal's root helpers
+## AppArmor profiles for Osprey's root helpers
 
 Each helper that pkexec runs as root has a profile in `/etc/apparmor.d/`, which apparmor.service loads at
 boot. A profile lists the programs a helper may run and the files it may change. A bug in a helper then
 can't be turned into "anything root can do".
 
 **They ship in complain mode** (`flags=(complain)`): AppArmor logs what a profile would block, and blocks
-nothing. They haven't been tried on a booted Opal yet, and a profile that blocks a real feature is worse than
+nothing. They haven't been tried on a booted Osprey yet, and a profile that blocks a real feature is worse than
 none. They move to enforce mode after a run in a VM (below).
 
 | Helper (profile) | Runs, confined | Runs unconfined | Changes |
 |---|---|---|---|
-| `settings-root` (`opal-settings-root`) | localectl, locale-gen, systemctl, btrfs, mount, swapon, usbguard, realm; useradd, userdel, gpasswd, chpasswd (`opal-accounts`); ufw (`opal-ufw`); systemd-cryptenroll (its own child profile: the TPM, the disk, nothing else) | update-initramfs, update-grub, pam-auth-update | `/etc/opal`, battery thresholds, `/etc/locale.gen` and locales, greetd's config, `/etc/fstab`, `/swap`, the resume settings for GRUB and the initramfs |
-| `opal-get-root` (`opal-get-root`) | curl, tar, zstd, lspci, systemctl; useradd, usermod (`opal-accounts`); ufw (`opal-ufw`) | apt-get, dpkg, debconf-set-selections, flatpak, opal-atomic, nvidia-ctk | `/usr/local` (Ollama), NVIDIA's key and apt source |
-| `snapshots` (`opal-snapshots`) | snapper, btrfs, mount; sudo and notify-send (child profile, for the "restart" notice) | | the top-level subvolume at `/run/opal-top` (rollback) |
-| `backup-root` (`opal-backup-root`) | btrbk, btrfs, mount, wipefs, mkfs.btrfs, udevadm, systemctl, snapper, rsync | | `/etc/opal/backup.json`, `/var/lib/opal/backup-status.json`, `/run/opal-backup`, block devices, `/home` (restore) |
-| `disks-root` (`opal-disks-root`) | wipefs, sfdisk, partx, mkfs.*, the label tools, read-only fsck, smartctl, jq, cryptsetup, mount, udevadm | | block devices, its own temporary mount |
+| `settings-root` (`osprey-settings-root`) | localectl, locale-gen, systemctl, btrfs, mount, swapon, usbguard, realm; useradd, userdel, gpasswd, chpasswd (`osprey-accounts`); ufw (`osprey-ufw`); systemd-cryptenroll (its own child profile: the TPM, the disk, nothing else) | update-initramfs, update-grub, pam-auth-update | `/etc/osprey`, battery thresholds, `/etc/locale.gen` and locales, greetd's config, `/etc/fstab`, `/swap`, the resume settings for GRUB and the initramfs |
+| `osprey-get-root` (`osprey-get-root`) | curl, tar, zstd, lspci, systemctl; useradd, usermod (`osprey-accounts`); ufw (`osprey-ufw`) | apt-get, dpkg, debconf-set-selections, flatpak, osprey-atomic, nvidia-ctk | `/usr/local` (Ollama), NVIDIA's key and apt source |
+| `snapshots` (`osprey-snapshots`) | snapper, btrfs, mount; sudo and notify-send (child profile, for the "restart" notice) | | the top-level subvolume at `/run/osprey-top` (rollback) |
+| `backup-root` (`osprey-backup-root`) | btrbk, btrfs, mount, wipefs, mkfs.btrfs, udevadm, systemctl, snapper, rsync | | `/etc/osprey/backup.json`, `/var/lib/osprey/backup-status.json`, `/run/osprey-backup`, block devices, `/home` (restore) |
+| `disks-root` (`osprey-disks-root`) | wipefs, sfdisk, partx, mkfs.*, the label tools, read-only fsck, smartctl, jq, cryptsetup, mount, udevadm | | block devices, its own temporary mount |
 
-Every profile also gets the shell, the coreutils, Python and what they read (`abstractions/opal-helper`).
-`opal-accounts` and `opal-ufw` (`/etc/apparmor.d/opal-helper-tools`) have no path: useradd or ufw run any
+Every profile also gets the shell, the coreutils, Python and what they read (`abstractions/osprey-helper`).
+`osprey-accounts` and `osprey-ufw` (`/etc/apparmor.d/osprey-helper-tools`) have no path: useradd or ufw run any
 other way aren't affected. Local additions go in `/etc/apparmor.d/local/<file name>`.
 
 **What they don't stop:**
@@ -110,7 +110,7 @@ other way aren't affected. Local additions go in `/etc/apparmor.d/local/<file na
 - Package managers and the boot-file tools run unconfined. Their maintainer scripts and hooks can run
   anything, and confining them would break installs. A helper that was taken over could still have apt
   install a package.
-- Block devices: `disks-root` and `backup-root` may write to any disk. The "never the disk Opal runs from"
+- Block devices: `disks-root` and `backup-root` may write to any disk. The "never the disk Osprey runs from"
   check stays in their code.
 - D-Bus and Unix socket rules (which services a helper may call) are written, but Debian 13's kernel doesn't
   enforce them; `apparmor_parser` says so. They apply on kernels that do.
@@ -118,22 +118,22 @@ other way aren't affected. Local additions go in `/etc/apparmor.d/local/<file na
 **Getting to enforce mode.** `bash tools/apparmor-check.sh parse` checks that every profile parses (CI runs
 it). Then, in a VM installed from the ISO:
 
-1. `sudo apt install apparmor-utils`. `sudo aa-status | grep opal-` lists 9 profiles in complain mode (7, and
+1. `sudo apt install apparmor-utils`. `sudo aa-status | grep osprey-` lists 9 profiles in complain mode (7, and
    2 child profiles). Copy `tools/apparmor-check.sh` over.
 2. Use every feature:
    - **System Settings:**
-     - charge limit, then a restart (opal-charge-limit.service)
+     - charge limit, then a restart (osprey-charge-limit.service)
      - a language and region that isn't generated yet
      - users: add one, make one an administrator, delete one (keep, then erase); automatic login on and off
      - firewall: on and off, block all, allow a port, a range and an app, delete a rule
      - hibernation on and off (Secure Boot off); automatic security updates
      - TPM unlock on and off (swtpm, Secure Boot on)
      - Secure edition: allow and block a USB device; join and leave a domain
-   - **opal-get:** chromium, vscode (Flathub), docker, ollama, phone, localsend, steam, an `im-*` engine, and
+   - **osprey-get:** chromium, vscode (Flathub), docker, ollama, phone, localsend, steam, an `im-*` engine, and
      one item on a read-only atomic system.
    - **Snapshots:** list, create, roll back.
    - **Backup:**
-     - erase a USB disk, then wait for the hourly run (opal-backup.service)
+     - erase a USB disk, then wait for the hourly run (osprey-backup.service)
      - `auto` off and on, `forget`, `restore-home`
    - **Disk Utility:**
      - erase a USB disk as ext4, btrfs, exFAT, FAT32 and NTFS, and erase one partition
@@ -154,26 +154,26 @@ For organisations: everything above, plus:
   that skips it.
 - **A separate administrator account** (above): the account made in Setup Assistant is a standard one;
   setup-helper refuses to finish without the administrator.
-- **Read-only system with atomic updates**: apps and system files can't be changed while Opal runs, not by
+- **Read-only system with atomic updates**: apps and system files can't be changed while Osprey runs, not by
   malware and not by mistake. Updates are prepared in a copy and switched in at a restart.
-- **A strict policy** in `/etc/opal/policy.json` (below): no cloud AI, no coding agents, no Flathub, nothing
+- **A strict policy** in `/etc/osprey/policy.json` (below): no cloud AI, no coding agents, no Flathub, nothing
   installed from outside Debian, no automatic login, unknown USB devices blocked.
 - **USBGuard**: only USB devices plugged in at the first start, and ones an administrator allows in System
   Settings › USB Devices, work. A notice says when one is blocked.
-- **Audit log** (auditd, `/etc/audit/rules.d/50-opal.rules`): accounts, sudo and polkit, Opal's policy, USB rules,
-  login settings, clock changes, kernel modules, mounts, and every use of sudo, pkexec and Opal's root helpers.
+- **Audit log** (auditd, `/etc/audit/rules.d/50-osprey.rules`): accounts, sudo and polkit, Osprey's policy, USB rules,
+  login settings, clock changes, kernel modules, mounts, and every use of sudo, pkexec and Osprey's root helpers.
   The rules are locked until the next restart. Read them with `sudo ausearch -k KEY -i`.
 - **Central logging**: set `remoteLog` in the policy and the journal goes to your collector
   (systemd-journal-upload).
 - **Directory accounts**: System Settings › Users › Network Accounts joins Active Directory or FreeIPA (realmd,
   sssd); people sign in with "Other User…" on the login screen and get a home folder at their first login.
-- **Compliance scan**: `sudo /usr/lib/opal/compliance-scan` checks the computer against a published baseline
+- **Compliance scan**: `sudo /usr/lib/osprey/compliance-scan` checks the computer against a published baseline
   with OpenSCAP and writes an HTML report ([compliance.md](compliance.md)).
 
-### The policy: `/etc/opal/policy.json`
+### The policy: `/etc/osprey/policy.json`
 
-Root-owned; Opal's commands check it themselves (the App Store and Settings also say what's turned off).
-Anything not in the file is allowed. After changing it: `sudo opal-policy apply`.
+Root-owned; Osprey's commands check it themselves (the App Store and Settings also say what's turned off).
+Anything not in the file is allowed. After changing it: `sudo osprey-policy apply`.
 
 ```json
 {
@@ -190,14 +190,14 @@ Anything not in the file is allowed. After changing it: `sudo opal-policy apply`
 | Key | Off means |
 |---|---|
 | `cloudAI` | Search's Ask, selected-text AI and voice questions use only local models (Ollama) |
-| `agents` | `opal-agent` and `opal-mcp` refuse to start; agents can't be installed from the catalog |
-| `flathub` | The App Store hides Flathub; `opal-get` and its root helper refuse Flathub apps |
+| `agents` | `osprey-agent` and `osprey-mcp` refuse to start; agents can't be installed from the catalog |
+| `flathub` | The App Store hides Flathub; `osprey-get` and its root helper refuse Flathub apps |
 | `internetInstalls` | Catalog items fetched from outside Debian and Flathub are refused (mise, uv, Node, agents, Ollama, LM Studio, NVIDIA's container toolkit, Docker images) |
 | `autoLogin` | Automatic login can't be turned on; `apply` turns it off |
 | `usb` | `"block-new"` turns on USBGuard (see above); `"allow"` turns it off |
 | `remoteLog` | A URL starts sending the journal there; `""` stops it |
 
-**What the policy can't stop.** `agents`, `flathub` and `internetInstalls` stop Opal's own tools. A person who
+**What the policy can't stop.** `agents`, `flathub` and `internetInstalls` stop Osprey's own tools. A person who
 can run programs can still download one into their home folder. To make that a hard boundary as well, block
 the hosts at your network's proxy or firewall, or mount `/home` with `noexec`. Things that need root (system
 packages, Flathub system installs, Ollama, NVIDIA's repository) are checked as root and can't be bypassed
@@ -209,10 +209,10 @@ without the administrator password.
   kernel but not the initramfs. Verified boot ([verified-boot.md](verified-boot.md)) fixes that for the PIN,
   but it's off and command-line only until it has been tried on real hardware. Showing that a start is genuine
   before the PIN is typed (so a fake prompt can't catch it) isn't built either.
-- **Enforcing AppArmor profiles for Opal's root helpers.** The five pkexec helpers have profiles, but they log
-  instead of block until they've been tried on a booted Opal ([above](#apparmor-profiles-for-opals-root-helpers)).
+- **Enforcing AppArmor profiles for Osprey's root helpers.** The five pkexec helpers have profiles, but they log
+  instead of block until they've been tried on a booted Osprey ([above](#apparmor-profiles-for-ospreys-root-helpers)).
   The other root programs aren't confined: `compliance-scan` (pkexec or sudo), `setup-helper` (first-boot
   Setup Assistant), `install-engine` (the live session), and the systemd jobs `auto-update` and `power-profile`.
-- **Certification.** Opal isn't certified (Common Criteria, FIPS 140-3, DISA STIG); see
+- **Certification.** Osprey isn't certified (Common Criteria, FIPS 140-3, DISA STIG); see
   [compliance.md](compliance.md) for what that would take. An independent security audit and a penetration
   test haven't been done.

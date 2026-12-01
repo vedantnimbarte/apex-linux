@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Osprey
+Comment=Install Osprey to this computer
+Exec=osprey-install
+Icon=system-software-install
+Terminal=false
+Categories=System;
+Keywords=install;installer;setup;

@@ -1,0 +1,220 @@
+#!/usr/bin/python3
+"""osprey-index: search by meaning. Text documents in your home folder are indexed with a local
+embedding model (Ollama), so "tax receipts from march" finds the right file. Nothing leaves the computer.
+  osprey-index update                  index new and changed files (hourly, by osprey-index.timer)
+  osprey-index search QUERY [--json] [-n N]
+  osprey-index status
+Settings (~/.config/osprey/settings.json): "indexModel" (default embeddinggemma), "indexFolders" (folders
+under home; default Documents, Desktop and Downloads; hidden, build and dependency folders are skipped)."""
+import json
+import os
+import sqlite3
+import sys
+import time
+import urllib.request
+import zipfile
+
+HOME = os.path.expanduser("~")
+DIR = os.path.join(HOME, ".local", "share", "osprey")
+DB = os.path.join(DIR, "index.db")
+MATRIX = os.path.join(DIR, "index.npy")
+OLLAMA = "http://127.0.0.1:11434/api/embed"
+TEXT = {".txt", ".md", ".markdown", ".rst", ".org", ".tex", ".csv", ".tsv", ".log", ".html", ".htm", ".xml",
+        ".json", ".yaml", ".yml", ".toml", ".ini", ".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".c", ".h",
+        ".cpp", ".hpp", ".java", ".kt", ".swift", ".rb", ".php", ".sh", ".lua", ".sql", ".qml"}
+DOCS = {".docx", ".odt", ".pdf"}
+SKIP = {"node_modules", "venv", ".venv", "__pycache__", "target", "build", "dist", "snap", "site-packages", "vendor", "Trash"}
+MAX_BYTES = 2_000_000
+CHUNK, OVERLAP, MAX_CHUNKS = 1200, 150, 24
+
+
+def settings():
+    try:
+        with open(os.path.join(HOME, ".config", "osprey", "settings.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def model():
+    return settings().get("indexModel") or "embeddinggemma"
+
+
+def embed(texts, query=False):
+    # embeddinggemma expects task prompts; other models ignore them harmlessly.
+    pre = "task: search result | query: " if query else "title: none | text: "
+    body = json.dumps({"model": model(), "input": [pre + t for t in texts], "truncate": True}).encode()
+    req = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return json.load(r)["embeddings"]
+
+
+def read_text(path):
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext == ".docx":
+            with zipfile.ZipFile(path) as z:
+                xml = z.read("word/document.xml").decode("utf-8", "ignore")
+            return strip_xml(xml.replace("</w:p>", "\n"))
+        if ext == ".odt":
+            with zipfile.ZipFile(path) as z:
+                xml = z.read("content.xml").decode("utf-8", "ignore")
+            return strip_xml(xml.replace("</text:p>", "\n"))
+        if ext == ".pdf":
+            import subprocess
+            r = subprocess.run(["pdftotext", "-l", "30", path, "-"], capture_output=True, text=True, timeout=60)
+            return r.stdout
+        with open(path, "rb") as f:
+            data = f.read(MAX_BYTES)
+        if b"\0" in data[:4096]:
+            return ""
+        return data.decode("utf-8", "ignore")
+    except Exception:
+        return ""
+
+
+def strip_xml(s):
+    import re
+    return re.sub(r"<[^>]+>", "", s)
+
+
+def chunks(text):
+    text = " ".join(text.split())
+    out, i = [], 0
+    while i < len(text) and len(out) < MAX_CHUNKS:
+        out.append(text[i:i + CHUNK])
+        i += CHUNK - OVERLAP
+    return [c for c in out if len(c.strip()) > 40]
+
+
+def walk():
+    roots = [os.path.join(HOME, d) for d in settings().get("indexFolders") or ["Documents", "Desktop", "Downloads"]]
+    for root in roots:
+        for d, dirs, files in os.walk(root):
+            dirs[:] = [x for x in dirs if not x.startswith(".") and x not in SKIP]
+            for f in files:
+                ext = os.path.splitext(f)[1].lower()
+                if f.startswith(".") or (ext not in TEXT and ext not in DOCS):
+                    continue
+                p = os.path.join(d, f)
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                if 0 < st.st_size <= (50_000_000 if ext in DOCS else MAX_BYTES):
+                    yield p, st.st_mtime
+
+
+def connect():
+    os.makedirs(DIR, exist_ok=True)
+    db = sqlite3.connect(DB)
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, mtime REAL);
+        CREATE TABLE IF NOT EXISTS chunks (id INTEGER PRIMARY KEY, path TEXT, text TEXT, vec BLOB);
+        CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
+        CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);""")
+    return db
+
+
+def update():
+    import numpy as np
+    db = connect()
+    known = dict(db.execute("SELECT path, mtime FROM files"))
+    seen, todo = set(), []
+    for p, mtime in walk():
+        seen.add(p)
+        if known.get(p) != mtime:
+            todo.append((p, mtime))
+    gone = [p for p in known if p not in seen]
+    for p in gone:
+        db.execute("DELETE FROM chunks WHERE path = ?", (p,))
+        db.execute("DELETE FROM files WHERE path = ?", (p,))
+    done = 0
+    for p, mtime in todo:
+        parts = chunks(read_text(p))
+        db.execute("DELETE FROM chunks WHERE path = ?", (p,))
+        if parts:
+            name = os.path.basename(p)
+            try:
+                vecs = embed([f"{name}: {c}" for c in parts])
+            except Exception as e:
+                print(f"osprey-index: embedding failed ({e}); is Ollama running with {model()}?", file=sys.stderr)
+                break
+            for c, v in zip(parts, vecs):
+                a = np.asarray(v, dtype=np.float32)
+                a /= (np.linalg.norm(a) or 1)
+                db.execute("INSERT INTO chunks (path, text, vec) VALUES (?, ?, ?)", (p, c[:400], a.astype(np.float16).tobytes()))
+        db.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (p, mtime))
+        done += 1
+        if done % 20 == 0:
+            db.commit()
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('updated', ?)", (str(int(time.time())),))
+    db.commit()
+    # One float16 matrix (row order = chunk id order) that searches memory-map.
+    rows = db.execute("SELECT vec FROM chunks ORDER BY id").fetchall()
+    if rows:
+        m = np.stack([np.frombuffer(r[0], dtype=np.float16) for r in rows])
+        np.save(MATRIX + ".tmp.npy", m)
+        os.replace(MATRIX + ".tmp.npy", MATRIX)
+    elif os.path.exists(MATRIX):
+        os.remove(MATRIX)
+    print(f"osprey-index: {done} files indexed, {len(gone)} removed")
+
+
+def search(query, n=6, as_json=False):
+    import numpy as np
+    if not os.path.exists(MATRIX):
+        print("[]" if as_json else "No index yet (osprey-index update).")
+        return
+    db = connect()
+    m = np.load(MATRIX, mmap_mode="r")
+    q = np.asarray(embed([query], query=True)[0], dtype=np.float32)
+    q /= (np.linalg.norm(q) or 1)
+    scores = (m.astype(np.float32) @ q)
+    ids = [r[0] for r in db.execute("SELECT id FROM chunks ORDER BY id")]
+    out, seen = [], set()
+    for i in np.argsort(-scores)[: n * 8]:
+        if i >= len(ids):
+            continue
+        path, text = db.execute("SELECT path, text FROM chunks WHERE id = ?", (ids[i],)).fetchone()
+        if path in seen or not os.path.exists(path):
+            continue
+        seen.add(path)
+        out.append({"path": path, "score": round(float(scores[i]), 3), "snippet": text[:160]})
+        if len(out) >= n:
+            break
+    if as_json:
+        print(json.dumps(out))
+    else:
+        for r in out:
+            print(f"{r['score']:.2f}  {r['path'].replace(HOME, '~', 1)}\n      {r['snippet'][:100]}")
+
+
+def status():
+    if not os.path.exists(DB):
+        print("Not set up (osprey-get install semantic-search)")
+        return
+    db = connect()
+    files = db.execute("SELECT COUNT(*) FROM files").fetchone()[0]
+    n = db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    upd = db.execute("SELECT v FROM meta WHERE k = 'updated'").fetchone()
+    when = time.strftime("%b %d %H:%M", time.localtime(int(upd[0]))) if upd else "never"
+    print(f"{files} files indexed ({n} passages), updated {when}")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__.strip())
+    elif a[0] == "update":
+        os.nice(10)
+        update()
+    elif a[0] == "search" and len(a) > 1:
+        n = int(a[a.index("-n") + 1]) if "-n" in a else 6
+        words = [w for i, w in enumerate(a[1:], 1) if w not in ("--json", "-n") and a[i - 1] != "-n"]
+        search(" ".join(words), n, "--json" in a)
+    elif a[0] == "status":
+        status()
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)

@@ -1,15 +1,15 @@
 #!/bin/sh
-# opal-desktop's postinst: runs when the ISO is built (in the image chroot) and after every Opal update.
+# osprey-desktop's postinst: runs when the ISO is built (in the image chroot) and after every Osprey update.
 # Everything here is safe to run again.
 set -e
 
-# Some apps show their project's name ("Ptyxis", "Thunderbird Mail"); Opal shows what they are in the menu bar,
+# Some apps show their project's name ("Ptyxis", "Thunderbird Mail"); Osprey shows what they are in the menu bar,
 # Dock, Apps and Search. Debian's launcher is moved aside (dpkg-divert, so the app's updates write there) and
 # copied back with one Name= changed; its actions ("New Window") keep theirs. A trigger on
 # /usr/share/applications runs this again whenever a package changes a launcher, and an app that's removed
 # takes its copy with it.
 rename_app() {
-	orig=/usr/share/opal/$1.desktop.orig
+	orig=/usr/share/osprey/$1.desktop.orig
 	dpkg-divert --quiet --local --rename --divert "$orig" --add "/usr/share/applications/$1.desktop"
 	if [ -f "$orig" ]; then
 		awk -v name="$2" '/^\[/ { main = ($0 == "[Desktop Entry]") } main && /^Name(\[[^]]*\])?=/ { if ($0 ~ /^Name=/) print "Name=" name; next } { print }' \
@@ -25,24 +25,24 @@ rename_apps() {
 	rename_app io.bassi.Amberol Music
 	rename_app org.gnome.seahorse.Application Passwords
 }
-# Branding: Opal's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades). The
+# Branding: Osprey's os-release over Debian's (dpkg-divert keeps base-files' copy aside through upgrades). The
 # codename is Debian's, from that copy (or debian_version on testing: "forky/sid"), so it follows a release
 # upgrade: a trigger on Debian's copy runs this again when base-files changes it.
 os_release() {
 	dpkg-divert --quiet --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
 	codename=$(sed -n 's/^VERSION_CODENAME=//p' /usr/lib/os-release.debian 2>/dev/null | tr -d '"')
 	[ -n "$codename" ] || codename=$(sed -n 's#^\([a-z]*\)/sid$#\1#p' /etc/debian_version 2>/dev/null || true)
-	version=$(cat /usr/share/opal/version)
+	version=$(cat /usr/share/osprey/version)
 	cat > /usr/lib/os-release <<EOF
-PRETTY_NAME="Opal $version"
-NAME="Opal"
+PRETTY_NAME="Osprey $version"
+NAME="Osprey"
 VERSION_ID="$version"
 VERSION="$version${codename:+ ($codename)}"
 VERSION_CODENAME=$codename
-ID=opal
+ID=osprey
 ID_LIKE=debian
-HOME_URL="https://github.com/vedantnimbarte/opal-linux"
-BUG_REPORT_URL="https://github.com/vedantnimbarte/opal-linux/issues"
+HOME_URL="https://github.com/vedantnimbarte/osprey-linux"
+BUG_REPORT_URL="https://github.com/vedantnimbarte/osprey-linux/issues"
 EOF
 	ln -sf ../usr/lib/os-release /etc/os-release
 }
@@ -53,30 +53,30 @@ os_release
 
 # Files is the file manager: Nautilus stays installed only because Preview (gnome-sushi) depends on it, so its
 # launcher moves aside, and Files answers "Show in Folder" (org.freedesktop.FileManager1) instead.
-dpkg-divert --quiet --local --rename --divert /usr/share/opal/org.gnome.Nautilus.desktop.hidden \
+dpkg-divert --quiet --local --rename --divert /usr/share/osprey/org.gnome.Nautilus.desktop.hidden \
 	--add /usr/share/applications/org.gnome.Nautilus.desktop
-dpkg-divert --quiet --local --rename --divert /usr/share/opal/org.freedesktop.FileManager1.service.nautilus \
+dpkg-divert --quiet --local --rename --divert /usr/share/osprey/org.freedesktop.FileManager1.service.nautilus \
 	--add /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
 mkdir -p /usr/share/dbus-1/services
-cp /usr/share/opal/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
+cp /usr/share/osprey/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
 
 rename_apps
 
 # The read-only system was an fstab line for /usr, which Debian's initramfs tried to mount and couldn't, so the
-# computer didn't start after the next restart: opal-readonly-usr.service does it now.
-if grep -q '# opal-atomic readonly$' /etc/fstab 2>/dev/null; then
-	sed -i '/# opal-atomic readonly$/d' /etc/fstab
+# computer didn't start after the next restart: osprey-readonly-usr.service does it now.
+if grep -q '# osprey-atomic readonly$' /etc/fstab 2>/dev/null; then
+	sed -i '/# osprey-atomic readonly$/d' /etc/fstab
 fi
 
-# Hibernate's kernel options were in opal-hibernate.cfg, which GRUB reads before opal.cfg: opal.cfg then reset
+# Hibernate's kernel options were in osprey-hibernate.cfg, which GRUB reads before osprey.cfg: osprey.cfg then reset
 # them and resuming never worked. Same file, read last now.
-if [ -f /etc/default/grub.d/opal-hibernate.cfg ]; then
-	mv /etc/default/grub.d/opal-hibernate.cfg /etc/default/grub.d/zz-opal-hibernate.cfg
+if [ -f /etc/default/grub.d/osprey-hibernate.cfg ]; then
+	mv /etc/default/grub.d/osprey-hibernate.cfg /etc/default/grub.d/zz-osprey-hibernate.cfg
 	command -v update-grub >/dev/null && update-grub >/dev/null 2>&1 || true
 fi
 
-# Opal's services: enabled on first install; one the user turned off stays off.
-for unit in opal-firstboot.service opal-power.service opal-update-check.timer opal-atomic-merge.service opal-readonly-usr.service; do
+# Osprey's services: enabled on first install; one the user turned off stays off.
+for unit in osprey-firstboot.service osprey-power.service osprey-update-check.timer osprey-atomic-merge.service osprey-readonly-usr.service; do
 	if deb-systemd-helper --quiet was-enabled "$unit"; then
 		deb-systemd-helper enable "$unit" >/dev/null || true
 	else
@@ -88,8 +88,8 @@ if [ -d /run/systemd/system ]; then
 	udevadm control --reload-rules 2>/dev/null || true
 fi
 
-# keyd's install enables it; Opal runs it only while a config exists (Accessibility's Sticky Keys and Slow Keys
-# write /etc/keyd/opal-a11y.conf). Someone's own /etc/keyd/*.conf keeps it on.
+# keyd's install enables it; Osprey runs it only while a config exists (Accessibility's Sticky Keys and Slow Keys
+# write /etc/keyd/osprey-a11y.conf). Someone's own /etc/keyd/*.conf keeps it on.
 if [ -e /usr/lib/systemd/system/keyd.service ] && ! ls /etc/keyd/*.conf >/dev/null 2>&1; then
 	deb-systemd-helper disable keyd.service >/dev/null || true
 	[ ! -d /run/systemd/system ] || systemctl stop keyd.service 2>/dev/null || true

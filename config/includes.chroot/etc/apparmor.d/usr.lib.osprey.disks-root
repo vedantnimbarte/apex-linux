@@ -1,0 +1,58 @@
+# Disk Utility's root half (osprey-disks): pkexec (polkit action org.osprey.disks).
+# Shipped in complain mode (flags=(complain)) until tried on a booted Osprey: docs/security.md, tools/apparmor-check.sh.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile osprey-disks-root /usr/lib/osprey/disks-root flags=(complain) {
+  include <abstractions/osprey-helper>
+
+  capability dac_override,
+  capability dac_read_search,
+  capability chown,
+  capability fowner,
+  capability ipc_lock,            # cryptsetup
+  capability sys_admin,           # partition tables, mount, btrfs
+  capability sys_rawio,           # smartctl
+
+  /usr/lib/osprey/disks-root r,
+  /dev/{sd*,nvme*,vd*,mmcblk*,xvd*,hd*} rwk,
+  network netlink raw,            # udevadm
+
+  # erase: release the disk (unmount, close LUKS), new partition table, format, hand it to the caller
+  /usr/{,s}bin/{wipefs,sfdisk,partx,udevadm,swapon,chown,cryptsetup} ix,
+  /usr/{,s}bin/{mkfs.ext4,mke2fs,mkfs.btrfs,mkfs.exfat,mkfs.vfat,mkfs.fat,mkfs.ntfs,mkntfs} ix,
+  /etc/mke2fs.conf r,
+  /dev/mapper/control rw,
+  /dev/dm-* rw,
+  @{run}/cryptsetup/{,**} rwk,
+  @{run}/udev/control rw,
+  @{sys}/devices/**/uevent w,     # udevadm trigger
+  /usr/{,s}bin/{mount,umount} ix,
+  @{run}/mount/{,**} rwk,
+  mount -> /tmp/tmp.*/,
+  umount /tmp/tmp.*/,
+  umount /media/**,
+  umount /run/media/**,
+  umount /mnt/**,
+  /tmp/tmp.*/ rw,
+
+  # label
+  /usr/{,s}bin/{btrfs,e2label,tune2fs,fatlabel,exfatlabel,tune.exfat,ntfslabel} ix,
+  /media/** r,
+  /run/media/** r,
+  /mnt/** r,
+
+  # check (read-only)
+  /usr/{,s}bin/{e2fsck,fsck.ext4,fsck.vfat,fsck.fat,fsck.exfat,ntfsfix} ix,
+  /etc/e2fsck.conf r,
+  /var/lib/btrfs/{,**} rwk,       # btrfs scrub status
+
+  # smart
+  /usr/{,s}bin/{smartctl,jq} ix,
+  /usr/share/smartmontools/{,**} r,
+  /var/lib/smartmontools/{,**} r,
+  /etc/smart_drivedb.h r,
+
+  include if exists <local/usr.lib.osprey.disks-root>
+}

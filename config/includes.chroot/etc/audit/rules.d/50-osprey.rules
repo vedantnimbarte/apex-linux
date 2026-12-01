@@ -1,0 +1,39 @@
+## Osprey: changes that matter for security, recorded by auditd (Secure edition; docs/security.md).
+## Read them with: sudo ausearch -k KEY -i   (keys: identity, privilege, osprey-policy, usb, login, time,
+## modules, mounts, admin-tools, setuid)
+# Keep going past a rule this architecture doesn't support (arm64 lacks some syscalls).
+-i
+
+# Accounts and who may act as root.
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+-w /etc/polkit-1/ -p wa -k privilege
+-w /etc/sssd/ -p wa -k identity
+
+# Osprey's policy, USB device rules, login and firewall settings.
+-w /etc/osprey/ -p wa -k osprey-policy
+-w /etc/usbguard/ -p wa -k usb
+-w /etc/greetd/ -p wa -k login
+-w /etc/pam.d/ -p wa -k login
+-w /etc/ufw/ -p wa -k osprey-policy
+
+# Clock changes, kernel modules, mounts by people.
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time
+-w /etc/localtime -p wa -k time
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules
+-a always,exit -F arch=b64 -S mount,umount2 -F auid>=1000 -F auid!=unset -k mounts
+
+# Becoming root: sudo, pkexec and Osprey's root helpers, and any program run as root by a person.
+-w /usr/bin/sudo -p x -k admin-tools
+-w /usr/bin/pkexec -p x -k admin-tools
+-w /usr/lib/osprey/settings-root -p x -k admin-tools
+-w /usr/lib/osprey/osprey-get-root -p x -k admin-tools
+-w /usr/lib/osprey/install-engine -p x -k admin-tools
+-w /usr/lib/osprey/snapshots -p x -k admin-tools
+-w /usr/lib/osprey/backup-root -p x -k admin-tools
+-w /usr/lib/osprey/disks-root -p x -k admin-tools
+-a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -F auid>=1000 -F auid!=unset -k setuid

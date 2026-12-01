@@ -1,0 +1,85 @@
+#!/usr/bin/python3
+"""osprey-clip: clipboard history (⌥⌘V opens it in Search).
+  osprey-clip store          save the text on stdin (run by `wl-paste --type text --watch osprey-clip store`)
+  osprey-clip list [--json]  newest first
+  osprey-clip copy N         put entry N (from list) back on the clipboard
+  osprey-clip delete N       forget entry N
+  osprey-clip clear          forget everything
+Text only, the last 200 copies, kept in ~/.local/share/osprey/clipboard.json (readable only by you).
+Copies from password managers (marked sensitive) are never saved."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+PATH = os.path.join(os.path.expanduser("~"), ".local", "share", "osprey", "clipboard.json")
+MAX_ITEMS = 200
+MAX_CHARS = 100_000
+
+
+def load():
+    try:
+        with open(PATH) as f:
+            d = json.load(f)
+        return d if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save(items):
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    tmp = PATH + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(items, f)
+    os.replace(tmp, PATH)
+
+
+def add(items, text, now):
+    """New history with `text` on top (an earlier identical copy moves up)."""
+    if not text.strip() or len(text) > MAX_CHARS:
+        return items
+    return ([{"text": text, "time": now}] + [i for i in items if i.get("text") != text])[:MAX_ITEMS]
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    if cmd == "store":
+        # wl-paste --watch: "sensitive" = a password manager's copy, "clear"/"nil" = nothing to save.
+        if os.environ.get("CLIPBOARD_STATE", "data") != "data":
+            return 0
+        text = sys.stdin.buffer.read(MAX_CHARS + 1).decode("utf-8", "replace")
+        items = load()
+        new = add(items, text, int(time.time()))
+        if new is not items:
+            save(new)
+        return 0
+    if cmd == "list":
+        items = load()
+        if "--json" in argv:
+            print(json.dumps(items))
+        else:
+            for n, i in enumerate(items):
+                print(n, i["text"].replace("\n", " ")[:100])
+        return 0
+    if cmd in ("copy", "delete") and len(argv) == 3 and argv[2].isdigit():
+        items = load()
+        n = int(argv[2])
+        if n >= len(items):
+            print("no such entry", file=sys.stderr)
+            return 1
+        if cmd == "copy":
+            return subprocess.run(["wl-copy"], input=items[n]["text"].encode()).returncode
+        del items[n]
+        save(items)
+        return 0
+    if cmd == "clear":
+        save([])
+        return 0
+    print(__doc__.strip(), file=sys.stderr if cmd not in ("-h", "--help") else sys.stdout)
+    return 0 if cmd in ("-h", "--help") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

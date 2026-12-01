@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Utility
+Comment=Mount, eject, check, rename and erase disks and volumes
+Exec=osprey-disks
+Icon=drive-harddisk
+StartupWMClass=osprey-disks
+Terminal=false
+Categories=System;Utility;
+Keywords=disk;drive;usb;format;erase;partition;mount;eject;fsck;

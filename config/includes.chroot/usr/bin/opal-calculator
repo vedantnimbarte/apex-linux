@@ -1,7 +1,0 @@
-#!/bin/sh
-# opal-calculator: the Calculator (one window; a second call brings it forward).
-APP=/usr/share/opal/calculator
-if qs ipc -p "$APP" call calculator open >/dev/null 2>&1; then
-	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^opal-calculator$" })' >/dev/null
-fi
-exec qs -p "$APP"
