@@ -119,6 +119,10 @@ Singleton {
             property bool mcp: true
             property string terminal: "ptyxis"
             property var widgets: ({})       // desktop widgets (Desktop & Dock)
+            property int dockSize: 50        // Desktop & Dock: icon size 32–80
+            property real dockMagnify: 0.55  // 0 = off
+            property bool dockAutohide: false
+            property string dockPosition: "bottom"
             // Accessibility
             property bool reduceMotion: false
             property real textScale: 1

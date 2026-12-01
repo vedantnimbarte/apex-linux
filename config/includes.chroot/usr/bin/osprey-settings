@@ -20,7 +20,8 @@ LUA_PATH = os.path.join(DIR, "settings.lua")
 APP = "/usr/share/osprey/settings"
 # Keys osprey.lua reads; changing one reloads Hyprland.
 HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors",
-             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods"}
+             "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods",
+             "dockSize", "dockAutohide", "dockPosition"}
 
 
 def load():

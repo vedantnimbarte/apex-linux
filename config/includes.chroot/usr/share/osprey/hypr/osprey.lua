@@ -23,9 +23,10 @@ do
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
 end
 
--- Must match Theme.qml (top bar height, dock reserve) for half-screen snapping.
--- ponytail: hard-coded; read Hyprland's reserved area once the Lua API exposes it.
-local BAR, DOCK, GAP = 30, 76, look.gapsOut
+-- Must match Theme.qml (top bar height, dock reserve) for half-screen snapping; DOCK and DOCK_EDGE are
+-- set from the Desktop & Dock settings once prefs are read below.
+-- ponytail: mirrored by hand; read Hyprland's reserved area once the Lua API exposes it.
+local BAR, DOCK, DOCK_EDGE, GAP = 30, 76, "bottom", look.gapsOut
 
 osprey = osprey or {}
 osprey.tiled = osprey.tiled or {}
@@ -50,6 +51,9 @@ do
 end
 -- Default for every desktop; osprey.tiled[id] (true/false) records desktops toggled with Tile This Desktop.
 local tileDefault = prefs.windows == "tiling"
+-- Desktop & Dock: icon size 32–80 plus 26 px of padding, nothing when the dock auto-hides.
+DOCK = prefs.dockAutohide == true and 0 or math.max(32, math.min(80, math.floor((tonumber(prefs.dockSize) or 50) + 0.5))) + 26
+if prefs.dockPosition == "left" or prefs.dockPosition == "right" then DOCK_EDGE = prefs.dockPosition end
 
 ------------------------------------------------------------------- monitors, env
 hl.monitor(dofile(SHARE .. "/hypr/display.lua"))
@@ -271,8 +275,9 @@ function osprey.snap(where)
 	local m = w.monitor or hl.get_active_monitor()
 	local s = m.scale > 0 and m.scale or 1
 	local mw, mh = m.width / s, m.height / s
-	local top, h = m.y + BAR + GAP, mh - BAR - DOCK - 2 * GAP
-	local left, full = m.x + GAP, mw - 2 * GAP
+	local db, dl, dr = DOCK_EDGE == "bottom" and DOCK or 0, DOCK_EDGE == "left" and DOCK or 0, DOCK_EDGE == "right" and DOCK or 0
+	local top, h = m.y + BAR + GAP, mh - BAR - db - 2 * GAP
+	local left, full = m.x + GAP + dl, mw - 2 * GAP - dl - dr
 	local half, hh = (full - GAP) / 2, (h - GAP) / 2
 	local third = (full - 2 * GAP) / 3
 	local r = ({
