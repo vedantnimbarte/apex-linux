@@ -77,7 +77,7 @@ PanelWindow {
     readonly property var settingsPages: [
         ["wifi", "Wi-Fi", "network internet wireless", "network-wireless"], ["bluetooth", "Bluetooth", "headphones mouse pair", "bluetooth"],
         ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "theme themes dark light mode wallpaper background colors", "preferences-desktop-theme"],
-        ["desktop", "Desktop & Dock", "hot corners windows tiling dock size magnification hide position widgets clock calendar weather", "user-desktop"], ["displays", "Displays", "monitor resolution scale night light shift", "video-display"],
+        ["desktop", "Desktop & Dock", "hot corners windows tiling dock size magnification hide position", "user-desktop"], ["widgets", "Widgets", "desktop clock calendar weather world timers alarms music playing battery monitor notes backups updates ask", "view-grid"], ["displays", "Displays", "monitor resolution scale night light shift", "video-display"],
         ["sound", "Sound", "volume speakers microphone output input", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
         ["keyboard", "Keyboard", "shortcuts layout repeat command key", "input-keyboard"], ["trackpad", "Trackpad & Mouse", "scroll tap pointer speed", "input-touchpad"],
         ["password", "Fingerprint & Password", "touch id login", "dialog-password"], ["printers", "Printers & Scanners", "print scan", "printer"],

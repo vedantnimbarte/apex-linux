@@ -118,7 +118,7 @@ Singleton {
             property string agentNetwork: "all"
             property bool mcp: true
             property string terminal: "ptyxis"
-            property var widgets: ({})       // desktop widgets (Desktop & Dock)
+            property var widgets: ({})       // desktop widgets (Widgets page)
             property int dockSize: 50        // Desktop & Dock: icon size 32–80
             property real dockMagnify: 0.55  // 0 = off
             property bool dockAutohide: false

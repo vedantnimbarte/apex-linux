@@ -265,7 +265,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: I18n.tr("Choose cities in System Settings › Desktop & Dock.")
+            text: I18n.tr("Choose cities in System Settings › Widgets.")
         }
         Grid {
             anchors.fill: parent

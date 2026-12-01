@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import "logic.js" as Logic
 
 // Desktop widgets on each screen: cards above the wallpaper and under windows. Turned on and sized in
-// System Settings › Desktop & Dock, or right-click one (Small / Medium, Edit Widgets, Remove). In Edit Widgets
+// System Settings › Widgets, or right-click one (Small / Medium, Edit Widgets, Remove). In Edit Widgets
 // drag them anywhere; click the desktop or Done to finish. Settings and data: WidgetData.qml.
 PanelWindow {
     id: w
@@ -54,7 +54,7 @@ PanelWindow {
             { text: I18n.tr("Edit Widgets"), action: () => WidgetData.editing = true },
             { text: I18n.tr("Remove Widget"), action: () => Theme.setIn("widgets", id, false) },
             { sep: true },
-            { text: I18n.tr("Widget Settings…"), action: () => Quickshell.execDetached(["osprey-settings", "desktop"]) }
+            { text: I18n.tr("Widget Settings…"), action: () => Quickshell.execDetached(["osprey-settings", "widgets"]) }
         ])
     }
 

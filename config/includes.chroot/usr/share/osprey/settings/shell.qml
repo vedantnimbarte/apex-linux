@@ -22,6 +22,7 @@ ShellRoot {
         { id: "appearance", title: I18n.tr("Appearance"), icon: "applications-graphics-symbolic", color: "#5e5ce6" },
         { id: "accessibility", title: I18n.tr("Accessibility"), icon: "preferences-desktop-accessibility-symbolic", color: "#0a84ff" },
         { id: "desktop", title: I18n.tr("Desktop & Dock"), icon: "user-desktop-symbolic", color: "#48484a" },
+        { id: "widgets", title: I18n.tr("Widgets"), icon: "view-grid-symbolic", color: "#0a84ff" },
         { id: "displays", title: I18n.tr("Displays"), icon: "video-display-symbolic", color: "#0a84ff" },
         { id: "battery", title: I18n.tr("Battery"), icon: "battery-full-symbolic", color: "#30d158" },
         { id: "sound", title: I18n.tr("Sound"), icon: "audio-volume-high-symbolic", color: "#ff375f" },
