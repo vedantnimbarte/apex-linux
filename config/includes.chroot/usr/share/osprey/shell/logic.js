@@ -206,3 +206,78 @@ function desktops(workspaces, screen) {
     return workspaces.filter(w => w.id > 0 && (!screen || !w.screen || w.screen === screen))
         .sort((a, b) => a.id - b.id).map((w, i) => ({ id: w.id, n: i + 1 }))
 }
+
+// ------------------------------------------------------------------------------------------ desktop widgets
+
+// Widgets without a saved position: stacked down from the top right, right-aligned, starting a new column to the
+// left when one fills up. items: [{ id, w, h }] in order; m: { top, right, bottom, gap }. -> { id: [x, y] }
+function autoPlace(items, W, H, m) {
+    const out = {}
+    let right = W - m.right, y = m.top, colW = 0
+    for (const it of items) {
+        if (colW > 0 && y + it.h > H - m.bottom) { right -= colW + m.gap; y = m.top; colW = 0 }
+        out[it.id] = [Math.max(0, right - it.w), y]
+        y += it.h + m.gap
+        colW = Math.max(colW, it.w)
+    }
+    return out
+}
+
+// System monitor sample (WidgetData's probe): "cpu ..." from /proc/stat, Mem lines from /proc/meminfo,
+// "net RX TX" per interface, "disk SIZE_KB USED_KB". -> { cpu: [total, idle], mem: [total, available] (bytes),
+// net: [rx, tx] (bytes, all interfaces but lo), disk: [used, size] (bytes) }
+function parseStats(text) {
+    const s = { cpu: [0, 0], mem: [0, 0], net: [0, 0], disk: [0, 0] }
+    for (const line of String(text).split("\n")) {
+        const f = line.trim().split(/\s+/), n = f.slice(1).map(Number)
+        if (f[0] === "cpu") s.cpu = [n.reduce((a, b) => a + b, 0), n[3] + (n[4] || 0)]     // idle + iowait
+        else if (f[0] === "MemTotal:") s.mem[0] = n[0] * 1024
+        else if (f[0] === "MemAvailable:") s.mem[1] = n[0] * 1024
+        else if (f[0] === "net") { s.net[0] += n[0] || 0; s.net[1] += n[1] || 0 }
+        else if (f[0] === "disk") s.disk = [n[1] * 1024, n[0] * 1024]
+    }
+    return s
+}
+
+// The next alarm to ring after `now` (osprey-clock alarms: [{ time: "07:30", days: [1..7, Mon = 1] (empty:
+// once), label, on }]). -> { label, time, at: Date } or null
+function nextAlarm(alarms, now) {
+    let best = null
+    for (const a of alarms || []) {
+        const t = /^(\d{1,2}):(\d{2})$/.exec(a.time || "")
+        if (a.on === false || !t) continue
+        for (let d = 0; d < 8; d++) {
+            const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, +t[1], +t[2])
+            if (at > now && (!(a.days || []).length || a.days.includes(at.getDay() || 7))) {
+                if (!best || at < best.at) best = { label: a.label || "", time: a.time, at: at }
+                break
+            }
+        }
+    }
+    return best
+}
+
+// 245 -> "4:05", 3723 -> "1:02:03"
+function countdown(sec) {
+    const s = Math.max(0, Math.round(sec)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
+    const two = n => (n < 10 ? "0" : "") + n
+    return (h ? h + ":" + two(m) : m) + ":" + two(s % 60)
+}
+
+// Seconds since something happened -> "just now", "5 min ago", "2 h ago", "yesterday", "3 days ago"
+function ago(sec) {
+    if (sec < 60) return "just now"
+    if (sec < 3600) return Math.floor(sec / 60) + " min ago"
+    if (sec < 86400) return Math.floor(sec / 3600) + " h ago"
+    const d = Math.floor(sec / 86400)
+    return d === 1 ? "yesterday" : d + " days ago"
+}
+
+// `date +%z` -> minutes east of UTC: "+0530" -> 330, "-0800" -> -480
+function parseOffset(z) {
+    const m = /^([+-])(\d{2})(\d{2})$/.exec(String(z).trim())
+    return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0
+}
+
+// "America/New_York" -> "New York"
+function zoneName(tz) { return String(tz).split("/").pop().replace(/_/g, " ") }
