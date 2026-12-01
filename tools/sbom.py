@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""CycloneDX 1.5 SBOM of an Opal ISO, from live-build's package list.
+"""CycloneDX 1.5 SBOM of an Osprey ISO, from live-build's package list.
 
-  python3 tools/sbom.py live-image-amd64.packages VERSION > opal-VERSION-amd64.sbom.cdx.json
+  python3 tools/sbom.py live-image-amd64.packages VERSION > osprey-VERSION-amd64.sbom.cdx.json
 
 The list has a line per installed package: "name<TAB>version", or "name:arch<TAB>version" for Multi-Arch
 packages. Plain names get the architecture from the file name (live-image-<arch>.packages). The output is the
@@ -32,8 +32,8 @@ def parse(text, arch=None):
 
 
 def purl(name, version, arch):
-    # opal-desktop is Opal's own package (package.sh, Architecture: all), not Debian's.
-    namespace, arch = ("opal", "all") if name == "opal-desktop" else ("debian", arch)
+    # osprey-desktop is Osprey's own package (package.sh, Architecture: all), not Debian's.
+    namespace, arch = ("osprey", "all") if name == "osprey-desktop" else ("debian", arch)
     # purl wants ":" (epochs) and "+" percent-encoded.
     p = "pkg:deb/%s/%s@%s" % (namespace, quote(name, safe=""), quote(version, safe=""))
     return p + "?arch=" + quote(arch, safe="") if arch else p
@@ -42,8 +42,8 @@ def purl(name, version, arch):
 def sbom(packages, version):
     components = [{"type": "library", "bom-ref": purl(*p), "name": p[0], "version": p[1], "purl": purl(*p)}
                   for p in packages]
-    opal = {"type": "operating-system", "bom-ref": "opal@" + version, "name": "Opal", "version": version}
-    serial = uuid.uuid5(uuid.NAMESPACE_URL, json.dumps([opal, components], sort_keys=True))
+    osprey = {"type": "operating-system", "bom-ref": "osprey@" + version, "name": "Osprey", "version": version}
+    serial = uuid.uuid5(uuid.NAMESPACE_URL, json.dumps([osprey, components], sort_keys=True))
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH") or time.time())
     stamp = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {
@@ -51,7 +51,7 @@ def sbom(packages, version):
         "specVersion": "1.5",
         "serialNumber": "urn:uuid:%s" % serial,
         "version": 1,
-        "metadata": {"timestamp": stamp, "component": opal},
+        "metadata": {"timestamp": stamp, "component": osprey},
         "components": components,
     }
 

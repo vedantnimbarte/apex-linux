@@ -1,8 +1,0 @@
-[Unit]
-Description=Opal: index documents for search by meaning
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/opal-index update
-Nice=15
-IOSchedulingClass=idle

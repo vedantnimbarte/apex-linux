@@ -1,12 +1,12 @@
-"""Checks opal-release-upgrade's APT sources switch (trixie -> forky): Debian's suites in sources.list, *.list
-and *.sources move, other repositories (their own Signed-By key) and Opal's own (Suites: ./) don't; the backports
+"""Checks osprey-release-upgrade's APT sources switch (trixie -> forky): Debian's suites in sources.list, *.list
+and *.sources move, other repositories (their own Signed-By key) and Osprey's own (Suites: ./) don't; the backports
 pin follows. Needs bash and awk. Run: python3 tests/test_release_upgrade.py"""
 import os
 import subprocess
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "../config/includes.chroot/usr/bin/opal-release-upgrade")
+SCRIPT = os.path.join(HERE, "../config/includes.chroot/usr/bin/osprey-release-upgrade")
 
 FILES = {
     "sources.list": """\
@@ -42,13 +42,13 @@ Signed-By:
  mQINBGexample
  -----END PGP PUBLIC KEY BLOCK-----
 """,
-    "sources.list.d/opal.sources": """\
+    "sources.list.d/osprey.sources": """\
 Types: deb
-URIs: https://github.com/vedantnimbarte/opal-linux/releases/download/apt/
+URIs: https://github.com/vedantnimbarte/osprey-linux/releases/download/apt/
 Suites: ./
 Trusted: yes
 """,
-    "preferences.d/opal-backports": "Package: *\nPin: release n=trixie-backports\nPin-Priority: 500\n",
+    "preferences.d/osprey-backports": "Package: *\nPin: release n=trixie-backports\nPin-Priority: 500\n",
 }
 
 root = tempfile.mkdtemp()
@@ -74,9 +74,9 @@ assert "Suites: forky forky-updates forky-backports\n" in deb, deb
 assert "suites: forky-security\n" in deb, deb
 assert "trixie" not in deb, deb
 assert "trixie" in got["sources.list.d/vendor.sources"] and "-----END PGP PUBLIC KEY BLOCK-----" in got["sources.list.d/vendor.sources"]
-for name in "sources.list.d/opal.sources", "sources.list.d/vendor.sources":   # untouched, byte for byte (conffiles)
+for name in "sources.list.d/osprey.sources", "sources.list.d/vendor.sources":   # untouched, byte for byte (conffiles)
     assert got[name] == FILES[name], name
-assert "Pin: release n=forky-backports\n" in got["preferences.d/opal-backports"]
+assert "Pin: release n=forky-backports\n" in got["preferences.d/osprey-backports"]
 
 # Running it again changes nothing.
 subprocess.run(["bash", SCRIPT, "--switch-sources", root, "trixie", "forky"], check=True)

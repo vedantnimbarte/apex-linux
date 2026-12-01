@@ -1,0 +1,4 @@
+#!/bin/sh
+# After every new or updated initramfs (kernel updates too): rebuild and sign Osprey's verified boot image, if
+# it's for the newest kernel and verified boot is on (docs/verified-boot.md). Arguments: VERSION INITRAMFS.
+exec /usr/lib/osprey/verified-boot build "$1" "$2"

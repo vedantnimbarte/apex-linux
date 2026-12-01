@@ -1,5 +1,0 @@
-# "Show in Folder" from other apps (Firefox, Chromium, download managers…): the chroot hook installs this in
-# /usr/share/dbus-1/services in place of Nautilus's, which it moves aside.
-[D-BUS Service]
-Name=org.freedesktop.FileManager1
-Exec=/usr/bin/opal-files dbus

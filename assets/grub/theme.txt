@@ -1,4 +1,4 @@
-# Opal boot menu (GRUB gfxmenu). Shared by the installed system (/boot/grub/themes/opal)
+# Osprey boot menu (GRUB gfxmenu). Shared by the installed system (/boot/grub/themes/osprey)
 # and the live ISO (/boot/grub/live-theme). Images and fonts are made by assets/render.sh.
 title-text: ""
 desktop-image: "background.png"

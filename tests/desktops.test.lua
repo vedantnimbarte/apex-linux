@@ -1,13 +1,13 @@
--- Desktops in opal.lua: full-screen windows stay on their desktop, desktops are removed without closing
--- anything, ⌃1…⌃9 count by position, and each screen has its own row. Runs opal.lua against a fake
+-- Desktops in osprey.lua: full-screen windows stay on their desktop, desktops are removed without closing
+-- anything, ⌃1…⌃9 count by position, and each screen has its own row. Runs osprey.lua against a fake
 -- Hyprland that keeps screens, windows and desktops in memory and fires window.fullscreen like the real one.
 -- Run: lua5.4 tests/desktops.test.lua
 local ROOT = arg[0]:match("^(.*)/tests/") or "."
-local SHARE = ROOT .. "/config/includes.chroot/usr/share/opal"
+local SHARE = ROOT .. "/config/includes.chroot/usr/share/osprey"
 
--- /usr/share/opal/... reads come from the repository
+-- /usr/share/osprey/... reads come from the repository
 local real_dofile, real_open = dofile, io.open
-local function here(p) return (p:gsub("^/usr/share/opal", SHARE)) end
+local function here(p) return (p:gsub("^/usr/share/osprey", SHARE)) end
 dofile = function(p) return real_dofile(here(p)) end
 io.open = function(p, m) return real_open(here(p), m) end
 
@@ -99,7 +99,7 @@ hl = setmetatable({
 	exec_cmd = function() end,
 }, { __index = function() return noop() end })
 
-dofile("/usr/share/opal/hypr/opal.lua")
+dofile("/usr/share/osprey/hypr/osprey.lua")
 
 -- ------------------------------------------------------------------ helpers
 -- layout: { addr = desktop }; screen A shows `at`. b: a second screen { active = id, ids = { its desktops } }.
@@ -116,7 +116,7 @@ local function setup(layout, at, b)
 		WSM[id] = WSM[id] or "A"
 	end
 	WSM[M.A.active] = WSM[M.A.active] or "A"
-	opal.tiled = {}
+	osprey.tiled = {}
 end
 local function where(a) return W[a].ws end
 local function full(a, on) hl.dispatch(hl.dsp.window.fullscreen({ window = "address:" .. a, mode = "fullscreen", action = on and "set" or "unset" })) end
@@ -143,37 +143,37 @@ eq(desktops(), "1,2", "no desktop added or removed")
 
 -- ⌃1…⌃9 count by position: a gap left by a removed desktop doesn't show.
 setup({ a = 1, b = 3 }, 1)
-eq(opal.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
-eq(opal.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
-opal.go_desktop(2)
+eq(osprey.desktop_at(2), 3, "⌃2 goes to the second desktop, whatever its number")
+eq(osprey.desktop_at(3), 4, "⌃3 past the last one makes a new desktop after it")
+osprey.go_desktop(2)
 eq(cur(), 3, "go_desktop (⌃2, \"desktop 2\" by voice) goes to the second desktop")
 
 -- ------------------------------------------------------------------ removing a desktop
 -- Its windows go to the desktop before it (after it, for the first), out of full screen; you follow if you were on it.
 setup({ a = 1, b = 2, c = 2, d = 3 }, 2)
 W.c.fullscreen = 2
-opal.remove_desktop(2)
+osprey.remove_desktop(2)
 eq(where("b") .. where("c"), "11", "windows moved to the desktop before")
 eq(W.c.fullscreen, 0, "out of full screen")
 eq(cur(), 1, "you follow them")
 eq(desktops(), "1,3", "desktop removed")
 
 setup({ a = 1, b = 3 }, 3)
-opal.remove_desktop(1)
+osprey.remove_desktop(1)
 eq(where("a"), 3, "the first desktop's windows go to the next one")
 eq(cur(), 3, "you stay where you were")
 
 setup({ a = 1 }, 1)
-opal.remove_desktop(1)
+osprey.remove_desktop(1)
 eq(where("a"), 1, "the last desktop can't be removed")
 
 -- New desktop: after the last one.
 setup({ a = 1, b = 4 }, 1)
-opal.new_desktop()
+osprey.new_desktop()
 eq(cur(), 5, "new desktop after the last")
 
 setup({ a = 1, b = 2 }, 1)
-opal.move_to_new_desktop("b")
+osprey.move_to_new_desktop("b")
 eq(where("b"), 3, "Move to New Desktop: after the last")
 eq(cur(), 1, "you stay where you were")
 
@@ -182,51 +182,51 @@ eq(cur(), 1, "you stay where you were")
 local function two() setup({ a = 1, b = 2, e = 5, c = 3, d = 4 }, 1, { active = 3, ids = { 3, 4 } }) end
 
 two()
-eq(opal.desktop_at(2), 2, "A: ⌃2 is its second desktop")
-eq(opal.desktop_at(3), 5, "A: ⌃3 is its third, skipping B's")
-eq(opal.desktop_at(4), 6, "A: past the last, a free id after it")
+eq(osprey.desktop_at(2), 2, "A: ⌃2 is its second desktop")
+eq(osprey.desktop_at(3), 5, "A: ⌃3 is its third, skipping B's")
+eq(osprey.desktop_at(4), 6, "A: past the last, a free id after it")
 focused = "B"
-eq(opal.desktop_at(1), 3, "B: ⌃1 is its own first desktop")
-eq(opal.desktop_at(2), 4, "B: ⌃2 is its second")
-eq(opal.desktop_at(3), 6, "B: past the last, skipping A's 5")
-opal.go_desktop(2)
+eq(osprey.desktop_at(1), 3, "B: ⌃1 is its own first desktop")
+eq(osprey.desktop_at(2), 4, "B: ⌃2 is its second")
+eq(osprey.desktop_at(3), 6, "B: past the last, skipping A's 5")
+osprey.go_desktop(2)
 eq(M.B.active .. M.A.active, "41", "go_desktop changes the focused screen only")
 
 two()
 focused = "B"
-opal.new_desktop()
+osprey.new_desktop()
 eq(M.B.active, 6, "new desktop on B, after its last, with a free id")
 eq(desktops("B"), "3,4,6", "it is B's")
 eq(M.A.active, 1, "A doesn't change")
 
 two()
-opal.new_desktop("B")                          -- B's Overview or menu bar while A is focused
+osprey.new_desktop("B")                          -- B's Overview or menu bar while A is focused
 eq(focused, "B", "the shell's screen gets focus")
 eq(desktops("B"), "3,4,6", "new desktop on that screen")
 eq(desktops("A"), "1,2,5", "A keeps its row")
 
 two()
 focused = "B"
-opal.move_to_new_desktop("d")
+osprey.move_to_new_desktop("d")
 eq(where("d"), 6, "Move to New Desktop: a new desktop on the window's screen")
 eq(desktops("B"), "3,6", "it is B's (4 went away empty)")
 
 -- Removing: windows go to the previous desktop on the same screen; a screen's last desktop stays.
 two()
-opal.remove_desktop(4)
+osprey.remove_desktop(4)
 eq(where("d"), 3, "B's desktop 4: windows go to B's 3, not A's 2")
 eq(M.A.active .. M.B.active .. focused, "13A", "nothing else moves")
 two()
-opal.remove_desktop(5)
+osprey.remove_desktop(5)
 eq(where("e"), 2, "A's desktop 5: windows go to A's 2, not B's 4")
 two()
 W.d = nil
-opal.remove_desktop(3)
+osprey.remove_desktop(3)
 eq(desktops("B"), "3", "B's only desktop stays")
 eq(where("c"), 3, "and keeps its windows")
 two()
 M.B.active = 4
-opal.remove_desktop(4)
+osprey.remove_desktop(4)
 eq(M.B.active, 3, "B was showing it: B shows the desktop before")
 eq(M.A.active, 1, "A doesn't change")
 

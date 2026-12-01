@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the Opal ISO with Debian live-build.
+# Build the Osprey ISO with Debian live-build.
 #
 #   sudo ./build.sh                     # release ISO (amd64)
 #   sudo ./build.sh --dev KEY.pub       # + SSH server, KEY.pub authorized for the live user (VM testing)
@@ -8,9 +8,9 @@
 #                                       # audit log, directory (AD/FreeIPA) join; see docs/security.md
 #   sudo ./build.sh --arch arm64        # arm64 ISO (generic UEFI machines; cross-builds with qemu-user-static)
 #
-# Options combine. Runs on Debian 13 (native or WSL2). Builds in $OPAL_WORK (default
-# /var/tmp/opal-build, or /var/tmp/opal-build-arm64), a Linux filesystem: live-build breaks on
-# NTFS/OneDrive paths. The ISO ends up in $OPAL_WORK.
+# Options combine. Runs on Debian 13 (native or WSL2). Builds in $OSPREY_WORK (default
+# /var/tmp/osprey-build, or /var/tmp/osprey-build-arm64), a Linux filesystem: live-build breaks on
+# NTFS/OneDrive paths. The ISO ends up in $OSPREY_WORK.
 set -euo pipefail
 # Reproducible builds: file times in the image and package come from the commit, not from the build.
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -c safe.directory='*' -C "$(dirname "$0")" log -1 --format=%ct 2>/dev/null || date +%s)}
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 case "$ARCH" in amd64|arm64) ;; *) echo "--arch: amd64 or arm64" >&2; exit 2 ;; esac
-WORK=${OPAL_WORK:-/var/tmp/opal-build$([ "$ARCH" = amd64 ] || echo "-$ARCH")}
+WORK=${OSPREY_WORK:-/var/tmp/osprey-build$([ "$ARCH" = amd64 ] || echo "-$ARCH")}
 
 for tool in lb debootstrap xorriso mksquashfs; do
 	command -v "$tool" >/dev/null || { apt-get update && apt-get install -y live-build xorriso squashfs-tools mtools dosfstools; break; }
@@ -58,7 +58,7 @@ find config -type d -exec chmod 755 {} +
 find config -type f -exec chmod 644 {} +
 chmod 755 auto/config config/hooks/normal/*.hook.chroot config/hooks/normal/*.hook.binary \
 	config/includes.chroot/usr/bin/* \
-	config/includes.chroot/usr/lib/opal/* \
+	config/includes.chroot/usr/lib/osprey/* \
 	config/includes.chroot/usr/lib/live/config/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* \
 	config/includes.chroot/etc/initramfs-tools/scripts/*/* \
@@ -68,7 +68,7 @@ find config -name __pycache__ -prune -exec rm -rf {} +
 sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bin/* \
 	config/includes.chroot/etc/initramfs-tools/hooks/* config/includes.chroot/etc/initramfs-tools/scripts/*/* \
 	config/includes.chroot/etc/initramfs/post-update.d/* config/includes.chroot/etc/kernel/postrm.d/*
-find config/includes.chroot/usr/lib/opal -type f -exec sed -i 's/\r$//' {} +
+find config/includes.chroot/usr/lib/osprey -type f -exec sed -i 's/\r$//' {} +
 
 if [ -n "$DEV_KEY" ]; then
 	echo "openssh-server" > config/package-lists/dev.list.chroot
@@ -77,7 +77,7 @@ if [ -n "$DEV_KEY" ]; then
 	echo "dev build: SSH enabled for the live user"
 fi
 if [ "$SECURE" = 1 ]; then
-	install -D -m 644 /dev/stdin config/includes.chroot/etc/opal/edition <<<"secure"
+	install -D -m 644 /dev/stdin config/includes.chroot/etc/osprey/edition <<<"secure"
 	# Only in this edition: USBGuard blocks unknown USB devices, which nobody expects on a normal desktop.
 	cat > config/package-lists/secure.list.chroot <<-'EOF'
 		usbguard
@@ -97,11 +97,11 @@ if [ "$SECURE" = 1 ]; then
 	EOF
 	echo "Secure edition"
 elif [ "$ATOMIC" = 1 ]; then
-	install -D -m 644 /dev/stdin config/includes.chroot/etc/opal/edition <<<"atomic"
+	install -D -m 644 /dev/stdin config/includes.chroot/etc/osprey/edition <<<"atomic"
 	echo "Atomic edition"
 fi
 
-# Hyprland with Opal's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
+# Hyprland with Osprey's patches (patches/hyprland: title-bar dragging, VM pointer frames), built from
 # Debian's source package once per patch set and cached; live-build installs config/packages.chroot.
 # With it, the hyprbars plugin (title bars for apps that leave them to the compositor, patches/hyprbars),
 # built against the same tree: a plugin must match its Hyprland's headers and version hash exactly.
@@ -111,12 +111,12 @@ fi
 HYPR_VERSION=0.55.2+ds-1~bpo13+1
 HYPRBARS_COMMIT=3aa21f2e0ca72412f1b434c3126f8f1fec3c716c
 if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
-	HYPR=${OPAL_HYPR_CACHE:-/var/tmp/opal-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
-	if ! ls "$HYPR"/opal-hyprbars_*.deb "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
-		echo "Building Hyprland with Opal's patches (first build only, about 20 minutes)"
+	HYPR=${OSPREY_HYPR_CACHE:-/var/tmp/osprey-hyprland}/debs-$(cat "$SRC"/patches/hyprland/*.patch "$SRC"/patches/hyprbars/*.patch - <<<"$HYPRBARS_COMMIT" | sha256sum | cut -c1-12)
+	if ! ls "$HYPR"/osprey-hyprbars_*.deb "$HYPR"/hyprland_*.deb >/dev/null 2>&1; then
+		echo "Building Hyprland with Osprey's patches (first build only, about 20 minutes)"
 		# Hyprland 0.55 and its build dependencies (aquamarine, hyprlang, glaze…) are in trixie-backports, which a
 		# clean Debian (the release workflow's container) doesn't have.
-		cat > /etc/apt/sources.list.d/opal-src.sources <<-'EOF'
+		cat > /etc/apt/sources.list.d/osprey-src.sources <<-'EOF'
 			Types: deb-src
 			URIs: https://deb.debian.org/debian
 			Suites: trixie trixie-backports
@@ -148,11 +148,11 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 			cd hyprland-*/
 			for p in "$SRC"/patches/hyprland/*.patch; do patch -p1 < "$p"; done
 			# A version above Debian's, so apt keeps this build.
-			{ printf 'hyprland (%s+opal1) trixie-backports; urgency=medium\n\n  * Opal patches (patches/hyprland).\n\n -- Opal <opal@localhost>  %s\n\n' \
+			{ printf 'hyprland (%s+osprey1) trixie-backports; urgency=medium\n\n  * Osprey patches (patches/hyprland).\n\n -- Osprey <osprey@localhost>  %s\n\n' \
 				"$HYPR_VERSION" "$(date -R)"; cat debian/changelog; } > debian/changelog.new
 			mv debian/changelog.new debian/changelog
 			DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -uc -us
-			# hyprbars against the hyprland-dev just built (Opal's patches change class layouts), with the
+			# hyprbars against the hyprland-dev just built (Osprey's patches change class layouts), with the
 			# libraries it was built with still installed; hyprland-plugins' Makefile finds it through hyprland.pc.
 			cd "$hsrc"
 			ma=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
@@ -166,34 +166,34 @@ if [ "$(dpkg --print-architecture)" = "$ARCH" ]; then
 			PKG_CONFIG_PATH="$hsrc/dev/usr/lib/$ma/pkgconfig" make -C hyprbars
 		)
 		mkdir -p "$HYPR" && mv "$hsrc"/hyprland_*.deb "$HYPR"/
-		# The plugin as a package of its own, tied to this exact Hyprland build: both go to Opal's apt
+		# The plugin as a package of its own, tied to this exact Hyprland build: both go to Osprey's apt
 		# repository (iso.yml), so an installed system updates them together and never loads a plugin built
-		# for another Hyprland. opal.lua loads it when it is there.
+		# for another Hyprland. osprey.lua loads it when it is there.
 		hver=$(dpkg-deb -f "$HYPR"/hyprland_*.deb Version)
-		pkg=$hsrc/opal-hyprbars
-		rm -rf "$pkg" && mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/opal/hyprland"
-		install -m 644 "$hsrc"/plugins/hyprbars/hyprbars.so "$pkg/usr/lib/opal/hyprland/hyprbars.so"
+		pkg=$hsrc/osprey-hyprbars
+		rm -rf "$pkg" && mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/osprey/hyprland"
+		install -m 644 "$hsrc"/plugins/hyprbars/hyprbars.so "$pkg/usr/lib/osprey/hyprland/hyprbars.so"
 		cat > "$pkg/DEBIAN/control" <<-EOF
-			Package: opal-hyprbars
+			Package: osprey-hyprbars
 			Version: $hver
 			Architecture: $ARCH
-			Maintainer: Opal <opal@localhost>
+			Maintainer: Osprey <osprey@localhost>
 			Depends: hyprland (= $hver)
 			Section: x11
 			Priority: optional
-			Homepage: https://github.com/vedantnimbarte/opal-linux
-			Description: Opal: title bars for apps that leave them to the compositor
-			 The hyprbars plugin from hyprland-plugins ($HYPRBARS_COMMIT), with Opal's patches, built against
-			 Opal's Hyprland $hver.
+			Homepage: https://github.com/vedantnimbarte/osprey-linux
+			Description: Osprey: title bars for apps that leave them to the compositor
+			 The hyprbars plugin from hyprland-plugins ($HYPRBARS_COMMIT), with Osprey's patches, built against
+			 Osprey's Hyprland $hver.
 		EOF
-		dpkg-deb --root-owner-group -Zxz --build "$pkg" "$HYPR/opal-hyprbars_${hver}_$ARCH.deb" >/dev/null
+		dpkg-deb --root-owner-group -Zxz --build "$pkg" "$HYPR/osprey-hyprbars_${hver}_$ARCH.deb" >/dev/null
 	fi
 	mkdir -p config/packages.chroot
-	cp "$HYPR"/hyprland_*.deb "$HYPR"/opal-hyprbars_*.deb config/packages.chroot/
-	echo opal-hyprbars > config/package-lists/hyprbars.list.chroot
+	cp "$HYPR"/hyprland_*.deb "$HYPR"/osprey-hyprbars_*.deb config/packages.chroot/
+	echo osprey-hyprbars > config/package-lists/hyprbars.list.chroot
 fi
 
-# Opal's own files as a package (package.sh), so installed systems update them through apt.
+# Osprey's own files as a package (package.sh), so installed systems update them through apt.
 mkdir -p config/packages.chroot
 bash "$SRC/package.sh" config/packages.chroot
 

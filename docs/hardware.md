@@ -1,14 +1,14 @@
 # Hardware
 
-Computers Opal has been installed on, and how well each part works. Every row comes from someone running
-`opal-hwtest` on that computer and sending a [hardware report](../../../issues/new?template=hardware.yml).
+Computers Osprey has been installed on, and how well each part works. Every row comes from someone running
+`osprey-hwtest` on that computer and sending a [hardware report](../../../issues/new?template=hardware.yml).
 Not listed doesn't mean it won't work: most PCs from the last ten years with Intel or AMD graphics do.
 
 ✅ works · ❌ doesn't · — not in that computer · ❔ not checked
 
 No reports yet: yours can be the first.
 
-| Computer | Opal | Graphics | Wi-Fi | Bluetooth | Sound | Camera | Battery | Touchpad | Fingerprint | Sleep |
+| Computer | Osprey | Graphics | Wi-Fi | Bluetooth | Sound | Camera | Battery | Touchpad | Fingerprint | Sleep |
 |---|---|---|---|---|---|---|---|---|---|---|
 
 ## What's known

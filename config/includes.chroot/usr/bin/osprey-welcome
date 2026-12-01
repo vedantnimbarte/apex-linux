@@ -1,0 +1,14 @@
+#!/bin/sh
+# osprey-welcome [--login]: the Welcome tour (Spotlight, Mission Control, windows, themes, Files…), one window.
+# --login (from /etc/xdg/autostart): only the first time, and never in the live session (it has the installer).
+APP=/usr/share/osprey/welcome
+if [ "${1:-}" = --login ]; then
+	seen="${XDG_STATE_HOME:-$HOME/.local/state}/osprey/welcome-shown"
+	[ -e "$seen" ] || [ -d /run/live/medium ] && exit 0
+	mkdir -p "$(dirname "$seen")" && touch "$seen"
+	sleep 3          # let the menu bar and Dock come up first: the tour points at them
+fi
+if qs ipc -p "$APP" call welcome open >/dev/null 2>&1; then
+	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^osprey-welcome$" })' >/dev/null
+fi
+exec qs -p "$APP"

@@ -1,11 +1,11 @@
 name: Hardware report
-description: How Opal runs on your computer (adds it to docs/hardware.md)
+description: How Osprey runs on your computer (adds it to docs/hardware.md)
 labels: [hardware]
 title: "Hardware: "
 body:
   - type: markdown
     attributes:
-      value: Run `opal-hwtest` on the computer (it takes a minute and puts the computer to sleep for 20 seconds), then paste what it printed. Thank you!
+      value: Run `osprey-hwtest` on the computer (it takes a minute and puts the computer to sleep for 20 seconds), then paste what it printed. Thank you!
   - type: input
     id: model
     attributes:
@@ -16,7 +16,7 @@ body:
   - type: textarea
     id: hwtest
     attributes:
-      label: opal-hwtest output
+      label: osprey-hwtest output
       render: text
     validations:
       required: true

@@ -1,0 +1,525 @@
+#!/bin/bash
+# Root half of System Settings (run by pkexec, polkit action org.osprey.settings).
+#   settings-root charge-limit PERCENT       stop charging at PERCENT (50-100; 100 = no limit), kept across restarts
+#   settings-root charge-apply               re-apply the saved limit (osprey-charge-limit.service, at boot)
+#   settings-root locale LANG [FORMATS]      system language and region formats (generated if missing)
+#   settings-root user-add NAME FULLNAME admin|standard    the password comes on stdin (one line)
+#   settings-root user-admin NAME on|off
+#   settings-root user-delete NAME keep|erase              keep or erase the home folder
+#   settings-root autologin NAME|off         greetd automatic login
+#   settings-root fw-status                  ufw state, rules and app profiles (no password: 50-osprey-settings.rules)
+#   settings-root fw-enable on|off
+#   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
+#   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
+#   settings-root fw-delete NUMBER           rule number from fw-status
+#   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
+#   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/osprey/auto-update)
+#   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
+#   settings-root domain-join DOMAIN USER    join Active Directory / FreeIPA (realmd); USER's password on stdin
+#   settings-root domain-leave
+#   settings-root tpm on|off                 unlock the system disk with the TPM and a PIN; on: disk password, then PIN, on stdin
+#   settings-root sticky-keys on|off         modifier keys latch: press Shift, then a key (keyd, every keyboard and account)
+#   settings-root slow-keys MS|off           a key counts only once held MS milliseconds (200-1000)
+#   settings-root verified-boot on|off|status   start from a signed kernel + initramfs, which the PIN is tied to
+#   settings-root verified-boot menu         the next start only goes through GRUB (its menu and the snapshots)
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
+die() { echo "$*" >&2; exit 1; }
+
+caller=""
+if [ -n "${PKEXEC_UID:-}" ]; then caller=$(id -nu "$PKEXEC_UID"); else caller=${SUDO_USER:-}; fi
+LIMIT=/etc/osprey/charge-limit
+GREETD=/etc/greetd/config.toml
+BLOCK="Osprey: block all incoming"
+
+# ---------------------------------------------------------------- battery
+charge_apply() {
+	local n f s
+	[ -f "$LIMIT" ] || return 0
+	n=$(cat "$LIMIT")
+	[[ $n =~ ^(5[0-9]|[6-9][0-9]|100)$ ]] || return 0
+	for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do
+		[ -e "$f" ] || continue
+		# Firmware with a start threshold wants start < end: move it out of the way first.
+		s=${f%end_threshold}start_threshold
+		if [ -w "$s" ]; then
+			if [ "$n" = 100 ]; then echo 0 > "$s" 2>/dev/null || true
+			elif [ "$(cat "$s")" -ge "$n" ]; then echo $((n - 5)) > "$s" 2>/dev/null || true
+			fi
+		fi
+		echo "$n" > "$f"
+	done
+}
+
+charge_limit() {
+	[[ $1 =~ ^(5[0-9]|[6-9][0-9]|100)$ ]] || die "The charge limit must be between 50 and 100."
+	compgen -G '/sys/class/power_supply/BAT*/charge_control_end_threshold' >/dev/null || die "This battery has no charge limit."
+	mkdir -p /etc/osprey
+	echo "$1" > "$LIMIT"
+	charge_apply
+	if [ "$1" = 100 ]; then
+		rm -f "$LIMIT"
+		systemctl disable osprey-charge-limit.service 2>/dev/null || true
+	else
+		systemctl enable osprey-charge-limit.service 2>/dev/null || true
+	fi
+}
+
+# ---------------------------------------------------------------- language
+locale_ok() { # name from /usr/share/i18n/SUPPORTED, e.g. en_US.UTF-8, sr_RS@latin, C.UTF-8
+	[[ $1 =~ ^(C|[a-z]{2,3}(_[A-Z]{2})?)(\.UTF-8)?(@[a-z]+)?$ ]] && grep -qxF "$1 UTF-8" /usr/share/i18n/SUPPORTED
+}
+
+locale_gen() {
+	local want=${1/.UTF-8/.utf8}
+	locale -a 2>/dev/null | grep -qxF "$want" && return 0
+	grep -qxF "$1 UTF-8" /etc/locale.gen 2>/dev/null || echo "$1 UTF-8" >> /etc/locale.gen
+	locale-gen >/dev/null
+}
+
+set_locale() {
+	local lang=$1 fmt=${2:-$1}
+	locale_ok "$lang" || die "Unknown language: $lang"
+	locale_ok "$fmt" || die "Unknown region: $fmt"
+	locale_gen "$lang"
+	locale_gen "$fmt"
+	if [ "$fmt" = "$lang" ]; then
+		localectl set-locale "LANG=$lang"
+	else
+		localectl set-locale "LANG=$lang" "LC_TIME=$fmt" "LC_NUMERIC=$fmt" "LC_MONETARY=$fmt" "LC_PAPER=$fmt" "LC_MEASUREMENT=$fmt"
+	fi
+}
+
+# ---------------------------------------------------------------- users
+valid_name() { [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Account names use lowercase letters, digits, - and _ (up to 32)."; }
+human() { # NAME -> 0 for an existing person's account (uid 1000-59999)
+	local uid
+	uid=$(id -u "$1" 2>/dev/null) || return 1
+	[ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ]
+}
+is_admin() { id -nG "$1" | tr ' ' '\n' | grep -qx sudo; }
+admins() { getent group sudo | cut -d: -f4 | tr , '\n' | while read -r u; do [ -n "$u" ] && human "$u" && echo "$u"; done | wc -l; }
+
+user_add() {
+	local name=$1 full=$2 kind=$3 pw groups="" g
+	valid_name "$name"
+	getent passwd "$name" >/dev/null && die "There is already an account named $name."
+	getent group "$name" >/dev/null && die "There is already a group named $name."
+	[ ${#full} -le 64 ] || die "The full name is too long."
+	[[ $full =~ [[:cntrl:]:,=] ]] && die "The full name can't contain : , or =."
+	case "$kind" in admin | standard) ;; *) die "Account type must be admin or standard." ;; esac
+	IFS= read -r pw || true
+	[ -n "$pw" ] || die "A password is required."
+	[ ${#pw} -le 256 ] || die "That password is too long."
+	for g in audio video render input netdev plugdev bluetooth lpadmin scanner; do
+		if getent group "$g" >/dev/null; then groups+=${groups:+,}$g; fi
+	done
+	if [ "$kind" = admin ]; then groups+=${groups:+,}sudo; fi
+	useradd -m -s /bin/bash -c "${full:-$name}" ${groups:+-G "$groups"} "$name"
+	printf '%s:%s\n' "$name" "$pw" | chpasswd    # printf is a builtin: the password never shows in ps
+}
+
+user_admin() {
+	valid_name "$1"
+	human "$1" || die "No such account: $1"
+	case "${2:-}" in
+	on) gpasswd -a "$1" sudo >/dev/null ;;
+	off)
+		is_admin "$1" || return 0
+		[ "$(admins)" -gt 1 ] || die "$1 is the only administrator."
+		gpasswd -d "$1" sudo >/dev/null ;;
+	*) die "user-admin NAME on|off" ;;
+	esac
+}
+
+set_autologin() { # NAME|off
+	python3 - "$GREETD" "$1" <<'EOF'
+import re, sys
+path, user = sys.argv[1:3]
+# Replace any [initial_session] table: TOML rejects duplicates and greetd would not start.
+conf = re.sub(r"\n*^\[initial_session\]\n(?:[^\[].*\n?)*", "", open(path).read(), flags=re.M).rstrip("\n") + "\n"
+if user != "off":
+    conf += f'\n[initial_session]\ncommand = "systemd-cat -t osprey-session osprey-session"\nuser = "{user}"\n'
+open(path, "w").write(conf)
+EOF
+}
+
+autologin_user() { sed -n '/^\[initial_session\]/,/^\[/s/^user *= *"\(.*\)"/\1/p' "$GREETD" 2>/dev/null | head -1; }
+
+user_delete() {
+	valid_name "$1"
+	human "$1" || die "No such account: $1"
+	[ "$1" != "$caller" ] || die "You can't delete the account you're using."
+	if is_admin "$1" && [ "$(admins)" -le 1 ]; then die "$1 is the only administrator."; fi
+	case "${2:-}" in
+	keep) userdel "$1" ;;
+	erase) userdel -r "$1" 2>&1 | grep -v 'mail spool' >&2 || true; ! getent passwd "$1" >/dev/null || die "Couldn't delete $1 (still logged in?)." ;;
+	*) die "user-delete NAME keep|erase" ;;
+	esac
+	if [ "$(autologin_user)" = "$1" ]; then set_autologin off; fi
+}
+
+# ---------------------------------------------------------------- hibernate
+# The image goes to /swap/hibernate on its own subvolume (@swap, next to @ and @home): snapshots and atomic
+# updates leave it alone. Low priority, so zram stays the swap in daily use.
+SWAPFILE=/swap/hibernate
+GRUB_HIB=/etc/default/grub.d/zz-osprey-hibernate.cfg   # read after osprey.cfg, which sets GRUB_CMDLINE_LINUX_DEFAULT
+RESUME_CONF=/etc/initramfs-tools/conf.d/resume
+hibernate_on() {
+	local dev uuid top size offset
+	grep -q '\[none\]' /sys/kernel/security/lockdown 2>/dev/null || [ ! -e /sys/kernel/security/lockdown ] ||
+		die "Hibernation isn't possible while Secure Boot is on: the kernel locks it to protect memory."
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || die "Hibernation needs Osprey's Btrfs system disk."
+	dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	uuid=$(findmnt -no UUID /)
+	if ! mountpoint -q /swap; then
+		top=$(mktemp -d)
+		mount -o subvolid=5 "$dev" "$top"
+		[ -d "$top/@swap" ] || btrfs subvolume create "$top/@swap" >/dev/null
+		umount "$top"; rmdir "$top"
+		mkdir -p /swap
+		grep -q ' /swap ' /etc/fstab || echo "UUID=$uuid /swap btrfs subvol=@swap,noatime 0 0" >> /etc/fstab
+		systemctl daemon-reload
+		mount /swap
+	fi
+	size=$(awk '/MemTotal/ { print int($2 / 1024) + 1 }' /proc/meminfo)
+	if [ ! -f "$SWAPFILE" ]; then
+		[ "$(df --output=avail -m /swap | tail -1)" -gt $((size + 2048)) ] || die "Not enough free space: hibernation needs ${size} MB."
+		btrfs filesystem mkswapfile --size "${size}m" "$SWAPFILE" >/dev/null
+	fi
+	grep -q "^$SWAPFILE " /etc/fstab || echo "$SWAPFILE none swap defaults,pri=0 0 0" >> /etc/fstab
+	swapon --priority 0 "$SWAPFILE" 2>/dev/null || true
+	offset=$(btrfs inspect-internal map-swapfile -r "$SWAPFILE")
+	mkdir -p "$(dirname "$GRUB_HIB")" "$(dirname "$RESUME_CONF")"
+	echo "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT resume=UUID=$uuid resume_offset=$offset\"" > "$GRUB_HIB"
+	printf 'RESUME=UUID=%s\nRESUME_OFFSET=%s\n' "$uuid" "$offset" > "$RESUME_CONF"
+	update-initramfs -u >/dev/null
+	update-grub >/dev/null 2>&1
+}
+hibernate_off() {
+	swapoff "$SWAPFILE" 2>/dev/null || true
+	sed -i "\#^$SWAPFILE #d; \# /swap btrfs #d" /etc/fstab
+	rm -f "$SWAPFILE" "$GRUB_HIB" "$RESUME_CONF"
+	if mountpoint -q /swap; then umount /swap; fi
+	systemctl daemon-reload
+	update-initramfs -u >/dev/null
+	update-grub >/dev/null 2>&1
+}
+
+# ---------------------------------------------------------------- TPM unlock
+# The system disk opens with the TPM and a PIN (initramfs: hooks/osprey-tpm, scripts/init-premount/osprey-tpm).
+# The key is sealed to PCR 7 (Secure Boot's state and keys): kernel updates don't disturb it; turning Secure
+# Boot off, or a firmware update that changes its keys, does, and then the disk password is asked instead.
+# The disk password always stays as the recovery key: this only adds a key slot, or removes the TPM one.
+TPM_CONF=/etc/osprey/tpm-unlock
+root_luks() { # -> "NAME UUID" of the LUKS volume under /
+	local src name uuid
+	src=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	[[ $src == /dev/mapper/* ]] || die "The system disk isn't encrypted, so there's nothing to unlock."
+	name=${src#/dev/mapper/}
+	uuid=$(awk -v n="$name" '$1 == n { print $2 }' /etc/crypttab | sed -n 's/^UUID=//p')
+	[[ $uuid =~ ^[0-9a-f-]{36}$ ]] || die "Couldn't find the encrypted system disk in /etc/crypttab."
+	echo "$name $uuid"
+}
+secure_boot_on() {
+	[ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')" = 1 ]
+}
+tpm_on() {
+	local name uuid pw pin out extra=()
+	read -r name uuid < <(root_luks)
+	[ -n "$uuid" ] || exit 1                       # root_luks said why
+	[ -e /dev/tpmrm0 ] || die "This computer has no TPM 2.0 chip, or it's turned off in the firmware settings."
+	command -v systemd-cryptenroll >/dev/null || die "systemd-cryptenroll isn't installed (apt install systemd-cryptsetup)."
+	# Without Secure Boot, PCR 7 doesn't change when someone swaps the boot files: the TPM would protect nothing.
+	secure_boot_on || die "Turn on Secure Boot in the firmware settings first: TPM unlock relies on it."
+	# Verified boot: the key also needs PCR 11 to match an image signed by this computer's key (docs/verified-boot.md).
+	# PCR 7 differs when Osprey starts from that image (shim records the key that checked it), so set it from there.
+	if [ -e "$VB/conf" ]; then
+		booted_verified || die "Verified boot is on: restart first, so that Osprey starts from its verified boot image, then set the PIN. (If that doesn't happen, run verified-boot on again, or turn it off.)"
+		extra=(--tpm2-public-key="$VB/pcr.pem" --tpm2-public-key-pcrs=11)
+	fi
+	IFS= read -r pw || true
+	IFS= read -r pin || true
+	[ -n "$pw" ] || die "Enter the disk password."
+	{ [ ${#pin} -ge 6 ] && [ ${#pin} -le 64 ]; } || die "The PIN needs 6 to 64 characters."
+	[[ $pin =~ [[:cntrl:]] ]] && die "The PIN can't contain control characters."
+	# In the environment, which only root can read; --wipe-slot=tpm2 replaces an earlier TPM key (a new PIN).
+	if ! out=$(PASSWORD=$pw NEWPIN=$pin systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes \
+		"${extra[@]}" --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" 2>&1); then
+		[[ $out == *"did not work"* ]] && die "The disk password is wrong."
+		die "Couldn't set up TPM unlock: $(tail -1 <<<"$out")"
+	fi
+	if [[ $out == *unenforced* ]]; then          # the firmware didn't measure PCR 7: refuse rather than pretend
+		systemd-cryptenroll --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" >/dev/null 2>&1
+		die "This computer's firmware doesn't record Secure Boot in the TPM, so TPM unlock can't protect the disk."
+	fi
+	mkdir -p /etc/osprey
+	printf 'NAME=%s\nUUID=%s\n' "$name" "$uuid" > "$TPM_CONF"
+	[ ${#extra[@]} = 0 ] || echo "VERIFIED=1" >> "$TPM_CONF"
+	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
+}
+tpm_off() {
+	local name uuid
+	read -r name uuid < <(root_luks)
+	[ -n "$uuid" ] || exit 1
+	systemd-cryptenroll --wipe-slot=tpm2 "/dev/disk/by-uuid/$uuid" >/dev/null || die "Couldn't remove the TPM key."
+	rm -f "$TPM_CONF"
+	update-initramfs -u -k all >/dev/null || die "Couldn't update the boot files (update-initramfs)."
+}
+
+# ---------------------------------------------------------------- Sticky Keys and Slow Keys (keyd)
+# keyd sits below the compositor and applies to every keyboard, for every account and the login screen.
+# Its modifier layers send the same key codes as the real keys, so Hyprland's binds and the Cmd key
+# (altwin:swap_alt_win) behave as before. keyd quits on Backspace+Escape+Enter held together.
+KEYD_CONF=/etc/keyd/osprey-a11y.conf
+# Typing keys Slow Keys delays (media, power and brightness keys stay immediate).
+SLOW_KEYS="esc 1 2 3 4 5 6 7 8 9 0 minus equal backspace tab q w e r t y u i o p leftbrace rightbrace enter
+	a s d f g h j k l semicolon apostrophe grave backslash z x c v b n m comma dot slash space capslock 102nd
+	f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 insert delete home end pageup pagedown up down left right compose
+	kp0 kp1 kp2 kp3 kp4 kp5 kp6 kp7 kp8 kp9 kpdot kpenter kpplus kpminus kpasterisk kpslash"
+keys_state() { # -> "STICKY SLOW" from the first line of KEYD_CONF ("off 0" without it)
+	sed -n '1s/^# osprey-a11y sticky=\(on\|off\) slow=\([0-9]\{1,4\}\)$/\1 \2/p' "$KEYD_CONF" 2>/dev/null | grep . || echo "off 0"
+}
+keys_conf() { # STICKY(on|off) SLOW(ms, 0 = off) -> keyd config on stdout
+	local sticky=$1 slow=$2 m k l layers=""
+	slowed() { if [ "$slow" = 0 ]; then echo "$1"; else echo "timeout(noop, $slow, $1)"; fi; }
+	printf '# osprey-a11y sticky=%s slow=%s\n# Written by System Settings > Accessibility > Keyboard: changes here are replaced.\n' "$sticky" "$slow"
+	printf '[ids]\n*\n\n[main]\n'
+	for m in shift:shift control:control meta:meta leftalt:alt rightalt:altgr; do
+		k=${m%:*} l=${m#*:}
+		if [ "$sticky" = on ]; then      # tap: the next key; tap twice: locked until tapped again
+			echo "$k = $(slowed "oneshot($l)")"
+			layers+=$'\n'"[$l]"$'\n'"$k = $(slowed "toggle($l)")"$'\n'
+		else
+			echo "$k = $(slowed "layer($l)")"
+		fi
+	done
+	if [ "$slow" != 0 ]; then for k in $SLOW_KEYS; do echo "$k = $(slowed "$k")"; done; fi
+	printf '%s' "$layers"
+}
+keys_set() { # STICKY SLOW
+	local tmp
+	if [ "$1" = off ] && [ "$2" = 0 ]; then
+		rm -f "$KEYD_CONF"
+		if compgen -G '/etc/keyd/*.conf' >/dev/null; then systemctl try-restart keyd.service
+		else   # keyd exits non-zero when stopped: don't leave it listed as failed
+			systemctl disable --now keyd.service 2>/dev/null || true
+			systemctl reset-failed keyd.service 2>/dev/null || true
+		fi
+		return 0
+	fi
+	command -v keyd.rvaiya >/dev/null || die "Sticky Keys and Slow Keys need keyd (sudo apt install keyd)."
+	mkdir -p /etc/keyd
+	tmp=$(mktemp /etc/keyd/.osprey-a11y.XXXXXX)
+	keys_conf "$1" "$2" > "$tmp"
+	chmod 644 "$tmp"
+	mv "$tmp" "$KEYD_CONF"
+	systemctl enable --quiet keyd.service
+	systemctl restart keyd.service
+	sleep 1
+	if ! systemctl is-active --quiet keyd.service; then   # never leave keyboards half-handled
+		keys_set off 0
+		die "keyd didn't start (journalctl -u keyd), so the keyboard is unchanged."
+	fi
+}
+
+# ---------------------------------------------------------------- verified boot (docs/verified-boot.md)
+# Osprey starts from one signed file (Debian's kernel + Osprey's initramfs + the command line, built and signed by
+# /usr/lib/osprey/verified-boot after every initramfs update: /boot/efi/EFI/Osprey/osprey.efi) instead of a kernel
+# and an initramfs that nothing checks. Shim starts it from its own UEFI boot entry, first in the boot order,
+# with no GRUB in between: GRUB can start anything Debian signed with any initramfs. It's signed with this
+# computer's own key, which shim trusts once it's enrolled (confirmed in the blue MokManager screen at the
+# next start). The TPM PIN is then tied to that path: PCR 7 records that Osprey's key was the first one shim
+# checked, and PCR 11 that the image was one signed here. GRUB's entry, its menu and the snapshots stay, one
+# step away in the firmware's boot menu (or verified-boot menu); they ask for the disk password.
+VB=/etc/osprey/verified-boot
+ESP_DIR=/boot/efi/EFI/Osprey
+VB_LABEL="Osprey (verified boot)"
+booted_verified() { [ -e /sys/firmware/efi/efivars/StubPcrKernelImage-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f ]; }
+boot_entry() { # LABEL -> its Boot#### number
+	# "Boot0003* LABEL<tab>path" (a space instead of * when inactive; older efibootmgr prints no path)
+	efibootmgr 2>/dev/null | awk -F'\t' -v l="$1" 'match($1, /^Boot[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][* ] /) && substr($1, RLENGTH + 1) == l { print substr($1, 5, 4); exit }'
+}
+mok_state() { # -> enrolled | pending | no
+	local out
+	out=$(mokutil --test-key "$VB/mok.der" 2>&1 || true)
+	case "$out" in *"enrollment request"*) echo pending ;; *"not enrolled"*) echo no ;; *) echo enrolled ;; esac
+}
+vb_on() {
+	local k code src part
+	root_luks >/dev/null || exit 1
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || die "Verified boot needs Osprey's Btrfs system disk."
+	[ -e /dev/tpmrm0 ] || die "Verified boot protects the TPM PIN, and this computer has no TPM 2.0 chip."
+	secure_boot_on || die "Turn on Secure Boot in the firmware settings first: verified boot relies on it."
+	[ ! -e /run/osprey-snapshot-boot ] || die "Osprey is running from a snapshot: restore it or restart into the current system first."
+	for k in ukify sbsign sbverify mokutil efibootmgr openssl; do
+		command -v "$k" >/dev/null || die "$k isn't installed (apt install systemd-ukify systemd-boot-efi sbsigntool mokutil efibootmgr)."
+	done
+	[ -f "$ESP_DIR/shimx64.efi" ] || [ -f "$ESP_DIR/shimaa64.efi" ] || die "Osprey's shim isn't on the EFI partition ($ESP_DIR)."
+	install -d -m 700 "$VB"
+	if [ ! -s "$VB/mok.key" ]; then        # signs the boot image; shim trusts it once enrolled
+		openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 -subj "/CN=Osprey verified boot $(hostname)/" \
+			-keyout "$VB/mok.key" -out "$VB/mok.crt" 2>/dev/null || die "Couldn't create the signing key."
+		openssl x509 -in "$VB/mok.crt" -outform DER -out "$VB/mok.der"
+	fi
+	if [ ! -s "$VB/pcr.key" ]; then        # signs what PCR 11 will be, for the TPM
+		openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$VB/pcr.key" 2>/dev/null || die "Couldn't create the PCR key."
+		openssl pkey -in "$VB/pcr.key" -pubout -out "$VB/pcr.pem"
+	fi
+	echo "ROOT_UUID=$(findmnt -no UUID /)" > "$VB/conf"
+	/usr/lib/osprey/verified-boot build
+	if [ ! -f "$ESP_DIR/osprey.efi" ]; then
+		rm -f "$VB/conf"
+		die "$(head -1 /var/lib/osprey/verified-boot-error 2>/dev/null || echo "Couldn't build the verified boot image.")"
+	fi
+	if [ -z "$(boot_entry "$VB_LABEL")" ]; then   # created first in the boot order; GRUB's "Osprey" stays next
+		src=$(findmnt -no SOURCE /boot/efi)
+		part=$(cat "/sys/class/block/$(basename "$src")/partition")
+		# Shim takes its second stage from the entry's option, if the path ends in a space or NUL; efibootmgr adds neither.
+		efibootmgr -q --create --disk "/dev/$(lsblk -no PKNAME "$src")" --part "$part" --label "$VB_LABEL" \
+			--loader "\\EFI\\Osprey\\$(basename "$(ls "$ESP_DIR"/shim*.efi | head -1)")" --unicode '\EFI\Osprey\osprey.efi ' ||
+			die "Couldn't add the boot entry (efibootmgr)."
+	fi
+	# A PIN set for the normal start isn't tied to the image: it has to be set again from there.
+	if [ -e "$TPM_CONF" ] && ! grep -qx VERIFIED=1 "$TPM_CONF"; then
+		tpm_off
+		echo "The PIN was turned off: set it again after the restart (Settings › Fingerprint & Password)."
+	fi
+	case "$(mok_state)" in
+	enrolled) echo "Verified boot is on from the next restart." ;;
+	*)
+		# Our own earlier request, with a code nobody has any more.
+		if [ "$(mok_state)" = pending ]; then mokutil --revoke-import >/dev/null 2>&1 || true; fi
+		code=$(shuf -i 10000000-99999999 -n 1 --random-source=/dev/urandom)
+		printf '%s\n%s\n' "$code" "$code" | mokutil --import "$VB/mok.der" >/dev/null 2>&1 ||
+			die "Couldn't ask shim to trust Osprey's key (mokutil --import)."
+		echo "Restart now. A blue screen (MokManager) asks to enroll Osprey's key: press a key within 10 seconds, choose"
+		echo "Enroll MOK › Continue › Yes, type the code $code, then Reboot. Without that, Osprey starts the normal way."
+		;;
+	esac
+}
+vb_off() {
+	local n
+	rm -f "$VB/conf"                         # the keys stay: turning it on again needs no new enrollment
+	n=$(boot_entry "$VB_LABEL")
+	if [ -n "$n" ]; then efibootmgr -q -b "$n" -B || die "Couldn't remove the boot entry (efibootmgr)."; fi
+	rm -f "$ESP_DIR/osprey.efi" "$ESP_DIR/osprey.efi.new"
+	if grep -qsx VERIFIED=1 "$TPM_CONF"; then
+		tpm_off
+		echo "The PIN was turned off with it: set it again in Settings › Fingerprint & Password."
+	fi
+	echo "Verified boot is off. Osprey's key stays enrolled; to remove it: mokutil --delete $VB/mok.der"
+}
+vb_menu() { # the next start only: GRUB, with its menu and the snapshots
+	local n
+	n=$(boot_entry Osprey)
+	[ -n "$n" ] || die "GRUB's boot entry (Osprey) is missing."
+	efibootmgr -q --bootnext "$n" || die "Couldn't set the next start (efibootmgr)."
+	echo "The next start goes through GRUB: press Esc for its menu and the snapshots. It asks for the disk password."
+}
+vb_status() {
+	local pin=off
+	if [ -e "$VB/conf" ]; then echo "verified boot: on"; else echo "verified boot: off"; fi
+	if [ -s "$VB/mok.der" ] && command -v mokutil >/dev/null; then echo "key: $(mok_state)"; fi
+	if booted_verified; then echo "this start: verified"; else echo "this start: normal"; fi
+	if [ -e "$TPM_CONF" ]; then pin=on; grep -qx VERIFIED=1 "$TPM_CONF" && pin="tied to verified boot"; fi
+	echo "PIN: $pin"
+	if [ -e /var/lib/osprey/verified-boot-error ]; then echo "error: $(head -1 /var/lib/osprey/verified-boot-error)"; fi
+	return 0
+}
+
+# ---------------------------------------------------------------- firewall
+need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
+port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
+
+fw_allow() {
+	local s=$1 app='^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$'
+	need_ufw
+	if [[ $s =~ ^([0-9]{1,5})(/(tcp|udp))?$ ]]; then
+		port_ok "${BASH_REMATCH[1]}"
+	elif [[ $s =~ ^([0-9]{1,5}):([0-9]{1,5})/(tcp|udp)$ ]]; then
+		port_ok "${BASH_REMATCH[1]}"; port_ok "${BASH_REMATCH[2]}"
+		[ $((10#${BASH_REMATCH[1]})) -lt $((10#${BASH_REMATCH[2]})) ] || die "The first port of a range must be the lower one."
+	elif [[ $s =~ $app ]] && ufw app list | sed -n 's/^  //p' | grep -qxF "$s"; then
+		:
+	else
+		die "Enter a port (8080 or 8080/tcp), a range (6000:6007/tcp) or an app from the list."
+	fi
+	ufw allow "$s"
+}
+
+case "${1:-}" in
+charge-limit) charge_limit "${2:-}" ;;
+charge-apply) charge_apply ;;
+locale) set_locale "${2:-}" "${3:-}" ;;
+user-add) user_add "${2:-}" "${3:-}" "${4:-}" ;;
+user-admin) user_admin "${2:-}" "${3:-}" ;;
+user-delete) user_delete "${2:-}" "${3:-}" ;;
+autologin)
+	if [ "${2:-}" != off ]; then
+		[ "$(/usr/bin/osprey-policy get autoLogin 2>/dev/null)" = false ] && die "Automatic login is turned off by the administrator."
+		valid_name "${2:-}"; human "$2" || die "No such account: $2"
+		# Logging in automatically as an administrator hands their rights to whoever turns the computer on:
+		# only an administrator's own choice (not the separate administrator account for a standard user).
+		if is_admin "$2" && [ "$2" != "$caller" ]; then die "Automatic login can't be used for another administrator."; fi
+	fi
+	set_autologin "$2" ;;
+fw-status)
+	command -v ufw >/dev/null || { echo "missing"; exit 0; }
+	ufw status verbose
+	echo "@@rules"; ufw status numbered
+	echo "@@apps"; ufw app list ;;
+fw-enable)
+	need_ufw
+	case "${2:-}" in on) ufw --force enable ;; off) ufw disable ;; *) die "fw-enable on|off" ;; esac ;;
+fw-block-all)
+	need_ufw
+	case "${2:-}" in
+	on) ufw prepend deny in from any comment "$BLOCK" ;;
+	off) ufw delete deny in from any ;;
+	*) die "fw-block-all on|off" ;;
+	esac ;;
+fw-allow) fw_allow "${2:-}" ;;
+fw-delete)
+	need_ufw
+	[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER"
+	ufw --force delete "$2" ;;
+usb-allow|usb-block)
+	command -v usbguard >/dev/null || die "USB device control (USBGuard) isn't installed."
+	[[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "$1 ID"
+	if [ "$1" = usb-allow ]; then usbguard allow-device -p "$2"; else usbguard block-device -p "$2"; fi ;;
+domain-join)
+	command -v realm >/dev/null || die "Joining a domain needs the Secure edition's directory tools (realmd, sssd)."
+	[[ ${2:-} =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || die "Enter a domain name like corp.example.com."
+	[[ ${3:-} =~ ^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$ ]] || die "Enter the name of an account allowed to join computers."
+	IFS= read -r pw || true
+	[ -n "$pw" ] || die "The account's password is required."
+	# realm reads the password from stdin when it isn't a terminal; it never shows on the command line.
+	printf '%s\n' "$pw" | realm join --user="$3" "$2" || die "Couldn't join $2: check the name, the account and that this computer can reach the domain."
+	pam-auth-update --enable mkhomedir >/dev/null   # a home folder at a network account's first login
+	;;
+domain-leave)
+	command -v realm >/dev/null || die "realmd isn't installed."
+	realm leave ;;
+hibernate)
+	case "${2:-}" in on) hibernate_on ;; off) hibernate_off ;; *) die "hibernate on|off" ;; esac ;;
+auto-security)
+	case "${2:-}" in
+	on) rm -f /etc/osprey/no-auto-security ;;
+	off) mkdir -p /etc/osprey && touch /etc/osprey/no-auto-security ;;
+	*) die "auto-security on|off" ;;
+	esac ;;
+tpm)
+	case "${2:-}" in on) tpm_on ;; off) tpm_off ;; *) die "tpm on|off" ;; esac ;;
+sticky-keys)
+	[[ ${2:-} =~ ^(on|off)$ ]] || die "sticky-keys on|off"
+	read -r _ slow < <(keys_state)
+	keys_set "$2" "$slow" ;;
+slow-keys)
+	[[ ${2:-} =~ ^(off|[2-9][0-9]{2}|1000)$ ]] || die "slow-keys MS|off (MS from 200 to 1000)"
+	read -r sticky _ < <(keys_state)
+	keys_set "$sticky" "${2/off/0}" ;;
+verified-boot)
+	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
+*) sed -n '2,23s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

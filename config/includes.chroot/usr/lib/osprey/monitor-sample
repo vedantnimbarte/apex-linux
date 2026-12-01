@@ -1,0 +1,263 @@
+#!/usr/bin/python3
+"""monitor-sample [SECONDS]: Activity Monitor's data source. Reads /proc every SECONDS (default 2) and
+prints one JSON object per line: CPU, memory, disk and network totals and rates, the battery, and every
+process (CPU %, memory, threads, disk rates). Rates and CPU % come from the change since the last sample.
+Exits when Activity Monitor goes away (stdout closes or the parent process ends)."""
+import json
+import os
+import re
+import sys
+import time
+
+WHOLE_DISK = re.compile(r"(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\d+n\d+|mmcblk\d+)$")
+
+
+# ------------------------------------------------------------------ parsing (pure, tested)
+def parse_stat(text):
+    """/proc/stat -> (aggregate cpu jiffies [user, nice, system, idle, iowait, irq, softirq, steal], cores)."""
+    total, cores = None, 0
+    for line in text.splitlines():
+        if line.startswith("cpu "):
+            total = [int(x) for x in line.split()[1:9]]
+        elif line.startswith("cpu"):
+            cores += 1
+    return total, max(1, cores)
+
+
+def cpu_split(prev, cur):
+    """User / system / idle percentages of the whole machine between two parse_stat totals."""
+    d = [c - p for c, p in zip(cur, prev)]
+    span = sum(d) or 1
+    user = d[0] + d[1]
+    idle = d[3] + d[4]
+    return {"user": round(100 * user / span, 1), "system": round(100 * (span - user - idle) / span, 1),
+            "idle": round(100 * idle / span, 1)}
+
+
+def parse_meminfo(text):
+    """/proc/meminfo -> {key: bytes}."""
+    out = {}
+    for line in text.splitlines():
+        k, _, v = line.partition(":")
+        parts = v.split()
+        if parts and parts[0].isdigit():
+            out[k] = int(parts[0]) * (1024 if len(parts) > 1 else 1)
+    return out
+
+
+def memory(m, pressure):
+    total = m.get("MemTotal", 0)
+    avail = m.get("MemAvailable", m.get("MemFree", 0))
+    return {"total": total, "used": total - avail, "available": avail,
+            "cached": m.get("Cached", 0) + m.get("Buffers", 0) + m.get("SReclaimable", 0) - m.get("Shmem", 0),
+            "swapTotal": m.get("SwapTotal", 0), "swapUsed": m.get("SwapTotal", 0) - m.get("SwapFree", 0),
+            "pressure": pressure}
+
+
+def parse_pressure(text):
+    """/proc/pressure/memory -> the 'some avg10' percentage (time stalled on memory in the last 10 s)."""
+    m = re.search(r"^some .*?avg10=([\d.]+)", text, re.M)
+    return float(m.group(1)) if m else 0.0
+
+
+def parse_diskstats(text):
+    """/proc/diskstats -> (bytes read, bytes written) summed over whole disks (not partitions)."""
+    rd = wr = 0
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) >= 10 and WHOLE_DISK.match(f[2]):
+            rd += int(f[5]) * 512
+            wr += int(f[9]) * 512
+    return rd, wr
+
+
+def parse_netdev(text):
+    """/proc/net/dev -> (bytes received, bytes sent) over every interface but loopback."""
+    rx = tx = 0
+    for line in text.splitlines():
+        name, sep, rest = line.partition(":")
+        f = rest.split()
+        if sep and len(f) >= 9 and name.strip() != "lo":
+            rx += int(f[0])
+            tx += int(f[8])
+    return rx, tx
+
+
+def parse_pid_stat(text):
+    """/proc/PID/stat -> {comm, ticks (utime+stime), threads, rss (pages), start}. comm may hold spaces and ')'."""
+    a, b = text.index("("), text.rindex(")")
+    f = text[b + 2:].split()      # f[0] is field 3 (state)
+    return {"comm": text[a + 1:b], "state": f[0], "ticks": int(f[11]) + int(f[12]), "threads": int(f[17]),
+            "start": int(f[19]), "rss": int(f[21])}
+
+
+def parse_io(text):
+    """/proc/PID/io -> (read_bytes, write_bytes): what really reached the disk."""
+    v = dict(line.split(": ", 1) for line in text.splitlines() if ": " in line)
+    return int(v.get("read_bytes", 0)), int(v.get("write_bytes", 0))
+
+
+def agent_of(cgroup):
+    """/proc/PID/cgroup -> the coding agent of an osprey-agent session (its systemd scope), or ''."""
+    m = re.search(r"/osprey-agent-(.+)-\d+\.scope", cgroup)
+    return m.group(1) if m else ""
+
+
+def proc_name(comm, cmdline):
+    """comm is cut to 15 characters; use the program's file name when it continues comm."""
+    arg0 = os.path.basename(cmdline.split("\0", 1)[0]) if cmdline else ""
+    return arg0 if len(comm) == 15 and arg0.startswith(comm) else comm
+
+
+def proc_cpu(dticks, dtotal, cores):
+    """CPU % of one process (100 = one whole core) from its ticks and the machine's."""
+    return round(100 * dticks * cores / dtotal, 1) if dtotal > 0 else 0.0
+
+
+def rate(prev, cur, dt):
+    return max(0, round((cur - prev) / dt)) if dt > 0 else 0
+
+
+def battery(values):
+    """Values from /sys/class/power_supply/BAT* -> {level, status, hours} (hours left, or to full)."""
+    status = values.get("status", "Unknown")
+    now = int(values.get("energy_now", values.get("charge_now", 0)) or 0)
+    full = int(values.get("energy_full", values.get("charge_full", 0)) or 0)
+    power = abs(int(values.get("power_now", values.get("current_now", 0)) or 0))
+    hours = None
+    if power and status == "Discharging":
+        hours = round(now / power, 2)
+    elif power and status == "Charging" and full > now:
+        hours = round((full - now) / power, 2)
+    return {"level": int(values.get("capacity", 0) or 0), "status": status, "hours": hours}
+
+
+# ------------------------------------------------------------------ reading /proc
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def find_battery():
+    base = "/sys/class/power_supply"
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return ""
+    return next((os.path.join(base, n) for n in names if read(os.path.join(base, n, "type")).strip() == "Battery"), "")
+
+
+class Sampler:
+    def __init__(self):
+        import pwd
+        self.pwd = pwd
+        self.hz = os.sysconf("SC_CLK_TCK")
+        self.page = os.sysconf("SC_PAGE_SIZE")
+        self.me = os.getuid()
+        self.users = {}
+        self.info = {}       # pid -> (start, name, user, own, agent): read once per process
+        self.prev = {}       # pid -> (ticks, read, write)
+        self.noio = set()    # pids whose io we may not read (other users')
+        self.bat = find_battery()
+        self.last = None
+
+    def user(self, uid):
+        if uid not in self.users:
+            try:
+                self.users[uid] = self.pwd.getpwuid(uid).pw_name
+            except KeyError:
+                self.users[uid] = str(uid)
+        return self.users[uid]
+
+    def sample(self):
+        now = time.monotonic()
+        total, cores = parse_stat(read("/proc/stat"))
+        disk = parse_diskstats(read("/proc/diskstats"))
+        net = parse_netdev(read("/proc/net/dev"))
+        last = self.last
+        dt = now - last["t"] if last else 0
+        dtotal = sum(total) - sum(last["cpu"]) if last else 0
+
+        procs, seen, nthreads = [], {}, 0
+        for d in os.listdir("/proc"):
+            if not d.isdigit():
+                continue
+            pid = int(d)
+            try:
+                st = parse_pid_stat(read(f"/proc/{pid}/stat"))
+            except (ValueError, IndexError):
+                continue      # gone meanwhile
+            info = self.info.get(pid)
+            if not info or info[0] != st["start"]:
+                cmd = read(f"/proc/{pid}/cmdline")
+                try:
+                    uid = os.stat(f"/proc/{pid}").st_uid
+                except OSError:
+                    continue
+                # Kernel threads (no command line) are remembered as (start,) and left out.
+                info = (st["start"], proc_name(st["comm"], cmd), self.user(uid), uid == self.me,
+                        agent_of(read(f"/proc/{pid}/cgroup"))) if cmd else (st["start"],)
+                self.info[pid] = info
+                self.noio.discard(pid)
+            if len(info) == 1:
+                seen[pid] = None
+                continue
+            rd = wr = 0
+            if pid not in self.noio:
+                io = read(f"/proc/{pid}/io")
+                if io:
+                    rd, wr = parse_io(io)
+                else:
+                    self.noio.add(pid)
+            p = self.prev.get(pid)
+            seen[pid] = (st["ticks"], rd, wr)
+            nthreads += st["threads"]
+            procs.append({"pid": pid, "name": info[1], "user": info[2], "own": info[3], "agent": info[4],
+                          "cpu": proc_cpu(st["ticks"] - p[0], dtotal, cores) if p else 0.0,
+                          "time": round(st["ticks"] / self.hz, 1), "mem": st["rss"] * self.page, "threads": st["threads"],
+                          "rd": rate(p[1], rd, dt) if p else 0, "wr": rate(p[2], wr, dt) if p else 0})
+        self.prev = seen
+        for pid in list(self.info):
+            if pid not in seen:
+                del self.info[pid]
+        self.noio &= set(seen)
+
+        out = {
+            "cores": cores,
+            "cpu": cpu_split(last["cpu"], total) if last else {"user": 0, "system": 0, "idle": 100},
+            "mem": memory(parse_meminfo(read("/proc/meminfo")), parse_pressure(read("/proc/pressure/memory"))),
+            "disk": {"read": rate(last["disk"][0], disk[0], dt) if last else 0, "write": rate(last["disk"][1], disk[1], dt) if last else 0,
+                     "readTotal": disk[0], "writeTotal": disk[1]},
+            "net": {"in": rate(last["net"][0], net[0], dt) if last else 0, "out": rate(last["net"][1], net[1], dt) if last else 0,
+                    "inTotal": net[0], "outTotal": net[1]},
+            "battery": None,
+            "threads": nthreads,
+            "procs": procs,
+        }
+        if self.bat:
+            out["battery"] = battery({k: read(os.path.join(self.bat, k)).strip() for k in
+                                      ("status", "capacity", "energy_now", "energy_full", "charge_now", "charge_full", "power_now", "current_now")})
+        self.last = {"t": now, "cpu": total, "disk": disk, "net": net}
+        return out
+
+
+def main(argv):
+    interval = float(argv[1]) if len(argv) > 1 else 2.0
+    parent = os.getppid()
+    s = Sampler()
+    s.sample()
+    time.sleep(0.5)       # first numbers quickly, then every interval
+    try:
+        while os.getppid() == parent:
+            print(json.dumps(s.sample(), separators=(",", ":")), flush=True)
+            time.sleep(interval)
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,6 +1,6 @@
 # Compliance scan
 
-Check an Opal computer against a published security baseline and get a report an auditor can read. The scan
+Check an Osprey computer against a published security baseline and get a report an auditor can read. The scan
 only reads the system (settings, permissions, packages, mounts); it changes nothing. It is a self-check, not a
 certification.
 
@@ -8,13 +8,13 @@ certification.
 
 ```sh
 sudo apt install openscap-scanner ssg-debian      # if they aren't installed
-sudo /usr/lib/opal/compliance-scan                 # ANSSI BP-028 intermediary, the default
-sudo /usr/lib/opal/compliance-scan --list          # every profile the content offers
-sudo /usr/lib/opal/compliance-scan anssi_bp28_enhanced
+sudo /usr/lib/osprey/compliance-scan                 # ANSSI BP-028 intermediary, the default
+sudo /usr/lib/osprey/compliance-scan --list          # every profile the content offers
+sudo /usr/lib/osprey/compliance-scan anssi_bp28_enhanced
 ```
 
-`pkexec /usr/lib/opal/compliance-scan` works too. A scan takes a few minutes (it walks the whole file system
-for world-writable and unowned files). It writes `/var/lib/opal/compliance/<date>-<profile>.html` (the report:
+`pkexec /usr/lib/osprey/compliance-scan` works too. A scan takes a few minutes (it walks the whole file system
+for world-writable and unowned files). It writes `/var/lib/osprey/compliance/<date>-<profile>.html` (the report:
 every rule, why it matters, what was found, how to fix it) and `.xml` (XCCDF results, for tools such as
 `oscap xccdf generate fix` or a central dashboard), readable by administrators (the `sudo` group). It prints
 the counts: **pass**, **fail** (a finding to fix or to accept and document), **notapplicable** (the rule
@@ -43,7 +43,7 @@ permissions, sysctls, kernel arguments, packages, PAM, sudo, mounts), so nearly 
 benchmark's platform check is tied to 12: it reads `/etc/debian_version`, and on 13 every rule would come out
 "notapplicable". `compliance-scan` evaluates a temporary copy whose check accepts 12.x and 13.x; the rules
 are untouched. Two caveats: the "security patches up to date" rule uses Debian 12's security feed, so it is
-left unchecked (Opal installs security updates daily by itself); and a rule whose package changed name in 13
+left unchecked (Osprey installs security updates daily by itself); and a rule whose package changed name in 13
 may report wrongly. Read a surprising failure in the report before acting on it.
 
 Rules for kernel, bootloader, sysctl, audit and AIDE settings only apply to a real machine (the content checks
@@ -54,7 +54,7 @@ come out notapplicable.
 
 Expected, not certified. Run the scan on your own installation; your configuration is what counts.
 
-**Passes**: kernel and network hardening (`/etc/sysctl.d/60-opal-hardening.conf`: kptr/dmesg restriction,
+**Passes**: kernel and network hardening (`/etc/sysctl.d/60-osprey-hardening.conf`: kptr/dmesg restriction,
 ptrace scope, unprivileged BPF off, BPF JIT hardening, protected links/FIFOs, no redirects or source routing,
 SYN cookies); ownership and permissions of `/etc/passwd`, `shadow`, `group`, `sudoers`, system binaries; no
 legacy network services (telnet, rsh, tftp, NIS, xinetd); `sudo` installed; auditd installed and running;
@@ -64,7 +64,7 @@ subvolumes); `/tmp` mounted `nosuid,nodev` (Debian 13's tmpfs).
 **Fails, by design or not yet done**:
 
 - **Separate partitions and mount options**: `/var`, `/var/tmp`, `/opt`, `/srv`, `/usr`, `/var/log/audit` aren't
-  separate mounts, and `/home`, `/tmp`, `/var` aren't `noexec`. Opal uses one Btrfs volume with subvolumes so
+  separate mounts, and `/home`, `/tmp`, `/var` aren't `noexec`. Osprey uses one Btrfs volume with subvolumes so
   snapshots and atomic updates cover the system as a whole. The read-only system covers much of what `nosuid`
   and `noexec` on system paths aim for; `noexec` on `/home` is a policy choice (see security.md).
 - **Bootloader password** (`grub2_password`, `grub2_uefi_password`) and the extra kernel arguments BP-028 lists
@@ -72,12 +72,12 @@ subvolumes); `/tmp` mounted `nosuid,nodev` (Debian 13's tmpfs).
 - **Password and lockout policy**: no `pam_pwquality` complexity rules, no `faillock`, no 90-day root password
   expiry, no shell idle timeout (`TMOUT`); logind idle timeout and screen lock are set per user.
 - **sudo hardening** BP-028 wants (`noexec`, `requiretty`, `umask 0077`, `ignore_dot`, explicit command
-  lists, no `ALL` as the target user): most break ordinary desktop administration, so Opal doesn't set them.
+  lists, no `ALL` as the target user): most break ordinary desktop administration, so Osprey doesn't set them.
 - **`/etc/crypttab` permissions**: the installer writes it 0644; BP-028 wants 0600 (it names the encrypted
   devices, no keys).
-- **AIDE file integrity** isn't installed; Opal relies on the read-only, atomically updated system instead.
-- **`rp_filter`**: Opal uses loose mode (2) so VPNs and multi-homed laptops work; BP-028 wants strict (1).
-- **Enhanced only**: Opal's audit rules (`50-opal.rules`) are focused on administration, not the full syscall
+- **AIDE file integrity** isn't installed; Osprey relies on the read-only, atomically updated system instead.
+- **`rp_filter`**: Osprey uses loose mode (2) so VPNs and multi-homed laptops work; BP-028 wants strict (1).
+- **Enhanced only**: Osprey's audit rules (`50-osprey.rules`) are focused on administration, not the full syscall
   list (chmod/chown/unlink families) BP-028 enumerates; remote syslog over TLS uses journal-upload, not rsyslog.
 
 Firewall (ufw on), disk encryption (LUKS2, required) and USBGuard aren't checked by the BP-028 profiles at all;
@@ -87,13 +87,13 @@ your own risk assessment.
 ## Certifications
 
 - **FIPS 140-3**: not available. Debian has no FIPS-validated OpenSSL, kernel crypto or libgcrypt module and no
-  FIPS mode; validation is per binary build, done by a vendor (as Ubuntu Pro or RHEL do). Opal can't claim it.
+  FIPS mode; validation is per binary build, done by a vendor (as Ubuntu Pro or RHEL do). Osprey can't claim it.
 - **Common Criteria** (e.g. the General Purpose OS Protection Profile): needs a sponsor, an accredited lab, a
   security target for a frozen version, and months of evaluation. Not started.
 - **DISA STIG**: there is no STIG for Debian. A US federal deployment would need DISA to publish one, or an
-  agency-approved mapping of the Ubuntu or RHEL STIG to Opal.
+  agency-approved mapping of the Ubuntu or RHEL STIG to Osprey.
 - **CIS Benchmark**: CIS publishes a Debian benchmark, but it isn't in Debian's scap-security-guide; it would
   need CIS's own content (CIS-CAT, membership) or a profile written for scap-security-guide.
 
-What Opal offers today is evidence: a reproducible scan against a public baseline, with the findings and the
+What Osprey offers today is evidence: a reproducible scan against a public baseline, with the findings and the
 reasons behind accepted deviations written down.

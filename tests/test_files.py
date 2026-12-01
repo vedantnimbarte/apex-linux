@@ -7,7 +7,7 @@ import tempfile
 from importlib.machinery import SourceFileLoader
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-f = SourceFileLoader("opal_files", os.path.join(HERE, "../config/includes.chroot/usr/bin/opal-files")).load_module()
+f = SourceFileLoader("osprey_files", os.path.join(HERE, "../config/includes.chroot/usr/bin/osprey-files")).load_module()
 
 # Names
 assert f.split_ext("photo.JPG") == ("photo", ".JPG")
@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory() as t:
     j = f.Job(10, "extract")
     j.extract(j_zip := os.path.join(src, "Archive.zip"))
     assert read(os.path.join(src, "Archive", "a.txt")) == "A" and os.path.isdir(os.path.join(src, "Archive", "pics"))
-    assert not [n for n in os.listdir(src) if n.startswith(".opal-extract")]
+    assert not [n for n in os.listdir(src) if n.startswith(".osprey-extract")]
 
     # Put Back: to the original place (" 2" if it's taken again), and the .trashinfo goes.
     trash = os.path.join(t, "Trash")

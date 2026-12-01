@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Comment=World clock, alarms, stopwatch and timers
+Exec=osprey-clock
+Icon=org.gnome.clocks
+StartupWMClass=osprey-clock
+Terminal=false
+Categories=Utility;Clock;
+Keywords=clock;alarm;timer;stopwatch;world;time zone;countdown;
+Actions=alarms;timers;stopwatch;
+
+[Desktop Action alarms]
+Name=Alarms
+Exec=osprey-clock open alarms
+
+[Desktop Action timers]
+Name=Timers
+Exec=osprey-clock open timers
+
+[Desktop Action stopwatch]
+Name=Stopwatch
+Exec=osprey-clock open stopwatch

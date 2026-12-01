@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Root helpers behind System Settings. Exceptions without a password are in
+     /usr/share/polkit-1/rules.d/50-osprey.rules (listing snapshots, starting a backup). -->
+<policyconfig>
+  <vendor>Osprey</vendor>
+  <action id="org.osprey.snapshots">
+    <description>Manage system snapshots</description>
+    <message>Osprey needs your password to change system snapshots.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/osprey/snapshots</annotate>
+  </action>
+  <action id="org.osprey.backup">
+    <description>Set up backups</description>
+    <message>Osprey needs your password to set up or restore backups.</message>
+    <icon_name>drive-removable-media</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/osprey/backup-root</annotate>
+  </action>
+  <action id="org.osprey.atomic">
+    <description>Change how updates are installed</description>
+    <message>Osprey needs your password to update the system.</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/osprey-atomic</annotate>
+  </action>
+  <action id="org.osprey.release-upgrade">
+    <description>Upgrade to the next Debian release</description>
+    <message>Osprey needs your password to upgrade to the new Debian release.</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/osprey-release-upgrade</annotate>
+  </action>
+  <action id="org.osprey.disks">
+    <description>Erase, check or rename disks</description>
+    <message>Osprey needs your password to change this disk.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/osprey/disks-root</annotate>
+  </action>
+</policyconfig>

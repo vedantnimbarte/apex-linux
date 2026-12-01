@@ -1,0 +1,38 @@
+#!/bin/bash
+# Installs what was picked in Setup Assistant (queued in /var/lib/osprey/apps-queue), in the
+# background at low priority, then tells the user. Retries on the next boot if the network is down.
+# System parts run here as root (osprey-get-root); per-user parts (mise, agents, models…) as the user.
+set -uo pipefail
+Q=/var/lib/osprey/apps-queue
+[ -f "$Q" ] || exit 0
+user=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"])' "$Q")
+apps=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["apps"]))' "$Q")
+nm-online -q -t 120 || exit 0
+uid=$(id -u "$user") || exit 1
+home=$(getent passwd "$user" | cut -d: -f6)
+
+as_user() {
+	runuser -u "$user" -- env HOME="$home" USER="$user" LOGNAME="$user" \
+		PATH="$home/.local/bin:$home/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin" \
+		DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" XDG_RUNTIME_DIR="/run/user/$uid" "$@"
+}
+notify() { as_user notify-send -a "Osprey" -i system-software-install "$1" "$2" 2>/dev/null || true; }
+
+failed=""
+for app in $apps; do
+	name=$(python3 -c 'import json,sys; print(next(i["name"] for i in json.load(open(sys.argv[1])) if i["id"] == sys.argv[2]))' /usr/share/osprey/catalog.json "$app")
+	ok=1
+	for id in $(as_user osprey-get plan "$app"); do
+		/usr/lib/osprey/osprey-get-root "$id" "$user" || { ok=0; break; }
+	done
+	[ "$ok" = 1 ] && as_user osprey-get install --no-root "$app" || ok=0
+	[ "$ok" = 1 ] || failed+=" $name,"
+done
+
+rm -f "$Q"
+systemctl disable osprey-apps.service
+if [ -n "$failed" ]; then
+	notify "Some apps weren't installed" "Couldn't install:${failed%,}. Try again from Search (type “install”). Details: ~/.cache/osprey/install.log"
+else
+	notify "Your apps are ready" "Everything you picked in setup is installed."
+fi

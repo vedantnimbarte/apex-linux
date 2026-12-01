@@ -1,0 +1,12 @@
+[Unit]
+Description=Carry settings over into a freshly updated Osprey system, tidy older systems
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target NetworkManager.service greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/osprey-atomic boot
+
+[Install]
+WantedBy=sysinit.target

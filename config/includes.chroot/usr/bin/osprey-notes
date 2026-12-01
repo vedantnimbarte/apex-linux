@@ -1,0 +1,8 @@
+#!/bin/sh
+# osprey-notes [--new]: Notes (one window; a second call brings it forward). --new starts a note.
+APP=/usr/share/osprey/notes
+if qs ipc -p "$APP" call notes "$([ "${1:-}" = --new ] && echo create || echo open)" >/dev/null 2>&1; then
+	exec hyprctl dispatch 'hl.dsp.focus({ window = "class:^osprey-notes$" })' >/dev/null
+fi
+[ "${1:-}" = --new ] && export OSPREY_NOTES_NEW=1
+exec qs -p "$APP"

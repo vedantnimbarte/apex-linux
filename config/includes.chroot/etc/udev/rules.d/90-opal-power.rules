@@ -1,2 +1,0 @@
-# Opal: re-check the power profile when a laptop is plugged in or unplugged (see /usr/lib/opal/power-profile).
-SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/bin/systemctl --no-block restart opal-power.service"

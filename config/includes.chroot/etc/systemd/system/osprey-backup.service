@@ -1,0 +1,9 @@
+[Unit]
+Description=Osprey backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/osprey/backup-root run
+Nice=10
+IOSchedulingClass=idle

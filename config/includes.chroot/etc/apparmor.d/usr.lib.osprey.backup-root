@@ -1,0 +1,64 @@
+# osprey-backup's root half: pkexec (polkit action org.osprey.backup), and osprey-backup.service for "run".
+# Shipped in complain mode (flags=(complain)) until tried on a booted Osprey: docs/security.md, tools/apparmor-check.sh.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile osprey-backup-root /usr/lib/osprey/backup-root flags=(complain) {
+  include <abstractions/osprey-helper>
+  include <abstractions/dbus-strict>
+  include <abstractions/perl>
+
+  capability dac_override,
+  capability dac_read_search,
+  capability chown,
+  capability fowner,
+  capability fsetid,
+  capability mknod,               # btrfs receive, rsync: device files in a backup
+  capability setfcap,             # file capabilities in a backup
+  capability sys_admin,           # mount, btrfs send/receive, trusted.* attributes
+
+  /usr/lib/osprey/backup-root r,
+  /etc/osprey/ rw,
+  /etc/osprey/backup.json rw,
+  /var/lib/osprey/ rw,
+  /var/lib/osprey/backup-status.json rw,
+  @{run}/osprey-backup/ rw,
+  @{run}/osprey-backup/btrbk.conf rw,
+
+  # Mounts: the backup disk, the top-level subvolume of /home's filesystem, a backup to restore from
+  /usr/{,s}bin/{mount,umount} ix,
+  @{run}/mount/{,**} rwk,
+  mount -> /run/osprey-backup/{disk,top,restore}/,
+  umount /run/osprey-backup/{disk,top,restore}/,
+
+  # run: btrbk snapshots @ and @home and sends them to the backup disk
+  /usr/bin/btrbk rix,
+  /usr/{,s}bin/{btrfs,mbuffer,pv} ix,
+  @{run}/osprey-backup/{disk,top}/{,**} rw,
+
+  # use, erase: format an external disk; turn the hourly timer on/off
+  /usr/{,s}bin/{wipefs,mkfs.btrfs,udevadm} ix,
+  /dev/{sd*,nvme*,vd*,mmcblk*,xvd*,hd*} rwk,
+  @{run}/udev/control rw,
+  umount /media/**,
+  umount /run/media/**,
+  umount /mnt/**,
+  /usr/bin/systemctl ix,
+  @{run}/systemd/private rw,
+  @{run}/systemd/system/ r,
+  /etc/systemd/{,**} r,
+  /usr/lib/systemd/{,**} r,
+  dbus send bus=system peer=(name=org.freedesktop.systemd1),
+
+  # restore-home: a snapper snapshot of /home first, then rsync from the backup
+  /usr/bin/snapper ix,
+  /etc/snapper/{,**} r,
+  dbus send bus=system peer=(name=org.opensuse.Snapper),
+  /usr/bin/rsync ix,
+  @{run}/osprey-backup/restore/{,**} r,
+  @{run}/osprey-backup/restore/ w,
+  /home/{,**} rwl,
+
+  include if exists <local/usr.lib.osprey.backup-root>
+}

@@ -4,7 +4,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 h = {"__name__": "setup_helper"}
-exec(open(os.path.join(HERE, "../config/includes.chroot/usr/lib/opal/setup-helper"), encoding="utf-8").read(), h)
+exec(open(os.path.join(HERE, "../config/includes.chroot/usr/lib/osprey/setup-helper"), encoding="utf-8").read(), h)
 
 # A pretend system: these accounts/groups exist; no catalog, any time zone file is "missing" except UTC.
 taken = {"root", "_greetd", "admin", "sudo"}

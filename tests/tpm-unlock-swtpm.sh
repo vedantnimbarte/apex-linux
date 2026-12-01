@@ -1,5 +1,5 @@
 #!/bin/bash
-# TPM2 + PIN disk unlock (etc/initramfs-tools/scripts/init-premount/opal-tpm) against a software TPM (swtpm)
+# TPM2 + PIN disk unlock (etc/initramfs-tools/scripts/init-premount/osprey-tpm) against a software TPM (swtpm)
 # and a LUKS2 image on a loop device: right PIN, wrong PINs, empty PIN, and a changed boot (PCR 7).
 # Needs root, dm_crypt, cryptsetup, swtpm, systemd-cryptenroll and systemd-cryptsetup with its TPM2 plugin.
 # Not in CI (no TPM, loop or dm there). Run:  sudo bash tests/tpm-unlock-swtpm.sh
@@ -8,7 +8,7 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 SRC=$(cd "$(dirname "$0")/.." && pwd)
-SCRIPT=$SRC/config/includes.chroot/etc/initramfs-tools/scripts/init-premount/opal-tpm
+SCRIPT=$SRC/config/includes.chroot/etc/initramfs-tools/scripts/init-premount/osprey-tpm
 R=${TPMTEST_ROOT:-}
 L=$(ls -d "$R"/usr/lib/*-linux-gnu 2>/dev/null | head -1)
 
@@ -28,7 +28,7 @@ fi
 T=$(mktemp -d)
 loop=""
 cleanup() {
-	[ -e /dev/mapper/opaltest ] && systemd-cryptsetup detach opaltest >/dev/null 2>&1
+	[ -e /dev/mapper/ospreytest ] && systemd-cryptsetup detach ospreytest >/dev/null 2>&1
 	[ -n "$loop" ] && losetup -d "$loop"
 	[ -n "${swtpm_pid:-}" ] && kill "$swtpm_pid" 2>/dev/null
 	rm -rf "$T"
@@ -50,7 +50,7 @@ tpm2_pcrextend "7:sha256=$(printf 'SecureBoot=1' | sha256sum | cut -d' ' -f1)"
 truncate -s 40M "$T/disk.img"
 printf 'recovery-pass' | cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --batch-mode "$T/disk.img" -
 # Enrol as the installer does (install-engine's enroll_tpm; settings-root tpm on runs the same command).
-python3 - "$SRC/config/includes.chroot/usr/lib/opal/install-engine" "$T/disk.img" "swtpm:port=$port" <<'EOF'
+python3 - "$SRC/config/includes.chroot/usr/lib/osprey/install-engine" "$T/disk.img" "swtpm:port=$port" <<'EOF'
 import importlib.machinery, importlib.util, sys
 sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("engine", sys.argv[1])
@@ -62,7 +62,7 @@ EOF
 echo "ok   the installer's enrolment (install-engine enroll_tpm)"
 modprobe dm_crypt
 loop=$(losetup -f --show "$T/disk.img")
-printf 'NAME=opaltest\nUUID=%s\n' "$(cryptsetup luksUUID "$T/disk.img")" > "$T/conf"
+printf 'NAME=ospreytest\nUUID=%s\n' "$(cryptsetup luksUUID "$T/disk.img")" > "$T/conf"
 
 # The PINs "typed" at each prompt, one per line.
 cat > "$T/askpass" <<'EOF'
@@ -77,11 +77,11 @@ case_() { # name, expected status prefix, expect unlocked (yes/no), PINs…
 	shift 3
 	printf '%s\n' "$@" > "$T/pins"
 	rm -rf "$T/run"
-	PINS=$T/pins OPAL_TPM_CONF=$T/conf OPAL_TPM_DEVICE="swtpm:port=$port" OPAL_TPM_ASKPASS=$T/askpass \
-		OPAL_TPM_CRYPTSETUP=$(command -v systemd-cryptsetup) OPAL_TPM_RUN=$T/run OPAL_TPM_DISK=$loop sh "$SCRIPT"
-	got=$(cat "$T/run/opal/tpm-unlock" 2>/dev/null || echo "(nothing)")
+	PINS=$T/pins OSPREY_TPM_CONF=$T/conf OSPREY_TPM_DEVICE="swtpm:port=$port" OSPREY_TPM_ASKPASS=$T/askpass \
+		OSPREY_TPM_CRYPTSETUP=$(command -v systemd-cryptsetup) OSPREY_TPM_RUN=$T/run OSPREY_TPM_DISK=$loop sh "$SCRIPT"
+	got=$(cat "$T/run/osprey/tpm-unlock" 2>/dev/null || echo "(nothing)")
 	local is=no
-	[ -b /dev/mapper/opaltest ] && { is=yes; systemd-cryptsetup detach opaltest >/dev/null 2>&1; }
+	[ -b /dev/mapper/ospreytest ] && { is=yes; systemd-cryptsetup detach ospreytest >/dev/null 2>&1; }
 	if [[ $got == "$want"* ]] && [ "$is" = "$open" ]; then echo "ok   $name: $got"
 	else echo "FAIL $name: status '$got' (wanted '$want…'), unlocked $is (wanted $open)"; fails=$((fails + 1)); fi
 }

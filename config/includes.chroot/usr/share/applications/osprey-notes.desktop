@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Quick notes, kept as plain text in your Notes folder
+Exec=osprey-notes
+Icon=accessories-notes
+StartupWMClass=osprey-notes
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=notes;note;memo;jot;markdown;todo;list;
+Actions=new;
+
+[Desktop Action new]
+Name=New Note
+Exec=osprey-notes --new

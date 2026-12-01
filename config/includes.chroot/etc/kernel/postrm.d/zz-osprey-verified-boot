@@ -1,0 +1,3 @@
+#!/bin/sh
+# After a kernel is removed: the verified boot image follows the newest kernel left (docs/verified-boot.md).
+exec /usr/lib/osprey/verified-boot build

@@ -1,3 +1,0 @@
-#!/bin/sh
-# "Install Opal" from the live desktop: open the installer over the desktop.
-exec qs -p /usr/share/opal/installer "$@"

@@ -1,0 +1,39 @@
+#!/bin/bash
+# osprey-gpu: the dedicated GPU of a laptop with two (hybrid graphics).
+#   osprey-gpu hybrid        exit 0 when there is a second GPU, besides the one the screen starts on
+#   osprey-gpu run CMD…      run CMD on that GPU (Dock: "Open on Dedicated GPU"); just CMD when there's none
+# NVIDIA's driver needs its PRIME render offload variables; Mesa (AMD, Intel) needs DRI_PRIME=1.
+set -u
+SYS=${OSPREY_SYS:-/sys}
+
+# The vendor (0x10de, 0x1002…) of the dedicated GPU, when the screen starts on an integrated one: Intel's, or an
+# AMD APU next to another GPU. Nothing on a desktop whose screen runs on its graphics card, or with one GPU.
+second_gpu() {
+	local dev boot="" other=""
+	for dev in "$SYS"/class/drm/card[0-9]*/device; do
+		[ -r "$dev/vendor" ] || continue
+		case "$(basename "$(dirname "$dev")")" in *-*) continue ;; esac      # card0-HDMI-A-1: a connector
+		if [ "$(cat "$dev/boot_vga" 2>/dev/null)" = 1 ]; then boot=$(cat "$dev/vendor"); else other=${other:-$(cat "$dev/vendor")}; fi
+	done
+	[ -n "$other" ] || return
+	case "$boot:$other" in
+	0x8086:*|0x1002:0x10de|0x1002:0x1002) echo "$other" ;;
+	esac
+}
+
+case "${1:-}" in
+hybrid)
+	[ -n "$(second_gpu)" ] ;;
+run)
+	shift
+	[ $# -gt 0 ] || { echo "usage: osprey-gpu run CMD…" >&2; exit 2; }
+	case "$(second_gpu)" in
+	"") ;;
+	0x10de) export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only ;;
+	*) export DRI_PRIME=1 ;;
+	esac
+	exec "$@" ;;
+*)
+	sed -n '2,4s/^# \{0,1\}//p' "$0" >&2
+	exit 2 ;;
+esac

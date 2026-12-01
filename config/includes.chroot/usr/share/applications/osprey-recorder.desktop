@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sound Recorder
+Comment=Record from the microphone
+Exec=osprey-recorder
+Icon=audio-input-microphone
+StartupWMClass=osprey-recorder
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;
+Keywords=record;recorder;voice;memo;microphone;audio;sound;
