@@ -35,10 +35,14 @@ jobs:
           path: ${{ runner.temp }}/osprey/osprey-hyprland
           key: hyprland-${{ matrix.arch }}-${{ hashFiles('patches/hyprland/*.patch', 'patches/hyprbars/*.patch') }}
 
+      # Downloaded packages only. The cached base system (cache/bootstrap) comes back from actions/cache owned
+      # by the runner with modes masked (/tmp no longer world-writable), which breaks apt inside the chroot.
       - name: Restore live-build cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/osprey/${{ matrix.work }}/cache
+          path: |
+            ${{ runner.temp }}/osprey/${{ matrix.work }}/cache
+            !${{ runner.temp }}/osprey/${{ matrix.work }}/cache/bootstrap
           key: lb-${{ matrix.arch }}-${{ hashFiles('config/package-lists/*', 'config/auto/config') }}
           restore-keys: lb-${{ matrix.arch }}-
 
